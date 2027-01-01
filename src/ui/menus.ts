@@ -26,6 +26,7 @@ export class Menus {
   readonly fish: FishMenus;
   constructor(private g: Game) { this.fish = new FishMenus(g, this); const go = () => { const m = /join=([A-Za-z0-9]{4,8})/.exec(location.hash); if (m) { this.invite = cleanCode(m[1]); history.replaceState(null, '', location.pathname + location.search); return true; } return false; }; go(); addEventListener('hashchange', () => { if (go() && this.g.mode === 'title') this.title(); }); }
   get open() { return !!this.cur && this.cur.id !== 'title'; }
+  get beside() { return !!this.cur?.side; }
   is(id: string) { return this.cur?.id === id; }
   refresh() { this.cur?.e._re?.(); }
   close(quiet = false) { this.cur?.e.remove(); this.cur = null; this.stack = []; this.g.mirror = ''; this.chartV = null; if (this.g.mode === 'play') { this.g.input.reset(); this.g.input.enabled = true; if (!quiet) { sound.play('ui'); } if (!this.g.input.touch) this.g.input.lock(); } }
