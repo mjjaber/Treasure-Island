@@ -13,8 +13,9 @@ export const UPPER = 0.3, FORE = 0.27, HK = 1.12;
 export const PIVOT: V3[] = [[0, FORE + UPPER, 0], [0, FORE, 0], [0, 0, 0], [0, -0.084 * HK, 0], [0.017 * HK, -0.121 * HK, 0], [0, -0.084 * HK, -0.039 * HK], [0.016 * HK, -0.117 * HK, -0.038 * HK], [0.012 * HK, -0.026 * HK, -0.046 * HK], [0.022 * HK, -0.06 * HK, -0.068 * HK]];
 const BRASS = 0xdca548, LEATHER = 0x74482c, CL = 14;
 
-export function armsGeo(l: Look): THREE.BufferGeometry {
-  const g = new Sculpt(1), m = (v: number, n: number) => ((v % n) + n) % n, o = OUTFITS[m(l[1], 8)], skin = SKINS[m(l[0], 6)], fat = [0, 1, -0.45][m(l[5], 3)], k = 1 + (fat > 0 ? 0.1 : fat * 0.16), coat = o.cut !== 'vest';
+/** share: of the corners around every limb; the lowest quality level makes do with fewer. */
+export function armsGeo(l: Look, share = 1): THREE.BufferGeometry {
+  const g = new Sculpt(share), m = (v: number, n: number) => ((v % n) + n) % n, o = OUTFITS[m(l[1], 8)], skin = SKINS[m(l[0], 6)], fat = [0, 1, -0.45][m(l[5], 3)], k = 1 + (fat > 0 ? 0.1 : fat * 0.16), coat = o.cut !== 'vest';
   for (const s of [-1, 1]) {
     const b = (s > 0 ? AB.n : 0), fo: Bind = [b + AB.fore, b + AB.fore, 0], el = (w: number): Bind => [b + AB.upper, b + AB.fore, w], wr = (w: number): Bind => [b + AB.fore, b + AB.hand, w], R = (y: number, r: number, bd: Bind, rz = r, col?: number): Ring => ({ y, x: r * k, z: rz * k, b: bd, col });
     hand(g, s, 0, 0, 0, HK, skin, { hand: b + AB.hand, fing: b + AB.fing, tip: b + AB.tip, index: b + AB.index, indexTip: b + AB.indexTip, thumb: b + AB.thumb, thumbTip: b + AB.thumbTip }, true);
