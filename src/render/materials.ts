@@ -106,7 +106,7 @@ float sunLit(vec3 wp,vec3 gn){
   #endif
   return mix(1.,v,f); }
 /** Dancing light nets on anything under water. */
-float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.11; float t=uFogP.w*.028; vec2 w=(texture2D(uNoise,u*.5+t*.6).ba-.5)*.18; float a=texture2D(uNoise,u+w+vec2(t,t*.6)).r, b=texture2D(uNoise,u*1.23-w-vec2(t*.7,-t)).r; float k=min(a,b)+.25*a*b; return k*k*2.6; }
+float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.085; float t=uFogP.w*.024; vec2 w=(texture2D(uNoise,u*.6+t*.6).ba-.5)*.16; float a=texture2D(uNoise,u+w+vec2(t,t*.6)).r, b=texture2D(uNoise,u*1.31-w-vec2(t*.7,-t)).r; float k=min(a,b)*.75+.45*a*b; return k*k*1.9+.10*(a+b); }
 /**
  * Light a surface. wp: world position, n: shading normal, gn: true surface normal, alb: colour,
  * gloss 0..1, ao 0..1, trans: how much sun glows through from behind (leaves, sails, fins).
@@ -114,7 +114,7 @@ float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.11;
 vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
   vec3 V=normalize(uCam-wp); float nl=dot(n,uSunDir); float sh=cloudLit(wp.xz); if(nl>-.2||trans>0.) sh*=sunLit(wp,trans>0.&&dot(gn,uSunDir)<0.?-gn:gn);
   vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.95+.05,0.,1.); vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84;
-  vec3 wa=vec3(1.); if(wp.y<0.){ float d=min(-wp.y,30.); wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
+  vec3 wa=vec3(1.); if(wp.y<0.){ float d=min(-wp.y,30.); wa=exp(-d*vec3(.068,.027,.021)); float cf=exp(-d*.06)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.80+cf*caustic(wp)*2.5); amb=amb*mix(wa,vec3(1.),.15)*vec3(.92,1.06,1.16); }
   vec3 l=amb*ao+sun*w*mix(ao,1.,.55)+vec3(uFlash);
   l+=sun*trans*(pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),4.)*.9+clamp(-nl,0.,1.)*.55);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.45*ao; l+=lampsAt(wp,n)*mix(ao,1.,.5); vec3 c=alb*l;
@@ -123,7 +123,7 @@ vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
 /** Everything between the surface and the eye: haze, or water. */
 vec3 veil(vec3 c,vec3 wp){
   vec3 d=wp-uCam; float L=length(d);
-  if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(2.1,.95,.8)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
+  if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(1.55,.95,.86)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
   if(wp.y<-.02){ float k=L*clamp(-wp.y/max(uCam.y-wp.y,.05),0.,1.); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.11))*(uAmbSky*.55+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.12,.11))); }
   vec4 f=fogAt(wp); return mix(c,f.rgb,f.a); }
 /** One surface texture with its own scale; d1,d2 are the screen derivatives of uv. */

@@ -4,6 +4,7 @@ import { DIVES } from '../world/layout';
 import { M } from './materials';
 import { TAU } from '../core/math';
 import { Rng } from '../core/rng';
+import type { Plant } from './reefplan';
 type V = [number, number, number];
 /** Wrecks and ruins on the sea floor, one mesh each, in the order of DIVES. */
 export function diveSites(): THREE.Mesh[] {
@@ -13,3 +14,10 @@ export function diveSites(): THREE.Mesh[] {
     else { for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, h = [7, 7, 3.2, 7, 5, 7, 7, 2][i], x = Math.cos(a) * 11, z = Math.sin(a) * 11; g.color(0xa8b0a4).box(x, 0, z, 2.6, 1.2, 2.6).cyl([x, 0.5, z], [x, h, z], 0.95, 0.8, 8); if (h === 7) g.box(x, 7.2, z, 2.3, 0.7, 2.3); } for (const [i, j] of [[0, 1], [5, 6]]) { const a = (i / 8) * TAU, b = (j / 8) * TAU; g.cyl([Math.cos(a) * 11, 7.9, Math.sin(a) * 11], [Math.cos(b) * 11, 7.9, Math.sin(b) * 11], 0.6, 0.6, 6); } for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i) * 1.9; g.color(i % 3 ? 0x8c988e : 0x6f8a86).push(Math.cos(a) * r, 0.25, Math.sin(a) * r, a * 3).box(0, 0, 0, 1.7, 0.35, 1.7).pop(); } g.color(0xa8b0a4).cyl([0, 0, 0], [0, 1.5, 0], 2.2, 1.8, 8); g.color(0xc89a50).push(0, 4.4, 0, 0, 0.3, 0.2).lathe([[1.5, -1.6], [1.25, -1.2], [1, 0], [0.6, 0.9], [0, 1.1]], 10).pop(); g.color(0x6f8a86); for (const a of [-2.3, 2.3]) g.cyl([a, 0, 0], [a, 6.2, 0], 0.35, 0.3, 6); g.box(0, 6.2, 0, 5.6, 0.6, 0.7); }
     g.pop(); const m = new THREE.Mesh(g.build(), M.two); m.matrixAutoUpdate = false; return m; });
 }
+
+/** Builds the models of sites that come into reach. */
+export function prepareDives(_x: number, _z: number) { /* */ }
+/** Corals and weed on the site, in world space. */
+export function diveGrowth(_i: number): Plant[] { return []; }
+/** Bubble vents of sites close to a point, with the squared distance. */
+export function diveVents(_x: number, _z: number): { x: number; y: number; z: number; d: number }[] { return []; }
