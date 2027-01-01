@@ -161,7 +161,7 @@ export class Forge {
   /** Thick plate cut to an outline in the local xy plane, centred on z = 0, with a soft edge. Used for carved scrolls, brackets and lids. */
   plate(outline: [number, number][], depth: number, bevel = 0.02, gu = 1) {
     let area = 0; const n = outline.length; for (let i = 0; i < n; i++) { const a = outline[i], b = outline[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } const P = area < 0 ? outline.slice().reverse() : outline, pts = P.map((p) => new THREE.Vector2(...p)), T = THREE.ShapeUtils.triangulateShape(pts, []), uo = this.rnd() * 9;
-    const N = P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n]; let x = b[1] - a[1], y = a[0] - b[0]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; return [x, y]; }); this.grow(n * 4, T.length * 6 + n * 18);
+    const N = P.map((_, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n]; let x = b[1] - a[1], y = a[0] - b[0]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; return [x, y]; }); this.grow(n * 4, T.length * 6 + n * 18);
     const ring = (z: number, inset: number, k: number) => { const b = this.n; for (let i = 0; i < n; i++) this.put(P[i][0] - N[i][0] * inset, P[i][1] - N[i][1] * inset, z, N[i][0] * (1 - Math.abs(k)), N[i][1] * (1 - Math.abs(k)), k, uo + P[i][0] * gu, 0.04 + Math.abs((P[i][1] * 0.9) % 0.42), 1); return b; };
     const h = depth / 2, f = ring(h, bevel, 0.85), a = ring(h - bevel, 0, 0.12), b = ring(-h + bevel, 0, -0.12), g = ring(-h, bevel, -0.85);
     for (const [p, q, r] of T) { this.tri(f + p, f + q, f + r); this.tri(g + p, g + r, g + q); }

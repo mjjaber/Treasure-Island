@@ -2,7 +2,6 @@ import type { V } from './forge';
 import { lerp } from './form';
 import { both, CREAM, DARK, flake, IRON, OAK, ROPE, shipLantern, Yard } from './kit';
 import { smoothLine, taper } from './hull';
-import { bucket } from './deck';
 
 /** What makes a vertex move; read by MOVE_VERT in mats.ts. */
 const PART = { still: 0, hang: 1, wheel: 2, turn: 3, rudder: 4, anchor: 5, barrel: 6, carriage: 7, lid: 8, tackle: 9 };
@@ -16,7 +15,7 @@ export const hang = (y: Yard, p: V, amount = 1, phase = p[0] * 3 + p[2]) => { y.
 const part = (y: Yard, code: number, c: V = [0, 0, 0], e: [number, number, number, number] = [0, 0, 0, 0]) => { y.m.x4 = [c[0], c[1], c[2], code]; y.m.y4 = e; };
 
 function guns(y: Yard) {
-  const { s, m, rich, F, ghost } = y, n = rich ? 10 : 6, d = s.deckY, ty = s.cannons[0].y + 0.1, metal = ghost ? 0x6d8478 : F.big ? 0x43464f : 0x93642c; // bronze on the cutter, black iron with brass bands on the brig
+  const { s, m, rich, F, ghost } = y, n = rich ? 10 : 6, d = s.deckY, ty = s.cannons[0].y + 0.1, metal = ghost ? 0x6d8478 : F.big ? 0x43464f : 0x8f6a36; // bronze on the cutter, black iron with brass bands on the brig
   s.cannons.forEach((c, i) => {
     const e: [number, number, number, number] = [i, c.side, c.x, c.z];
     // the barrel points along -z; the shader aims it and puts it in place
@@ -27,7 +26,7 @@ function guns(y: Yard) {
     for (const a of [-1, 1]) { if (rich) m.push(a * 0.27, d, 0, -Math.PI / 2).plate(cheek, 0.11, 0.022).pop(); else m.box(a * 0.27, d + 0.36, 0.04, 0.11, 0.4, 1.02, 0); } m.paint('trim', 0.72).box(0, d + 0.24, 0.05, 0.46, 0.09, 0.9, 0.02); m.color(OAK).mat('wood'); if (rich) m.push(0, d + 0.42, 0.42, 0, 0.16).box(0, 0, 0, 0.26, 0.1, 0.36, 0.02).pop();
     for (const z of [-0.36, 0.4]) { m.color(DARK).mat('wood').tube([[-0.4, d + 0.145, z], [0.4, d + 0.145, z]], 0.045, 5); for (const a of [-1, 1]) { m.push(a * 0.385, d + 0.145, z, 0, 0, Math.PI / 2); m.color(0x8a5d3c).mat('wood').lathe([[0, -0.05], [0.145, -0.045], [0.145, 0.045], [0, 0.05]], rich ? 8 : 6); if (rich) m.color(IRON).mat('metal').disc([0, a * 0.053, 0], [0, a, 0], 0.045, 6); m.pop(); } }
     // tackles to the ship's side
-    if (rich) { m.color(ROPE).mat('cloth'); const xs = Math.abs(c.x), q = F.inner(c.z, d + 0.35), dir = c.side; for (const a of [-1, 1]) { const p0: V = [c.x - dir * 0.1, d + 0.34, c.z + a * 0.36], p1: V = [dir * (q.x - 0.03), d + 0.34, q.z + a * 0.62]; m.x4 = [0, 0, 0, PART.tackle]; m.sheet(4, 1, (k, j, o) => { const t = (k / 4) * 6.283, p = j ? p1 : p0; m.y4 = [i, dir, j ? 0 : 1, 0]; o[0] = p[0]; o[1] = p[1] + Math.sin(t) * 0.02; o[2] = p[2] + Math.cos(t) * 0.02 * dir; o[3] = j * 0.6; o[4] = k * 0.05; }, { loop: true }); part(y, PART.still); m.color(DARK).mat('wood').box(p1[0] - dir * 0.1, p1[1], p1[2] - a * 0.06, 0.13, 0.1, 0.06, 0.02); m.color(ROPE).mat('cloth'); } void xs; flake(y, m, c.x - dir * 0.62, d, c.z + 0.72 * (c.z < s.gateZ ? -1 : 1), 0.17, ROPE, 2); }
+    if (rich) { m.color(ROPE).mat('cloth'); const q = F.inner(c.z, d + 0.35), dir = c.side; for (const a of [-1, 1]) { const p0: V = [c.x - dir * 0.1, d + 0.34, c.z + a * 0.36], p1: V = [dir * (q.x - 0.03), d + 0.34, q.z + a * 0.62]; m.x4 = [0, 0, 0, PART.tackle]; m.sheet(4, 1, (k, j, o) => { const t = (k / 4) * 6.283, p = j ? p1 : p0; m.y4 = [i, dir, j ? 0 : 1, 0]; o[0] = p[0]; o[1] = p[1] + Math.sin(t) * 0.02; o[2] = p[2] + Math.cos(t) * 0.02 * dir; o[3] = j * 0.6; o[4] = k * 0.05; }, { loop: true }); part(y, PART.still); m.color(DARK).mat('wood').box(p1[0] - dir * 0.1, p1[1], p1[2] - a * 0.06, 0.13, 0.1, 0.06, 0.02); m.color(ROPE).mat('cloth'); } flake(y, m, c.x - dir * 0.62, d, c.z + 0.72 * (c.z < s.gateZ ? -1 : 1), 0.17, ROPE, 2); }
     part(y, PART.still);
   });
 }
@@ -54,7 +53,7 @@ function capstan(y: Yard) {
   m.push(...c); m.color(0xb79a68).mat('cloth'); part(y, PART.turn, c); for (let i = 0; i < (rich ? 4 : 2); i++) m.ring(0, 0.27 + i * 0.1, 0, 0.27 + (i === 0 || i === 3 ? 0.02 : 0), 0.05, rich ? 16 : 8, 5); m.pop(); part(y, PART.still);
 }
 function rudder(y: Yard) {
-  const { F, s, m, rich } = y, H = F.H, z = (yy: number) => F.side(H, yy).z + F.swell(0, yy) + 0.2, k = F.keel(H), pv: V = [0, 0, z(-0.4)]; part(y, PART.rudder, pv); m.paint('hull', 0.74).mat('wood'); const P: [number, number][] = [[z(k) - 0.02, k], [z(0) + 0.02, 0], [z(0.6), 0.62], [z(0.6) + 0.32, 0.66], [z(0.1) + 0.46, 0.25], [z(-0.5) + 0.95, -0.55], [z(k) + 1.08, k + 0.25], [z(k) + 0.98, k]]; m.push(0, 0, 0, -Math.PI / 2).plate(P, 0.15, 0.04).pop(); m.color(IRON).mat('metal'); for (const t of rich ? [0.15, 0.5, 0.85] : [0.5]) { const yy = lerp(k + 0.15, 0.35, t); m.box(0, yy, z(yy) + 0.24, 0.19, 0.08, 0.62, 0.02); } void s; part(y, PART.still);
+  const { F, m, rich } = y, H = F.H, z = (yy: number) => F.side(H, yy).z + F.swell(0, yy) + 0.2, k = F.keel(H), pv: V = [0, 0, z(-0.4)]; part(y, PART.rudder, pv); m.paint('hull', 0.74).mat('wood'); const P: [number, number][] = [[z(k) - 0.02, k], [z(0) + 0.02, 0], [z(0.6), 0.62], [z(0.6) + 0.32, 0.66], [z(0.1) + 0.46, 0.25], [z(-0.5) + 0.95, -0.55], [z(k) + 1.08, k + 0.25], [z(k) + 0.98, k]]; m.push(0, 0, 0, -Math.PI / 2).plate(P, 0.15, 0.04).pop(); m.color(IRON).mat('metal'); for (const t of rich ? [0.15, 0.5, 0.85] : [0.5]) { const yy = lerp(k + 0.15, 0.35, t); m.box(0, yy, z(yy) + 0.24, 0.19, 0.08, 0.62, 0.02); } part(y, PART.still);
 }
 /** The anchor at the port bow: it drops on a cable. */
 function portAnchor(y: Yard) {
@@ -80,5 +79,5 @@ function hanging(y: Yard) {
   // rope ends and a pail by the fore rail, fenders on the quarters
   both([m], (sd) => { if (rich) for (const k of s.masts) { const x = 0.5, z = k.z + 0.44; m.x4 = [x * sd, s.deckY + 0.72, z, PART.hang]; m.y4 = [1.4, k.z + sd, 0, 0]; m.color(ROPE).mat('cloth').tube(smoothLine([[x, s.deckY + 0.74, z + 0.09], [x + 0.02, s.deckY + 0.45, z + 0.12], [x - 0.01, s.deckY + 0.2, z + 0.1]], 2), taper(0.018, 0.026, 5), 5); }
     const fz = lerp(s.gateZ, s.zq, 0.52), yy = F.sheer(fz) - 0.05, p = F.side(fz, yy - 0.5), q = F.side(fz, yy); m.x4 = [(q.x + 0.1) * sd, yy, fz, PART.hang]; m.y4 = [0.35, sd, 0, 0]; if (!ghost) { m.color(ROPE).mat('cloth').tube([[q.x + 0.09, yy, fz], [p.x + 0.14, yy - 0.35, fz]], 0.016, 4); m.color(0xc2a06a).tube([[p.x + 0.14, yy - 0.34, fz], [p.x + 0.15, yy - 0.42, fz], [p.x + 0.15, yy - 0.8, fz], [p.x + 0.14, yy - 0.9, fz]], [0.06, 0.13, 0.13, 0.05], rich ? 9 : 6); } });
-  void bucket; void flake; part(y, PART.still);
+  part(y, PART.still);
 }

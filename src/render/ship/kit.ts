@@ -25,7 +25,7 @@ export function rope(y: Yard, a: V, b: V, r = 0.022, sag = 0, hex = TAR, seg = y
 }
 /** Coil of rope hanging on a peg, seen from the front (local -z is the wall side). */
 export function coil(y: Yard, g: Forge, x: number, yy: number, z: number, s = 1, hex = ROPE) {
-  const seg = y.rich ? 8 : 5; g.color(hex).mat('cloth'); if (y.rich) g.box(x, yy - 0.06 * s, z + 0.04 * s, 0.11 * s, 0.045 * s, 0.085 * s, 0); for (let k = 0; k < (y.rich ? 2 : 1); k++) { const p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832; const w = 0.045 + 0.035 * (1 - Math.cos(a)) * 0.5 + k * 0.02; p.push([x + Math.sin(a) * w * s * (k === 1 ? 0.8 : 1), yy - (0.19 + k * 0.012) * s + Math.cos(a) * (0.2 + k * 0.022) * s, z + 0.03 * s + (k % 2) * 0.02]); } g.tube(p, (y.rich ? 0.022 : 0.035) * s, y.rich ? 4 : 3, { caps: false, up: [0, 0, 1] }); }
+  const seg = y.rich ? 11 : 5; g.color(hex).mat('cloth'); if (y.rich) g.box(x, yy - 0.06 * s, z + 0.04 * s, 0.11 * s, 0.045 * s, 0.085 * s, 0); for (let k = 0; k < (y.rich ? 2 : 1); k++) { const p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832; const w = 0.045 + 0.035 * (1 - Math.cos(a)) * 0.5 + k * 0.02; p.push([x + Math.sin(a) * w * s * (k === 1 ? 0.8 : 1), yy - (0.19 + k * 0.012) * s + Math.cos(a) * (0.2 + k * 0.022) * s, z + 0.03 * s + (k % 2) * 0.02]); } g.tube(p, (y.rich ? 0.022 : 0.035) * s, y.rich ? 4 : 3, { caps: false, up: [0, 0, 1] }); }
 }
 /** Coil lying on deck. */
 export function flake(y: Yard, g: Forge, x: number, yy: number, z: number, R: number, hex = ROPE, n = 3) { g.color(hex).mat('cloth'); for (let k = 0; k < n; k++) g.ring(x, yy + 0.03 + (k % 3) * 0.045, z, R - Math.floor(k / 3) * 0.07 - (k % 2) * 0.012, 0.032, y.rich ? 12 : 7, y.rich ? 4 : 3); }

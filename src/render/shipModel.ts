@@ -48,10 +48,10 @@ export interface ShipPose {
 }
 /** Beyond this many metres a ship is drawn from the light plan. */
 /** Beyond FAR metres the light version is drawn, beyond SMALL also without the small things on deck. */
-const FAR = 72, SMALL = 190, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const FAR = 50, SMALL = 190, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 const rgb = (h: number) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
 /** One version (rich or light) of a ship: its fixed and moving parts, sails and flags. */
-interface Rig { group: THREE.Group; parts: THREE.Mesh[]; sails: THREE.Mesh[]; jib: THREE.Mesh; flags: THREE.Mesh; keys: string[]; /** all fixed and moving parts, and the same without small things */ near: [THREE.BufferGeometry, THREE.BufferGeometry]; far: [THREE.BufferGeometry, THREE.BufferGeometry]; }
+interface Rig { group: THREE.Group; parts: THREE.Mesh[]; sails: THREE.Mesh[]; jib: THREE.Mesh; flags: THREE.Mesh; keys: string[]; /** all fixed and moving parts, and the same without small things */ near: [THREE.BufferGeometry, THREE.BufferGeometry]; far: [THREE.BufferGeometry, THREE.BufferGeometry]; /** the furniture below deck */ home: THREE.BufferGeometry; }
 
 export class ShipModel {
   root = new THREE.Group(); spec: ShipSpec; private F: Form; private ghost: boolean;
@@ -60,7 +60,7 @@ export class ShipModel {
   private move = { uGear: { value: new THREE.Vector4() }, uGear2: { value: new THREE.Vector4(0, 0, 0, 0) }, uHang: { value: new THREE.Vector4() }, uGun: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4()) } };
   private cloth = { uEmb: { value: null as THREE.Texture | null }, uFlag: { value: new THREE.Vector4(0, 0.6, 0, 0) }, uTrim: { value: new THREE.Vector4() } };
   private mMove: THREE.ShaderMaterial; private mSail: THREE.ShaderMaterial[]; private mJib: THREE.ShaderMaterial; private mFlag: THREE.ShaderMaterial;
-  private holes?: THREE.InstancedMesh; private patches?: THREE.InstancedMesh; private jets?: THREE.InstancedMesh; private water?: THREE.Mesh; private level = -1; private hk = 0; private pk = 0;
+  private holes?: THREE.InstancedMesh; private patches?: THREE.InstancedMesh; private jets?: THREE.InstancedMesh; private water?: THREE.Mesh; private level = -1; private flood = { value: -9 }; private hk = 0; private pk = 0;
   // smoothed motion
   private clock = -1; private wheelA = 0; private cap = 0; private bars = 0; private swing = [0, 0, 0, 0]; private guns: { out: number; lid: number; yaw: number; pitch: number }[]; private lee = 1; private flagA = 0; private flagV = 0; private poolZ: number[] = [];
 
@@ -77,7 +77,7 @@ export class ShipModel {
     const { kind, paint: p, ghost, spec: s } = this, pl = plan(kind, p.prow, ghost, rich, now); if (!pl) return; const k1 = planKey(kind, p.prow, ghost, rich) + paintKey(p), k2 = sailKey(kind, p, rich, ghost), A = borrow(k1, () => coloured(pl, p, ghost)), C = borrow(k2, () => canvas(kind, p, rich, ghost)), group = new THREE.Group();
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true) => { const q = new THREE.Mesh(g, m); q.castShadow = shadow; q.frustumCulled = false; group.add(q); return q; };
     const M5 = { h: hullMat(), g: shipMat(kind), r: ropeMat(), m: this.mMove, i: shipMat(kind) }, parts = PARTS.map((k, i) => { const q = mesh(A[i], M5[k], k !== 'i' && k !== 'r'); q.frustumCulled = k !== 'm'; return q; });
-    const sails = s.masts.map((m, i) => { const q = mesh(C[i], this.mSail[i]); q.position.set(0, 0, m.z - 0.32); return q; }), jib = mesh(C[s.masts.length], this.mJib); jib.rotation.y = Math.PI / 2; const flags = mesh(C[s.masts.length + 1], this.mFlag); group.visible = false; this.root.add(group); return { group, parts, sails, jib, flags, keys: [k1, k2], near: [A[1], A[3]], far: [A[5], A[6]] };
+    const sails = s.masts.map((m, i) => { const q = mesh(C[i], this.mSail[i]); q.position.set(0, 0, m.z - 0.32); return q; }), jib = mesh(C[s.masts.length], this.mJib); jib.rotation.y = Math.PI / 2; const flags = mesh(C[s.masts.length + 1], this.mFlag); group.visible = false; this.root.add(group); return { group, parts, sails, jib, flags, keys: [k1, k2], near: [A[1], A[3]], far: [A[5], A[6]], home: A[4] };
   }
   /** The rich version casts the shadow of the light one: it looks the same and costs a quarter. */
   private shade(r: Rig, from: Rig) { for (const k of [0, 1, 3]) { const a = from.parts[k], q = new THREE.Mesh(k === 1 ? from.near[0] : k === 3 ? from.near[1] : a.geometry, a.material); q.layers.set(2); q.castShadow = true; q.frustumCulled = false; r.group.add(q); r.parts[k].castShadow = false; } }
@@ -87,7 +87,7 @@ export class ShipModel {
     const s = this.spec, t = G.uFogP.value.w as number, dt = this.clock < 0 ? 0 : clamp(t - this.clock, 0, 0.1), first = this.clock < 0; this.clock = t; const ease = (k: number) => (first ? 1 : 1 - Math.exp(-k * dt)), R = this.root.rotation;
     // which version to draw
     const cam = _v.copy(G.uCam.value as THREE.Vector3).sub(this.root.position), d = cam.length(); if (look.hi && d < (this.now === this.rich ? FAR + 14 : FAR)) { if (!this.rich && (this.rich = this.build(true, false))) this.shade(this.rich, this.light!); if (this.rich) this.show(this.rich); } else this.show(this.light!);
-    const r = this.now!, yaw = R.y; cam.applyAxisAngle(_y.set(0, 1, 0), -yaw); const inside = Math.abs(cam.x) < s.B * 0.5 && Math.abs(cam.z) < s.L * 0.5 && cam.y < (cam.z > s.zq ? s.qdY : s.deckY) + 0.1, hz = (s.hatch.z0 + s.hatch.z1) / 2; r.parts[4].visible = inside || Math.hypot(cam.x, cam.y - s.deckY, cam.z - hz) < 6.5;
+    const r = this.now!, yaw = R.y; cam.applyAxisAngle(_y.set(0, 1, 0), -yaw); const inside = Math.abs(cam.x) < s.B * 0.5 && Math.abs(cam.z) < s.L * 0.5 && cam.y < (cam.z > s.zq ? s.qdY : s.deckY) + 0.1, hz = (s.hatch.z0 + s.hatch.z1) / 2; const hatch = Math.hypot(cam.x, cam.y - s.deckY, cam.z - hz); r.parts[4].visible = inside || hatch < 6.5; if (r === this.rich) r.parts[4].geometry = inside || hatch < 3.2 ? r.home : this.light!.home; // from further off the hatch shows only a corner of it
     // a few steps away from the ship nobody can tell the simpler wheel, guns and lamps from the fine ones
     if (r === this.rich) { const gap = Math.hypot(Math.max(0, Math.abs(cam.x) - s.B / 2), Math.max(0, Math.abs(cam.z) - s.L / 2), Math.max(0, cam.y - s.qdY - 2)), near = gap < (r.parts[3].geometry === r.near[1] ? 14 : 12); r.parts[3].geometry = near ? r.near[1] : this.light!.near[1]; } else { const q = d > (r.parts[1].geometry === r.far[0] ? SMALL - 15 : SMALL) ? r.far : r.near; r.parts[1].geometry = q[0]; r.parts[3].geometry = q[1]; }
     r.parts[2].visible = d < 420; r.parts[3].visible = d < 300;
@@ -105,10 +105,10 @@ export class ShipModel {
   }
   /** Breaches, the boards nailed over them, water spraying in and standing in the hold. */
   private damage(p: ShipPose, d: number) {
-    const s = this.spec, N = s.holes.length; if ((p.holes || p.patched) && !this.holes) { const im = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.count = 0; this.root.add(q); return q; }; this.holes = im(holeGeo(), shipMat(this.kind), N * 2); this.patches = im(patchGeo(), shipMat(this.kind), N * 2); this.jets = im(jetGeo(), jetMat(), N); this.jets.renderOrder = 5; }
+    const s = this.spec, N = s.holes.length; if ((p.holes || p.patched) && !this.holes) { const im = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.count = 0; this.root.add(q); return q; }; this.holes = im(holeGeo(), shipMat(this.kind), N * 2); this.patches = im(patchGeo(), shipMat(this.kind), N * 2); { const m = jetMat({ uLevel: this.flood }); this.mats.push(m); this.jets = im(jetGeo(), m, N); } this.jets.renderOrder = 5; }
     if (this.holes && (this.hk !== p.holes || this.pk !== p.patched)) { const fill = (q: THREE.InstancedMesh, mask: number, faces: number[]) => { let n = 0; for (let i = 0; i < N; i++) if (mask & (1 << i)) for (const f of faces) q.setMatrixAt(n++, this.place(i, f)); q.count = n; q.instanceMatrix.needsUpdate = true; }; fill(this.holes, p.holes, [1, -1]); fill(this.patches!, p.patched, [1, -1]); fill(this.jets!, p.holes, [-1]); this.hk = p.holes; this.pk = p.patched; }
     if (this.jets) { this.jets.visible = d < 40 && this.jets.count > 0; this.holes!.visible = this.patches!.visible = d < 160; }
-    const wet = p.water > 0.012; if (!this.water && wet) { this.water = new THREE.Mesh(this.pool(), floodMat()); this.water.renderOrder = 4; this.water.frustumCulled = false; this.root.add(this.water); } if (!this.water) return; this.water.visible = wet && d < 90; if (!this.water.visible) return;
+    const wet = p.water > 0.012; this.flood.value = s.holdY + (wet ? 0.03 + p.water * (s.deckY - s.holdY + 0.1) : -0.3); if (!this.water && wet) { this.water = new THREE.Mesh(this.pool(), floodMat()); this.water.renderOrder = 4; this.water.frustumCulled = false; this.root.add(this.water); } if (!this.water) return; this.water.visible = wet && d < 90; if (!this.water.visible) return;
     // the surface is as wide as the hull at its height
     const y = s.holdY + 0.03 + p.water * (s.deckY - s.holdY + 0.1); if (Math.abs(y - this.level) > 0.004) { this.level = y; const q = this.water.geometry.attributes.position as THREE.BufferAttribute, zs = this.poolZ; for (let j = 0, i = 0; j < zs.length; j++) { const e = this.F.lining(zs[j], Math.min(y, zs[j] > s.zq ? s.qdY - 0.2 : s.deckY - 0.05), 0.02); for (let k = 0; k <= 8; k++) q.setXYZ(i++, (k / 4 - 1) * e.x, y, e.z); } q.needsUpdate = true; }
   }

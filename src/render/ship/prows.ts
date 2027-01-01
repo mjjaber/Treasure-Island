@@ -1,5 +1,5 @@
 import type { V } from './forge';
-import { CREAM, curl, Yard } from './kit';
+import { CREAM, Yard } from './kit';
 import { smoothLine, taper } from './hull';
 
 /** Figureheads, carved to look forward (-z) from the end of the knee at the origin. */
@@ -9,7 +9,7 @@ export function figurehead(y: Yard) { [scroll, lanternfish, heron, ram][y.prow %
 function scroll(y: Yard) {
   const { g, rich } = y; g.push(0, -0.1, 0.15, Math.PI / 2); const n = rich ? 26 : 10, pts: V[] = [], r: number[] = []; for (let i = 0; i <= n; i++) { const t = i / n, a = -2.0 + t * 9.6, R = 0.62 * (1 - t * 0.86); pts.push([0.18 + Math.cos(a) * R * 0.98 + t * 0.1, 0.62 + Math.sin(a) * R, 0]); r.push(0.2 * (1 - t * 0.62)); }
   g.paint('trim', 1.1).mat('wood').tube(pts, r, rich ? 9 : 5, { up: [0, 0, 1], oval: 1.05 }); g.paint('gold').mat('metal'); if (rich) { for (const d of [-1, 1]) g.tube(pts.map((p, i): V => [p[0], p[1], d * r[i] * 1.0]), r.map((q) => q * 0.3), 5, { up: [0, 0, 1] }); } g.ball(pts[n][0], pts[n][1], 0, 0.11, 0.11, 0.2, rich ? 10 : 6);
-  for (const d of [-1, 1]) for (let i = 0; i < (rich ? 3 : 1); i++) { const a = -2.4 - i * 0.16; g.tube(smoothLine([[-0.1 - i * 0.1, 0.15 - i * 0.16, d * 0.12], [0.1 - i * 0.12, -0.02 - i * 0.14, d * (0.26 - i * 0.03)], [0.4 - i * 0.14, -0.04 - i * 0.16, d * (0.24 - i * 0.03)], [0.55 - i * 0.16, 0.12 - i * 0.14, d * (0.14 - i * 0.02)]], 2), taper(0.1, 0.025, 7), rich ? 6 : 4, { up: [0, 0, 1], oval: 0.5 }); void a; }
+  for (const d of [-1, 1]) for (let i = 0; i < (rich ? 3 : 1); i++) { g.tube(smoothLine([[-0.1 - i * 0.1, 0.15 - i * 0.16, d * 0.12], [0.1 - i * 0.12, -0.02 - i * 0.14, d * (0.26 - i * 0.03)], [0.4 - i * 0.14, -0.04 - i * 0.16, d * (0.24 - i * 0.03)], [0.55 - i * 0.16, 0.12 - i * 0.14, d * (0.14 - i * 0.02)]], 2), taper(0.1, 0.025, 7), rich ? 6 : 4, { up: [0, 0, 1], oval: 0.5 }); }
   g.pop();
 }
 
@@ -49,5 +49,5 @@ function ram(y: Yard) {
     if (ghost) { g.color(0x15181a).ball(d * 0.24, 0.47, -0.46, 0.12, 0.12, 0.11, 8); g.paint('glow', 1.1, 1).ball(d * 0.27, 0.47, -0.52, 0.065, 0.065, 0.06, 7); } else { g.color(0x1b1a1e).mat('metal').ball(d * 0.27, 0.44, -0.44, 0.065, 0.075, 0.07, 7); g.paint('gold').ball(d * 0.245, 0.52, -0.43, 0.1, 0.035, 0.1, 7); g.color(B).mat('leaf').tube([[d * 0.3, 0.42, -0.16], [d * 0.58, 0.36, -0.1], [d * 0.72, 0.26, -0.14]], [0.07, 0.1, 0.02], 6, { oval: 0.5 }); }
     // horn: a spiral with raised rings
     const n = rich ? 34 : 9, pts: V[] = [], r: number[] = []; for (let i = 0; i <= n; i++) { const t = i / n, a = 1.9 + t * 7.0, R = 0.46 * (1 - t * 0.52); pts.push([d * (0.24 + t * 0.5), 0.5 + Math.sin(a) * R - 0.08, 0.06 - Math.cos(a) * R * 1.0]); r.push(0.155 * (1 - t * 0.86) * (rich && i % 2 ? 0.84 : 1)); } g.color(ghost ? 0x8d8a74 : 0xc69a4c).mat('bark').tube(pts, r, rich ? 8 : 5); g.color(0x3a2a2a).mat('plain'); }
-  if (!ghost) { g.paint('gold').mat('metal').push(0, 0.28, 0.32, 0, 0.75).ring(0, 0, 0, 0.42, 0.055, rich ? 16 : 8, 5).pop(); } void curl; g.pop();
+  if (!ghost) { g.paint('gold').mat('metal').push(0, 0.28, 0.32, 0, 0.75).ring(0, 0, 0, 0.42, 0.055, rich ? 16 : 8, 5).pop(); } g.pop();
 }

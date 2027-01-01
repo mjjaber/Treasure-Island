@@ -6,7 +6,9 @@ import { ShipKind, SHIPS } from '../../world/shipspec';
 const PLANKS = /* glsl */ `
   if(ly>5.5&&ly<6.5){ float pv=fract(vT.y*2.); float fw=fwidth(vT.y*2.); float seam=(1.-smoothstep(.018,.03+fw,min(pv,1.-pv)))*smoothstep(.34,.1,fw); alb*=1.-.5*seam; float id=floor(vT.y*2.+.002); float h=fract(sin(id*12.9898+floor(vT.x*.5+fract(id*.37)+.03)*4.1414)*43758.547); alb*=.86+.24*h; alb=mix(alb,alb*vec3(1.05,.98,.9),fract(h*7.3)*.6);
     float wear=texture2D(uNoise,vO.xz*.16+vO.y*.21).g; alb*=.86+.28*wear; }
-  else if(ly>12.5&&ly<13.5){ alb=mix(alb,vC.rgb,.8); n=normalize(mix(n,gn,.78)); gloss=.52; }`;
+  else if(ly>12.5&&ly<13.5){ alb=mix(alb,vC.rgb,.88); n=normalize(mix(n,gn,.9)); gloss=.52;
+    // polished metal mirrors the sky above and the dark deck below, in its own colour
+    vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.5,1.08,smoothstep(-.35,.3,mr.y))+.6*exp(-pow((mr.y-.38)*5.,2.)); }`;
 
 /** Is this point inside the hull (and so dry, though it may be below the level of the sea)? uDim = half beam, length, floor of the hold. */
 const DRY_HEAD = 'uniform vec4 uDim; float inHull(vec3 q){ float u=q.z/uDim.y+.5; float k=max(0.,1.-u/.46),a=max(0.,(u-.6)/.4); return step(uDim.z-.6,q.y)*step(abs(q.z),uDim.y*.5-.02)*step(abs(q.x),uDim.x*(1.-k*k)*(1.-.22*a*a)*.925); }', DRY_VERT = `
@@ -31,7 +33,7 @@ export const hullMat = () => (_hull ??= makeMat('base', {
     // sun-bleached and streaked planks
     alb*=1.-.34*smoothstep(.5,.78,run)*(.35+.65*fine); alb*=.9+.2*broad;
     // chipped paint shows pale wood
-    float chip=vC.a*smoothstep(.60,.66,fine*.62+texture2D(uNoise,vT.xy*vec2(.5,2.1)).g*.42); alb=mix(alb,vec3(.36,.22,.12)*(.6+.8*fine),chip*.75);
+    float chip=vC.a*smoothstep(.625,.685,fine*.62+texture2D(uNoise,vT.xy*vec2(.5,2.1)).g*.42); alb=mix(alb,vec3(.36,.22,.12)*(.6+.8*fine),chip*.7);
     // a pale tide mark, then weed, then barnacles
     float edge=y+(broad-.5)*.55+(fine-.5)*.2; float weed=smoothstep(.34,-.12,edge); alb=mix(alb,alb*1.25+.02,smoothstep(.5,.3,edge)*(1.-weed)*.5);
     vec3 green=mix(vec3(.035,.085,.03),vec3(.12,.17,.05),fine); alb=mix(alb,green*(.5+ao),weed*(.55+.35*run));
@@ -41,11 +43,11 @@ export const hullMat = () => (_hull ??= makeMat('base', {
 
 /** Ropes never get thinner than about a pixel, so that far rigging does not sparkle. `ext.x` is the rope radius. */
 export const ropeMat = () => (_rope ??= makeMat('base', {
-  vhead: 'attribute vec4 ext;', wvert: 'float rd=distance(wp,uCam); \n#ifdef HI\nwp+=wn*clamp(rd*.0011-ext.x,0.,.05);\n#else\nwp+=wn*clamp(rd*.0021-ext.x,0.,.07);\n#endif\n',
+  vhead: 'attribute vec4 ext;', wvert: 'float rd=distance(wp,uCam); \n#ifdef HI\nwp+=wn*clamp(rd*.0011-ext.x,0.,.05);\n#else\nwp+=wn*clamp(rd*.0036-ext.x,0.,.1);\n#endif\n',
   frag: 'vec2 rq=vT.xy; float tw=abs(fract((rq.x*9.+rq.y*5.))-.5)*2.; alb*=.62+.5*tw; ao*=.7+.3*tw;',
 })); let _rope: THREE.ShaderMaterial;
 
-/** Motion of everything on board that turns, slides or swings, in one draw call. See `Part` in movers.ts for the codes. */
+/** Motion of everything on board that turns, slides or swings, in one draw call. See `PART` in movers.ts for the codes. */
 export const MOVE_GLSL = /* glsl */ `
 attribute vec4 ext,ext2; uniform vec4 uGear; uniform vec4 uGear2; uniform vec4 uHang; uniform vec4 uGun[6];
 void spin(inout vec3 v,inout vec3 n,vec3 c,vec3 ax,float a){ float s=sin(a),k=cos(a); v-=c; v=v*k+cross(ax,v)*s+ax*dot(ax,v)*(1.-k)+c; n=n*k+cross(ax,n)*s+ax*dot(ax,n)*(1.-k); }`;
@@ -90,10 +92,10 @@ export const floodMat = () => (_flood ??= rawMat({
     vec3 l=uAmbSky*.7+lampsAt(vW,n); vec3 c=mix(vec3(.02,.1,.13),vec3(.06,.27,.28),.3+.6*a.g)*l*1.2; c+=l*f*f*.35; float net=min(a.r,b.r); c+=l*net*net*net*.5; vec3 h=normalize(V+normalize(vec3(.1,1.,.2))); c+=l*pow(max(dot(n,h),0.),90.)*.9; gl_FragColor=vec4(outc(c),.8+.15*f); }`,
 })); let _flood: THREE.ShaderMaterial;
 
-/** Jets of water pressing in through a breach. uv.x runs along the jet, uv.y across. */
-export const jetMat = () => (_jet ??= rawMat({
-  transparent: true, side: THREE.DoubleSide, depthWrite: false,
-  vertexShader: LIGHT_GLSL + 'varying vec2 vU; varying vec3 vW; void main(){ vec3 p=position; float t=uFogP.w; float w=sin(t*9.+uv.x*7.)*.03*uv.x; p.y+=w; p.z+=sin(t*7.+uv.x*5.)*.03*uv.x; vU=uv; vW=(modelMatrix*instanceMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-  fragmentShader: LIGHT_GLSL + /* glsl */ `uniform sampler2D uNoise; varying vec2 vU; varying vec3 vW;
-  void main(){ float t=uFogP.w; float a=texture2D(uNoise,vec2(vU.x*.5-t*1.3,vU.y*.35)).g, b=texture2D(uNoise,vec2(vU.x*1.1-t*2.1,vU.y*.7+.3)).g; float body=smoothstep(.34,.62,a*.6+b*.55-vU.x*.16); float al=body*smoothstep(1.,.72,vU.x)*.85; if(al<.02) discard; vec3 l=uAmbSky*.9+uSunCol*.25+lampsAt(vW,vec3(0.,1.,0.)); gl_FragColor=vec4(outc(mix(vec3(.3,.62,.68),vec3(.95,1.,1.),smoothstep(.5,.72,b))*l),al); }`,
-})); let _jet: THREE.ShaderMaterial;
+/** Jets of water pressing in through a breach. uv.x runs along the jet, uv.y across; uLevel is the height of the water in the hold, where they end. */
+export const jetMat = (u: { uLevel: THREE.IUniform<number> }) => rawMat({
+  transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: u as never,
+  vertexShader: LIGHT_GLSL + 'uniform float uLevel; varying float vH; varying vec2 vU; varying vec3 vW; void main(){ vec3 p=position; float t=uFogP.w; float w=sin(t*9.+uv.x*7.)*.03*uv.x; p.y+=w; p.z+=sin(t*7.+uv.x*5.)*.03*uv.x; vU=uv; vec4 q=instanceMatrix*vec4(p,1.); vH=q.y-uLevel; vW=(modelMatrix*q).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
+  fragmentShader: LIGHT_GLSL + /* glsl */ `uniform sampler2D uNoise; varying float vH; varying vec2 vU; varying vec3 vW;
+  void main(){ float t=uFogP.w; float a=texture2D(uNoise,vec2(vU.x*.5-t*1.3,vU.y*.35)).g, b=texture2D(uNoise,vec2(vU.x*1.1-t*2.1,vU.y*.7+.3)).g; float body=smoothstep(.34,.62,a*.6+b*.55-vU.x*.16); float al=body*smoothstep(1.,.72,vU.x)*.85*smoothstep(-.05,.16,vH); if(al<.02) discard; vec3 l=uAmbSky*.9+uSunCol*.25+lampsAt(vW,vec3(0.,1.,0.)); gl_FragColor=vec4(outc(mix(vec3(.3,.62,.68),vec3(.95,1.,1.),smoothstep(.5,.72,b))*l),al); }`,
+});

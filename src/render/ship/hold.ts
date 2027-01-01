@@ -1,13 +1,15 @@
 import type { V } from './forge';
 import { lerp } from './form';
-import { barrel, both, BRASS, CREAM, crate, DARK, flake, IRON, OAK, pane, PINE, ROPE, Yard } from './kit';
+import { barrel, both, BRASS, CREAM, crate, flake, IRON, OAK, ROPE, Yard } from './kit';
 import { smoothLine, taper } from './hull';
 import { hang } from './movers';
 
 /** The bare inside of the ship: lining, floor, ceiling, end walls. Always there, because it can be seen through the hatch. */
 export function holdShell(y: Yard) {
-  const { F, s, g, rich } = y, z0 = -F.H + 2.55, z1 = F.H, fl = s.holdY, t = 0.17, zs = F.stations(rich ? 14 : 7, z0 - 0.7, z1, [s.zq]); g.mat('wood');
+  const { F, s, g, rich } = y, z0 = -F.H + 2.55, z1 = F.H, fl = s.holdY, zs = F.stations(rich ? 14 : 7, z0 - 0.7, z1, [s.zq]); g.mat('wood');
   both([g], () => { const low = zs.filter((z) => z <= s.zq), high = zs.filter((z) => z >= s.zq); for (const [q, top, rows] of [[low, s.deckY - 0.1, 5], [high, s.qdY - 0.1, 7]] as [number[], number, number][]) for (let a = 0; a < (rich ? 1 : rows); a++) g.color(rows === 7 ? CABIN : 0x8f6b49).sheet(q.length - 1, rich ? rows : 1, (i, r, o) => { const j = a + r, z = q[i], yy = lerp(top, fl - 0.02, j / rows), p = F.lining(z, yy); o[0] = p.x; o[1] = yy; o[2] = p.z; o[3] = p.z; o[4] = j * 0.5; o[5] = lerp(0.86, 0.62, j / rows) * (rich || a % 2 ? 1 : 0.88); }, { flip: true }); });
+  // a stout rib where the cabin begins also covers the joint of the two linings
+  both([g], () => { const P: V[] = []; for (let i = 0; i <= 7; i++) { const p = F.lining(s.zq, lerp(fl - 0.05, s.deckY - 0.1, i / 7), 0.02); P.push([p.x, lerp(fl - 0.05, s.deckY - 0.1, i / 7), p.z]); } g.color(0x7d5636).mat('wood').tube(P, 0.11, rich ? 6 : 4); });
   // floor and ceilings
   const C = [-1, -0.8, 0, 0.8, 1], K = [0.5, 0.8, 1, 0.8, 0.5]; g.paint('deck', 0.72).mat('wood'); const slab = (q: number[], yy: number, at: number, up: boolean, k: number, skip?: [number, number]) => { for (const [a, b] of skip ? [[-1, -skip[0]], [skip[0], 1]] : [[-1, 1]]) g.sheet(skip ? 2 : 4, q.length - 1, (i, j, o) => { const z = q[j], p = F.lining(z, at, -0.03), x = skip ? lerp(a === -1 ? -p.x : a, b === 1 ? p.x : b, i / 2) : C[i] * p.x; o[0] = x; o[1] = yy; o[2] = p.z; o[3] = p.z; o[4] = (x / 0.3) * 0.5 + 20; o[5] = (skip ? [0.6, 0.85, 0.8][a === -1 ? i : 2 - i] : K[i]) * k; }, { flip: up }); };
   slab(zs, fl, fl, true, 1); g.color(0x9a6c45); const H0 = s.hatch.z0, H1 = s.hatch.z1, cut = (a: number, b: number) => F.stations(3, a, b); slab(cut(z0, H0), s.deckY - 0.13, s.deckY - 0.13, false, 0.8); slab(cut(H0, H1), s.deckY - 0.13, s.deckY - 0.13, false, 0.8, [s.hatch.x, 0]); slab(cut(H1, s.zq + 0.05), s.deckY - 0.13, s.deckY - 0.13, false, 0.8); slab(cut(s.zq, z1), s.qdY - 0.12, s.qdY - 0.12, false, 0.85);
@@ -24,18 +26,18 @@ const lights = (y: Yard) => { const { F, s } = y, n = F.big ? 5 : 3, W = F.side(
 const inStern = (y: Yard, sx: number, yy: number, off = 0): V => { const q = y.F.stern(sx, yy); return [y.F.lining(y.F.H, Math.max(yy, 0), -0.04).x * sx * 1.02, yy, q[2] - 0.2 + off]; };
 /** Stern wall with real openings: from the cabin you look out over the wake. */
 function sternWall(y: Yard) {
-  const { s, g, rich } = y, { n, half, y0, y1, at } = lights(y), panel = (a: number, b: number, lo: number, hi: number, nu: number, nv: number, k: number) => g.sheet(nu, nv, (i, j, o) => { const sx = lerp(a, b, i / nu), yy = lerp(lo, hi, j / nv), p = inStern(y, sx, yy); o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = yy; o[4] = (p[0] / 0.3) * 0.5 + 10; o[5] = k * (0.72 + 0.28 * ((yy - s.holdY) / (s.qdY - s.holdY))); }, { flip: true });
-  panel(-1, 1, s.holdY - 0.05, y0, rich ? 10 : 4, 3, 1); panel(-1, 1, y1, s.qdY, rich ? 10 : 4, 1, 1); for (let i = 0; i <= n; i++) panel(i ? at(i - 1) + half : -1, i < n ? at(i) - half : 1, y0, y1, 1, 1, 1);
+  const { s, g, rich } = y, { n, half, y0, y1, at } = lights(y), panel = (a: number, b: number, lo: number, hi: number, nu: number, nv: number, k: number) => g.sheet(nu, nv, (i, j, o) => { const sx = lerp(a, b, i / nu), yy = lerp(lo, hi, j / nv), p = inStern(y, sx, yy); if (yy < y0 - 0.05) p[2] = Math.min(p[2], y.F.H - 0.04); /* the sea is cut away only inside the hull's length */ o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = yy; o[4] = (p[0] / 0.3) * 0.5 + 10; o[5] = k * (0.72 + 0.28 * ((yy - s.holdY) / (s.qdY - s.holdY))); }, { flip: true });
+  panel(-1, 1, s.holdY - 0.05, y0 - 0.16, rich ? 10 : 4, 3, 1); panel(-1, 1, y0 - 0.16, y0, rich ? 10 : 4, 1, 1); panel(-1, 1, y1, s.qdY, rich ? 10 : 4, 1, 1); for (let i = 0; i <= n; i++) panel(i ? at(i - 1) + half : -1, i < n ? at(i) - half : 1, y0, y1, 1, 1, 1);
   // frames, sills and glazing bars
   for (let i = 0; i < n; i++) { const p = (sx: number, yy: number, off = 0.02) => inStern(y, sx, yy, off), a = at(i) - half, b = at(i) + half, c = at(i); g.color(0x6f4a2e).mat('wood'); if (rich) for (const sx of [a, b]) g.tube([p(sx, y0), p(sx, y1)], 0.045, 4); g.tube([p(a, y1), p(c, y1), p(b, y1)], 0.045, 4); g.tube([p(a - 0.02, y0), p(c, y0), p(b + 0.02, y0)], 0.06, 4); g.tube([p(c, y0), p(c, y1)], 0.02, 4); for (const t of rich ? [0.33, 0.67] : []) g.tube([p(a, lerp(y0, y1, t)), p(c, lerp(y0, y1, t)), p(b, lerp(y0, y1, t))], 0.017, 4); }
 }
 
 /** What makes the hold a home. Drawn only when somebody can see it. */
 export function holdThings(y: Yard) {
-  const { F, s, i: g, rich, ghost } = y, fl = s.holdY, t = 0.17; const wallX = (z: number, yy: number) => F.lining(z, yy).x;
+  const { F, s, i: g, rich } = y, fl = s.holdY; const wallX = (z: number, yy: number) => F.lining(z, yy).x;
   // ribs and knees
   if (rich) both([g], () => { for (let z = -F.H + 3; z < F.H - 0.5; z += 1.4) { const tp = z > s.zq ? s.qdY - 0.2 : s.deckY - 0.2, pts: V[] = []; for (let i = 0; i <= 4; i++) { const yy = lerp(fl, tp, i / 4); pts.push([wallX(z, yy) - 0.035, yy, F.lining(z, yy).z]); } g.color(0x7d5636).mat('wood').tube(pts, [0.09, 0.085, 0.08, 0.085, 0.1], 4); if (z < s.hatch.z0 || z > s.hatch.z1) g.tube(smoothLine([[pts[4][0] - 0.05, tp - 0.42, z], [pts[4][0] - 0.12, tp - 0.14, z], [pts[4][0] - 0.44, tp - 0.01, z]], 2), taper(0.075, 0.05, 5), 5); } });
-  stores(y); cabin(y); forward(y); void ghost; void fl;
+  stores(y); cabin(y); forward(y);
 }
 function stores(y: Yard) {
   const { s, i: g, rich } = y; for (const c of s.stations) {
@@ -84,5 +86,5 @@ function forward(y: Yard) {
     // sea chests and barrels along the sides, clear of the breaches' planks
     for (let k = 0; k < n; k++) { const z = -F.H * 0.56 + 1.1 + k * 2.5, x = F.lining(z, fl + 0.25).x - 0.34; if (z > s.hatch.z0 - 0.3) break; g.push(x, fl, z, sd > 0 ? 0.06 : -0.06); g.color([0x7a4a2c, 0x3f5f66, 0x8a5632][(k + (sd > 0 ? 0 : 1)) % 3]).mat('wood').box(0, 0.19, 0, 0.44, 0.34, 0.78, 0.025).box(0, 0.4, 0, 0.47, 0.11, 0.82, 0.045); g.color(IRON).mat('metal'); if (rich) for (const q of [-0.26, 0.26]) g.box(0, 0.24, q, 0.49, 0.46, 0.05, 0.01); g.color(BRASS).box(-0.235, 0.34, 0, 0.02, 0.1, 0.09, 0.006); g.pop(); } });
   const bz = a0 + 0.35, bx = F.lining(bz, fl).x; barrel(y, g, -Math.min(0.5, bx - 0.3), fl, bz, 0.3, 0.74); crate(y, g, Math.min(0.55, bx - 0.3), fl, bz + 0.05, 0.52, 0.2); if (rich) { crate(y, g, Math.min(0.5, bx - 0.3), fl + 0.52, bz, 0.38, -0.3, OAK); g.color(0xcdb487).mat('cloth'); for (const [q, h, r] of [[0.02, 0, 0.24], [-0.05, 0.22, 0.19]] as [number, number, number][]) g.push(q, fl + h, bz - 0.1 + h * 0.3).lathe([[r * 0.8, 0], [r * 1.05, 0.12], [r * 0.95, 0.27], [r * 0.3, 0.36], [r * 0.45, 0.44], [0, 0.42]], 9).pop(); flake(y, g, -Math.min(0.5, bx - 0.3), fl + 0.74, bz, 0.2, ROPE, 6); }
-  void DARK; void PINE; void CREAM;
+ 
 }
