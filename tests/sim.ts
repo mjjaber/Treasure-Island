@@ -13,6 +13,7 @@ import { fx, fz, hyp, wrapPi, yawTo } from '../src/core/math';
 import { LOOT } from '../src/render/items';
 import { fishTests } from './fishing';
 import { isleTests } from './isles';
+import { deepTests } from './deeps';
 
 let pass = 0, fail = 0; const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m); } }; const test = (n: string, f: () => void) => { const a = pass, b = fail, t = performance.now(); try { f(); } catch (e) { fail++; console.log('  ERROR', n, (e as Error).stack); } console.log(`${fail > b ? 'FAIL' : 'ok  '} ${n} (${pass - a} checks, ${Math.round(performance.now() - t)} ms)`); };
 { const R = Math.random; Math.random = () => { throw new Error('the world must be the same for everyone: use the island\'s own rng'); }; buildWorld(); Math.random = R; } const V = new THREE.Vector3(); const LV = { map: 1, lamp: 1, tide: 1 };
@@ -61,7 +62,7 @@ test('ships ride storm waves smoothly and do not fly or dive', () => {
 test('broadside to a storm is dangerous, bow to the waves is not', () => { const wet = (yaw: number) => { const { s, m } = gale('cutter', yaw); m.sailT = m.sail = 0; for (let t = 0; t < 60; t += 1 / 30) { m.yaw = yaw; s.step(1 / 30); } return m.water; }; const a = wet(0), b = wet(Math.PI / 2); ok(a > b * 1.5, `side ${a.toFixed(3)} bow ${b.toFixed(3)}`); ok(a < 0.5, 'but there is time to turn'); setStorm({ storm: 0, sx: 0, sz: 0 }); });
 test('a friend sees the ship on the same wave', () => { const { s, m } = gale('cutter', Math.PI / 2); run(s, 5); const g = { ...m, y: 0, pitch: 0, roll: 0 }; const o = offsets(m); followShip(g, s.env.t, 1 / 30, ...o); ok(Math.abs(g.y - m.y) < 0.05 && Math.abs(g.pitch - m.pitch) < 0.01 && Math.abs(g.roll - m.roll) < 0.01, `${(g.y - m.y).toFixed(2)}`); setStorm({ storm: 0, sx: 0, sz: 0 }); });
 test('storms are born over open water and cross the map', () => { let sum = 0; for (let k = 0; k < 6; k++) { const { s } = mk(); (s as unknown as { stormT: number }).stormT = 0; s.step(1 / 30); let t = 0; while (s.env.storm > 0 && t++ < 9000) { s.step(0.1); } ok(hyp(s.env.sx, s.env.sz) < 1250, 'stays on the chart'); ok(t < 9000, 'ends'); } { const { s } = mk(); for (let k = 0; k < 120; k++) { (s as unknown as { brew(): void }).brew(); for (let a = 0; a < 8; a++) sum += openAt(s.env.sx + Math.cos(a) * 120, s.env.sz + Math.sin(a) * 120) / 960; } } ok(sum > 0.58, `open ${sum.toFixed(2)}`); setStorm({ storm: 0, sx: 0, sz: 0 }); });
-fishTests({ ok, test, mk, run, has, onDeck }); isleTests({ ok, test });
+fishTests({ ok, test, mk, run, has, onDeck }); isleTests({ ok, test }); deepTests({ ok, test, mk, run });
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);

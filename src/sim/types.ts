@@ -15,11 +15,11 @@ export interface Mob {
   // host only
   tgt?: number; cd?: number; home?: { x: number; z: number; r: number }; voy?: number; fort?: number; vy?: number; stuck?: number; side?: number; a?: number; sp?: number; life?: number; hitT?: number;
 }
-export interface Item { id: number; k: string; x: number; y: number; z: number; yaw: number; space: number; holder: number; fl: boolean; fuse: number; voy?: number; born?: number; }
+export interface Item { id: number; k: string; x: number; y: number; z: number; yaw: number; space: number; holder: number; fl: boolean; fuse: number; voy?: number; born?: number; /** an air bag is tied to it: it rises to the surface and stays there */ bag?: boolean; }
 export type VoyKind = 'xmap' | 'riddle' | 'bounty' | 'hunt' | 'dive' | 'haul';
 export type Fac = 'map' | 'lamp' | 'tide';
 export interface Voyage { id: number; kind: VoyKind; fac: Fac; title: string; text: string; isl: number; pts: { x: number; z: number; done: boolean }[]; need: number; got: number; tier: number; x: number; z: number; r: number; done: boolean; where: string; boss?: string; }
-export interface Env { t: number; day: number; wind: number; windF: number; storm: number; sx: number; sz: number; fog: number; ink: number; inkX: number; inkZ: number; fort: number; vault: number; /** picked once by the host: decides where the fish gather and what the cooks want */ almanac?: number; }
+export interface Env { t: number; day: number; wind: number; windF: number; storm: number; sx: number; sz: number; fog: number; ink: number; inkX: number; inkZ: number; fort: number; vault: number; /** picked once by the host: decides where the fish gather and what the cooks want */ almanac?: number; /** numbers of the sea-floor treasures that are gone, with commas */ deep?: string; }
 export type Act = [string, ...(number | string)[]];
 export type Ev = [string, ...(number | string)[]];
 export const spec = (s: { kind: ShipKind }): ShipSpec => SHIPS[s.kind];

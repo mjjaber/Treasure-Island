@@ -2,6 +2,7 @@ import { fbm, noise2, Rng } from '../core/rng';
 import { clamp, hyp, lerp, smooth, TAU } from '../core/math';
 import { ground, islands } from '../world/world';
 import { DIVES } from '../world/layout';
+import { deepGap } from '../world/deep';
 import { DEEP_ROW } from './reefmat';
 import type { RockKind, RockModel, Species, Spot } from './coral';
 
@@ -27,12 +28,12 @@ export function garden(x: number, z: number, y: number) {
   if (y > -1.3) return 0; const deep = smooth(-17, -22, y), n = fbm(x * 0.046 + 3, z * 0.046 - 7, 3, 701);
   // channels run like cracks through the gardens
   const c = Math.abs(noise2(x * 0.062 + 40, z * 0.062, 733) - 0.5) * 2, cut = smooth(0.03, 0.15, c);
-  return smooth(lerp(0.44, 0.555, deep), lerp(0.545, 0.64, deep), n) * smooth(-1.4, -2.9, y) * lerp(0.25, 1, cut) * open(x, z) * smooth(12, 17, site(x, z));
+  return smooth(lerp(0.44, 0.555, deep), lerp(0.545, 0.64, deep), n) * smooth(-1.4, -2.9, y) * lerp(0.25, 1, cut) * open(x, z) * smooth(12, 17, site(x, z)) * smooth(0.5, 1.9, deepGap(x, z));
 }
 /** 0..1: seagrass, on shallow sand away from the coral. */
 export function meadow(x: number, z: number, y: number) { if (y > -1.1 || y < -12) return 0; return smooth(0.5, 0.6, fbm(x * 0.031 + 9, z * 0.031 + 2, 2, 811) + 0.05 * (noise2(x * 0.3, z * 0.3, 812) - 0.5)) * smooth(-1.2, -2.2, y) * smooth(-11.5, -8, y); }
 /** 0..1: kelp forest, in some bays. */
-export function forest(x: number, z: number, y: number) { if (y > -4.5 || y < -19) return 0; return smooth(0.56, 0.62, fbm(x * 0.0105 + 1, z * 0.0105 + 5, 2, 907)) * smooth(-4.6, -6.5, y) * smooth(-19, -16, y) * open(x, z) * smooth(20, 30, site(x, z)); }
+export function forest(x: number, z: number, y: number) { if (y > -4.5 || y < -19) return 0; return smooth(0.56, 0.62, fbm(x * 0.0105 + 1, z * 0.0105 + 5, 2, 907)) * smooth(-4.6, -6.5, y) * smooth(-19, -16, y) * open(x, z) * smooth(20, 30, site(x, z)) * smooth(1, 4, deepGap(x, z)); }
 
 /** Height of the detailed sea floor above the plain ground: low drifts of sand, and the platform the reef has built. Always a little above it, except at the shore, where it slips underneath. */
 export function rise(x: number, z: number, y: number, g: number) {

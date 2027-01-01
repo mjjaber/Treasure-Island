@@ -12,6 +12,7 @@ import { Body, restHeight, stepBody } from '../player/physics';
 import { offers, riddle } from './voyages';
 import { LOOT } from '../render/items';
 import { Fishery } from './fishing';
+import { Deeps } from './deeps';
 
 interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; ship: number; team: number; life: number; }
 const V = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(), P4 = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -25,7 +26,7 @@ export class Sim {
   private ai = new Map<number, { wx: number; wz: number; cd: number[]; fix: number; side: number; hunt?: number; keen?: number; bored?: number; }>();
   private stormT = 90; private fogT = 260; private shipT = 150; private krakT = 300; private crabs = 0; private sharkT = 12; private ambushT = 30; private fortWave = 0; private fortT = 0; private stashT = new Map<string, number>(); private bottleT = 5; private flotT = 20; private lost = 0; private krak: { ship: number; t: number; headT: number; over: boolean } | null = null; private bite = new Map<number, number>(); private struck = new Map<number, number>(); private crash = 0; private voyT = 0;
   lastLook: ShipLook = [0, 0, 0, 0]; lastKind: ShipKind = 'cutter'; havenId = 0; crewName = '';
-  quiet = false; fishery = new Fishery(this);
+  quiet = false; fishery = new Fishery(this); deeps = new Deeps(this);
   constructor() { this.env.almanac = this.r.int(1, 99999); }
   get mine() { return this.ships.find((s) => s.team === 0); }
   id() { return this.nid++; }
@@ -47,7 +48,7 @@ export class Sim {
 
   // ───────────────────────── actions from players ─────────────────────────
   act(pid: number, a: Act) {
-    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a)) return; const n = (i: number) => +a[i];
+    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a) || this.deeps.act(p, a)) return; const n = (i: number) => +a[i];
     switch (a[0]) {
       case 'wheel': if (s) s.wheel = clamp(n(1), -1, 1); break;
       case 'sail': if (s) { s.sailT = clamp(n(1), 0, 1); } break;
@@ -59,7 +60,7 @@ export class Sim {
       case 'patch': { const q = this.ships.find((k) => k.id === n(1)); if (q && q.holes & (1 << n(2)) && q.planks > 0) { q.planks--; q.holes &= ~(1 << n(2)); q.patched |= 1 << n(2); this.ev('sfx', 'hammer', q.x, 0, q.z); } break; }
       case 'bail': { const q = this.ships.find((k) => k.id === n(1)); if (q) q.water = Math.max(0, q.water - 0.06); break; }
       case 'hit': { const m = this.mobs.find((k) => k.id === n(1)); if (m) this.hurt(m, n(2), n(3), n(4), pid); break; }
-      case 'pick': { const i = this.items.find((k) => k.id === n(1)); if (i && !i.holder && !p.carry) { if (i.k === 'bottle') { this.openBottle(i); break; } i.holder = pid; i.space = 0; i.fl = false; p.carry = i.id; this.ev('give', pid, i.id, i.k); if (i.voy && this.voyage?.id === i.voy && this.voyage.kind === 'dive' && !i.born) { i.born = 1; this.voyage.got++; if (this.voyage.got >= this.voyage.need) this.finish(); } } break; }
+      case 'pick': { const i = this.items.find((k) => k.id === n(1)); if (i && !i.holder && !p.carry) { if (i.k === 'bottle') { this.openBottle(i); break; } i.holder = pid; i.space = 0; i.fl = false; i.bag = false; p.carry = i.id; this.ev('give', pid, i.id, i.k); if (i.voy && this.voyage?.id === i.voy && this.voyage.kind === 'dive' && !i.born) { i.born = 1; this.voyage.got++; if (this.voyage.got >= this.voyage.need) this.finish(); } } break; }
       case 'drop': { const i = this.items.find((k) => k.holder === pid); p.carry = 0; if (i) { this.dropAt(i, n(1), n(2), n(3), n(4)); this.ev('sfx', 'thud', n(1), n(2), n(3)); } break; }
       case 'light': { const i = this.items.find((k) => k.id === n(1)); if (i && i.k === 'keg' && !i.fuse) { i.fuse = n(2) || 4; this.ev('sfx', 'fuse', i.x, i.y, i.z); } break; }
       case 'sell': { const i = this.items.find((k) => k.holder === pid); if (i) { this.sell([i], a[1] as string); p.carry = 0; } break; }
@@ -111,7 +112,7 @@ export class Sim {
   mob(type: MobType, x: number, z: number, v: number, o: Partial<Mob> = {}) { const hp = o.mhp ?? { d: [50, 50, 60, 45, 190][v] ?? 50, s: 60, m: 520, k: 340, t: 84, c: 12 }[type]; const m: Mob = { id: this.id(), type, v, x, y: 0, z, yaw: 0, hp, mhp: hp, st: 'go', t: 0, space: 0, tx: 0, tz: 0, cd: 0.6, vy: 0, ...o }; if (type === 'd' && !m.space) m.y = ground(x, z); this.mobs.push(m); return m; }
   spawnItem(k: string, x: number, y: number, z: number, space: number, o: Partial<Item> = {}) { const i: Item = { id: this.id(), k, x, y, z, yaw: this.r.range(0, TAU), space, holder: 0, fl: false, fuse: 0, ...o }; this.dropAt(i, x, y, z, space); this.items.push(i); return i; }
   private dropAt(i: Item, x: number, y: number, z: number, space: number) {
-    i.holder = 0; i.x = x; i.z = z; i.space = space; i.fl = false; const s = space ? this.ships.find((q) => q.id === space) : null; if (s) { const sp = spec(s); i.x = clamp(x, -halfW(sp, z) + 0.5, halfW(sp, z) - 0.5); i.y = restHeight(i.x, y + 0.4, z, sp) + 0.28; return; } i.space = 0; const g = restHeight(x, y + 0.5, z, null); if (g < -0.4 && y > -2.5) { i.fl = true; i.y = 0; } else i.y = g + 0.28;
+    i.holder = 0; i.x = x; i.z = z; i.space = space; i.fl = false; i.bag = false; const s = space ? this.ships.find((q) => q.id === space) : null; if (s) { const sp = spec(s); i.x = clamp(x, -halfW(sp, z) + 0.5, halfW(sp, z) - 0.5); i.y = restHeight(i.x, y + 0.4, z, sp) + 0.28; return; } i.space = 0; const g = restHeight(x, y + 0.5, z, null); if (g < -0.4 && y > -2.5) { i.fl = true; i.y = 0; } else i.y = g + 0.28;
   }
   private sell(L: Item[], _who: string) { let gold = 0; const rep: Record<string, number> = {}; for (const i of L) { const l = LOOT[i.k]; if (!l) continue; const bonus = i.voy && this.voyage?.kind === 'haul' ? 1.8 : 1; gold += Math.round(l.value * bonus * (0.92 + this.r.next() * 0.16)); rep[l.rep] = (rep[l.rep] ?? 0) + Math.round(l.value * 0.22); if (i.voy && this.voyage?.id === i.voy && this.voyage.kind === 'haul') { this.voyage.got++; if (this.voyage.got >= this.voyage.need) this.finish(); } } this.items = this.items.filter((i) => !L.includes(i)); const top = Object.entries(rep).sort((a, b) => b[1] - a[1])[0] ?? ['any', 0]; this.ev('rew', gold, top[0], top[1], L.length === 1 ? LOOT[L[0].k].name : `${L.length} pieces of cargo`); }
 
@@ -131,7 +132,7 @@ export class Sim {
   // ───────────────────────── stepping ─────────────────────────
   step(dt: number) {
     const e = this.env; e.t += dt; e.day = (e.day + dt / 960) % 1; this.weather(dt); this.stepBalls(dt);
-    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt);
+    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt);
     for (const i of [...this.items]) { if (i.fl) { const k = dt * 0.25; i.x += Math.sin(i.id + e.t * 0.1) * k; i.z += Math.cos(i.id + e.t * 0.13) * k; if (ground(i.x, i.z) > -0.3) { i.fl = false; i.y = ground(i.x, i.z) + 0.28; } } if (i.fuse > 0) { i.fuse -= dt; if (i.fuse <= 0) { this.items.splice(this.items.indexOf(i), 1); const h = i.holder ? this.players.get(i.holder) : null; if (h) { h.carry = 0; this.ev('give', h.id, 0, ''); this.wpos(h, V); } else this.wpos(i, V); this.blast(V.x, V.y + (i.fl ? waveHeight(V.x, V.z, e.t) : 0), V.z, 8, 95, 0, true); } } }
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();
   }
@@ -206,7 +207,7 @@ export class Sim {
   }
   private swimmers() { return this.alive().filter((p) => !p.space && p.y < waveHeight(p.x, p.z, this.env.t) - 0.9 && ground(p.x, p.z) < -2); }
   private shark(m: Mob, dt: number) {
-    let p = this.swimmers().filter((q) => q.st !== 'fin').sort((a, b) => hyp(a.x - m.x, a.z - m.z) - hyp(b.x - m.x, b.z - m.z))[0]; m.life = (m.life ?? 0) + dt; if (p && hyp(p.x - m.x, p.z - m.z) > 70) p = undefined as never; let wx = m.x + fx(m.yaw) * 10, wz = m.z + fz(m.yaw) * 10, wy = -3, v = 3; if (!p) { m.st = 'go'; if (m.life > 25) { this.mobs.splice(this.mobs.indexOf(m), 1); return; } wx = m.x + fx(m.yaw + 0.3) * 10; wz = m.z + fz(m.yaw + 0.3) * 10; } else { m.life = 0; const d = Math.hypot(p.x - m.x, p.y + 0.9 - m.y, p.z - m.z); if (m.st === 'go') { m.a = (m.a ?? this.r.range(0, TAU)) + dt * 0.5; wx = p.x + Math.cos(m.a) * 10; wz = p.z + Math.sin(m.a) * 10; wy = p.y + 0.5; v = 5.2; if (m.t > 5 + (m.id % 3) * 1.5 && d < 20) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'shark', m.x, m.y, m.z); } } else if (m.st === 'rush') { wx = p.x; wz = p.z; wy = p.y + 0.9; v = 9.2; if (d < 1.9) { this.ev('dmg', p.id, 20, (p.x - m.x) * 2, (p.z - m.z) * 2, 'shark'); m.st = 'flee'; m.t = 0; } else if (m.t > 4.5) { m.st = 'go'; m.t = 0; } } else { wx = m.x * 2 - p.x; wz = m.z * 2 - p.z; v = 7; if (m.t > 2.4) { m.st = 'go'; m.t = 0; } } }
+    let p = this.swimmers().filter((q) => q.st !== 'fin').sort((a, b) => hyp(a.x - m.x, a.z - m.z) - hyp(b.x - m.x, b.z - m.z))[0]; m.life = (m.life ?? 0) + dt; if (p && hyp(p.x - m.x, p.z - m.z) > 70) p = undefined as never; let wx = m.x + fx(m.yaw) * 10, wz = m.z + fz(m.yaw) * 10, wy = -3, v = 3; if (!p) { m.st = 'go'; if (m.life > (m.home ? 150 : 25)) { this.mobs.splice(this.mobs.indexOf(m), 1); return; } wx = m.x + fx(m.yaw + 0.3) * 10; wz = m.z + fz(m.yaw + 0.3) * 10; if (m.home) { const a = Math.atan2(m.z - m.home.z, m.x - m.home.x) + 0.6; wx = m.home.x + Math.cos(a) * 15; wz = m.home.z + Math.sin(a) * 15; wy = Math.max(-5, ground(m.home.x, m.home.z) + 4); } } else { m.life = 0; const d = Math.hypot(p.x - m.x, p.y + 0.9 - m.y, p.z - m.z); if (m.st === 'go') { m.a = (m.a ?? this.r.range(0, TAU)) + dt * 0.5; wx = p.x + Math.cos(m.a) * 10; wz = p.z + Math.sin(m.a) * 10; wy = p.y + 0.5; v = 5.2; if (m.t > 5 + (m.id % 3) * 1.5 && d < 20) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'shark', m.x, m.y, m.z); } } else if (m.st === 'rush') { wx = p.x; wz = p.z; wy = p.y + 0.9; v = 9.2; if (d < 1.9) { this.ev('dmg', p.id, 20, (p.x - m.x) * 2, (p.z - m.z) * 2, 'shark'); m.st = 'flee'; m.t = 0; } else if (m.t > 4.5) { m.st = 'go'; m.t = 0; } } else { wx = m.x * 2 - p.x; wz = m.z * 2 - p.z; v = 7; if (m.t > 2.4) { m.st = 'go'; m.t = 0; } } }
     this.swim(m, wx, wy, wz, v, m.st === 'rush' ? 3.4 : 2, dt, 1.4);
   }
   private swim(m: Mob, wx: number, wy: number, wz: number, v: number, turn: number, dt: number, clear: number) { if (this.env.storm > 0.05) wy += waveHeight(m.x, m.z, this.env.t) * Math.exp(Math.min(0, wy) / 9); m.yaw = dampAngle(m.yaw, yawTo(wx - m.x, wz - m.z), turn, dt); m.sp = damp(m.sp ?? 0, v, 2, dt); let x = m.x + fx(m.yaw) * m.sp * dt, z = m.z + fz(m.yaw) * m.sp * dt; const g = ground(x, z); if (g > -clear - 0.9) { m.yaw += 2.4 * dt; x = m.x; z = m.z; const e = 3; m.x -= (ground(m.x + e, m.z) - ground(m.x - e, m.z)) * dt * 2; m.z -= (ground(m.x, m.z + e) - ground(m.x, m.z - e)) * dt * 2; } else { m.x = x; m.z = z; } m.y = damp(m.y, clamp(wy, g + clear, waveHeight(m.x, m.z, this.env.t) - clear * 0.45), 1.7, dt); }
