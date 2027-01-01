@@ -18,7 +18,7 @@ export interface Isle {
   /** One line under the name when you arrive. */ line: string;
   /** Change the ground: `x`, `z` are metres from the middle of the island, `h` the height so far; return the new height. Runs for every corner, before anything is placed. */
   shape?(x: number, z: number, h: number, i: Island): number;
-  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean;
+  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean; /** grass begins at this height (metres); 99 = bare sand, not one blade */ grassy?: number;
   /** Place sites, sights, spots and secrets, before plants and rocks grow around them. */
   build?(i: Island, t: Tools): void;
 }
