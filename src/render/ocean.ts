@@ -151,7 +151,7 @@ void main(){
     #ifdef SOFT
     la=mix(la,texture2D(uRip,lp.yx*.43-uOff[1].wz*2.).b,mix(.34,.62,smoothstep(7.,1.,D)));
     #endif
-    float cut=1.03-amt*1.02,w=.10+min(pl*.05,.5)+.14*(1.-min(amt,1.)); fo=smoothstep(cut,cut+w,la)*smoothstep(.03,.2,amt); thick=smoothstep(cut,cut+.5,la); }
+    float cut=1.03-amt*1.02,w=.10+min(pl*.05,.5)+.14*(1.-min(amt,1.)); fo=smoothstep(cut,cut+w,la)*smoothstep(.03,.2,amt); thick=smoothstep(cut,cut+mix(.5,.95,min(amt,1.)),la); } // the fuller the foam, the more of its lace has to show as light and shade
   fo*=film;
 
   float drip=0.; if(uRain>.03&&L<36.){ vec3 d=drops(p,t)*min(uRain*1.4,1.)*smoothstep(36.,12.,L); g+=d.xy*.24; drip=d.z*.7+clamp(dot(d.xy,V.xz)*.6,-.03,.4); }
@@ -176,6 +176,8 @@ void main(){
   // a low line of sight can pass right over the falling sea floor: follow it down the beach, and close the surface where it gets deep (q*q: islands are round)
   float over=0.; if(D<18.){ float tn=max(vy/max(length(V.xz),.05),.02),c=-dot(vh,sh.zw),k=1.15*clamp(dep/max(beachAt(D),.05),.8,1.7),q=max(dep/tn,3.); for(int i=0;i<6;i++) q=min(k*beachAt(D+q*c+q*q*.007)/tn,90.); over=max(smoothstep(.15,.7,q*tn-dep),smoothstep(.21,.12,tn));
     q=min((max(dep,0.)+.9)/tn,40.); over=max(over,smoothstep(-.45,.15,shoreAt(p-vh*q).x-q*tn)*smoothstep(.7,.4,tn))*smoothstep(18.,10.,D)*smoothstep(.02,.16,vW.y+dep); }
+  // the same over the flats further out, where the floor is not a beach: two steps along the line of sight find the depth it really ends in
+  if(D>10.&&dep<6.6){ float tn=max(vy/max(length(V.xz),.05),.02); if(tn<.3){ float q=min(shoreAt(p-vh*min(max(dep,.3)/tn,90.)).x/tn,90.); q=max(q,min(shoreAt(p-vh*max(q,0.)).x/tn,90.)); over=max(over,max(smoothstep(.5,2.2,q*tn-dep),smoothstep(38.,70.,q))*smoothstep(10.,18.,D)*smoothstep(.02,.5,dep)); } }
   float solid=max(max(smoothstep(2.6,6.6,dep),over),smoothstep(90.,190.,L)*smoothstep(.2,1.3,dep)); solid=max(solid,max(ink*.95,clamp(st.g*.7,0.,.8))); solid=max(solid,roll*.38);
 
   // sun or moon on the water: every facet that happens to mirror it
@@ -192,7 +194,7 @@ void main(){
 
   // 5. put it together (premultiplied: what is not covered shows the sea floor) --------------------------------------
   float al=1.-(1.-F)*(1.-solid); vec3 col=sky*F+body*(1.-F)*solid;
-  vec3 fc=(uAmbSky*.92+uSunCol*lit*(.34+.52*max(dot(n,uSunDir),0.))+vec3(uFlash))*mix(vec3(.66,.88,.92),vec3(.97,.99,1.),thick); fc*=1.-.30*rg0*smoothstep(.62,.30,texture2D(uRip,p*.061+g*.3).b)-.16*rg0*smoothstep(.6,.3,r1.b); float fk=fo*mix(.72,.96,thick); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); // by moonlight foam is grey, not blue
+  vec3 fc=(uAmbSky*.92+uSunCol*lit*(.34+.52*max(dot(n,uSunDir),0.))+vec3(uFlash))*mix(vec3(.50,.72,.77),vec3(.86,.885,.90),thick); fc*=1.-.30*rg0*smoothstep(.62,.30,texture2D(uRip,p*.061+g*.3).b)-.16*rg0*smoothstep(.6,.3,r1.b); float fk=fo*mix(.72,.96,thick); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); // by moonlight foam is grey, not blue
   col=mix(col,fc,fk); al=mix(al,1.,fk); col+=spec*(1.-fk)+lampsAt(vW,n)*(fk*.8+.03)+(uAmbSky*.9+uSunCol*.2)*drip; col=max(col,0.)*film; al*=film;
   gl_FragColor=vec4(outc(mix(col,vF.rgb*al,vF.a)),al); }`;
 
