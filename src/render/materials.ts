@@ -184,6 +184,14 @@ export interface MatOpt {
   frag?: string;
   /** GLSL that may `discard` (leaf cards). Runs in both looks and in the shadow pass. `vC`, `vT`, `vW` are available. */
   cut?: string;
+  /** GLSL expression for how dense the surface is (with `transparent`). */
+  alpha?: string;
+  /** GLSL expression that lights the surface instead of `shade(...)`; may use everything `frag` may. */
+  lit?: string;
+  /** With side: DoubleSide. Leaves the normals of inner faces to `frag` (gl_FrontFacing). The usual test, which normal points at us, turns smooth outlines inside out. */
+  lined?: boolean;
+  /** GLSL for the look without a graphics card: may change `alb`, which already contains the light of the corner. */
+  flat?: string;
   /** Fixed shine and see-through-to-sun amounts for the whole material. */
   gloss?: number; trans?: number;
 }
@@ -213,7 +221,7 @@ const EMIT = (k: Kind) => k === 'base' || k === 'rig' || k === 'tentacle' || k =
  */
 export function makeMat(kind: Kind, o: MatOpt = {}) {
   const defines: Record<string, string> = { ...(o.defs ?? {}) }; if (kind === 'rig') defines.NB = String(o.bones ?? 13);
-  const two = o.side === THREE.DoubleSide, uniforms = { ...G, ...(o.uniforms ?? {}) } as never;
+  const two = o.side === THREE.DoubleSide && !o.lined, uniforms = { ...G, ...(o.uniforms ?? {}) } as never;
   const vertexShader = LIGHT_GLSL + SURF_GLSL + SEA_GLSL + HULL_GLSL + (KIND_VHEAD[kind] ?? '') + (o.vhead ?? '') + /* glsl */ `
 attribute vec4 color; attribute float lay; varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT; varying float vSea;
 #ifndef HI
@@ -278,14 +286,15 @@ void main(){
   if(vW.y<.3){ vec2 u=vW.xz*.085; float t=uFogP.w*.035; float k=min(texture2D(uNoise,u+t).r,texture2D(uNoise,u*1.2-t).r); alb+=k*k*uSunCol*.55*smoothstep(.3,-1.5,vW.y)*smoothstep(-19.,-3.,vW.y)*vec3(.7,1.,.9); }`
     : kind === 'base' ? 'alb*=.88+.24*texture2D(uNoise,vec2(vW.x+vW.z,vW.y*1.7+vW.x*.3)*.23).g;' : ''}
   #endif
-  gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),1.);
+  ${o.flat ?? ''}
+  gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),${o.alpha ?? '1.'});
   #else
   float t=uFogP.w; vec3 gn=normalize(vN+vec3(0.,1e-5,0.)); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
   ${kind === 'sail' ? SAIL_ALB : ''}
   ${kind === 'terrain' ? TERRAIN_FRAG : SURFACE_FRAG}
   ${kind === 'sail' ? SAIL_FRAG : ''}
   ${o.frag ?? ''}
-  gl_FragColor=vec4(outc(veil(shade(vW,n,gn,alb,gloss,ao,trans)+em,vW)),1.);
+  gl_FragColor=vec4(outc(veil(${o.lit ?? 'shade(vW,n,gn,alb,gloss,ao,trans)'}+em,vW)),${o.alpha ?? '1.'});
   #endif
   #endif
 }`;

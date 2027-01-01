@@ -1,0 +1,31 @@
+import { bell, bump, dice, mix, noise, sat, Sdf, smin, smooth, Stroke, strokes, V3 } from '../kit';
+import type { Paint, Part } from '../part';
+import { flat } from '../unwrap';
+
+/**
+ * Pictures for hair, ribbons and beads: flat strips that every lock of `locks.ts` takes its texture from. A strip is seen
+ * from +z, roots at the top. Colours are the same for all: hair, metal, ribbon, dark.
+ */
+const SLOTS = ['hair', 'metal', 'extra2', 'dark'];
+type Paints = (o: Paint, x: number, y: number, z: number) => void;
+function strip(name: string, w: number, h: number, texel: number, f: Sdf, paint: Paints, tall = 0.5): Part { return { name: 'strip.' + name, lo: [-0.2, -0.2, -0.3], hi: [w + 0.2, h + 0.2, 0.3], cell: 0.2, tris: [2, 2, 2], texel, fine: 2, depth: tall, slots: SLOTS, charts: [flat([0, 0, 1])], bind: () => [3, 3, 0], grain: () => [0, -1, 0], layers: [{ f, paint }], sheet: [w, h] }; }
+/** Combed strands: bundles that wander, part and meet again. */
+function combed(name: string, seed: number, W: number, H: number, texel: number, o: { n: number; r: number; wander: number; bundle: number; curl?: number }): Part {
+  const rnd = dice(seed), S: Stroke[] = [], tone: number[] = [], B = Math.round(W / o.bundle), cx = Array.from({ length: B }, (_, i) => ((i + 0.5 + rnd(-0.3, 0.3)) / B) * W), ch = cx.map(() => rnd(0, 0.16)), ct = cx.map(() => rnd(-1, 1));
+  for (let i = 0; i < o.n; i++) { const b = Math.floor(rnd(0, B)), x = cx[b] + rnd(-0.75, 0.75) * o.bundle, e = Math.abs(x - cx[b]) / o.bundle, pull = rnd(0.25, 0.75), z = ch[b] + 0.16 * (1 - e * e) + rnd(-0.07, 0.05), ph = rnd(0, 6.28), top = rnd() < 0.8 ? H + 0.3 : rnd(0.3, 1) * H, end = rnd() < 0.7 ? -0.3 : rnd(0, 0.5) * H, n = 14; const P: V3[] = []; for (let k = 0; k <= n; k++) { const s = k / n, y = mix(top, end, s), g = sat(1 - y / H); P.push([x + (cx[b] - x) * pull * g + o.wander * (Math.sin(g * 5 + b * 2.1) * 0.6 + Math.sin(g * 9 + ph) * 0.28) + (o.curl ?? 0) * Math.sin(g * 26 + ph * 0.5 + b), y, z + 0.05 * Math.sin(g * 11 + ph)]); } S.push({ p: P, r: [o.r, o.r * rnd(1, 1.5), o.r * 1.2, o.r * rnd(0.7, 1.1)] }); tone.push(0.16 * ct[b] + rnd(-0.16, 0.16) + (rnd() < 0.06 ? 0.3 : 0)); }
+  const K = strokes(S, 0.012, undefined, 0.5), ground: Sdf = (x, y, z) => z + 0.02 + 0.04 * noise(x * 4, y * 0.5, 1); return strip(name, W, H, texel, (x, y, z) => Math.min(K.f(x, y, z), ground(x, y, z)), (q, x, y, z) => { const h = K.mark(x, y, z), deep = h.i < 0 || h.d > 0.03, g = 1 - y / H; q.shade = deep ? 0.4 : (0.88 + tone[h.i] + 0.16 * smooth(0.5, 1, g) - 0.14 * smooth(0.25, 0, g)) * (0.72 + 0.28 * smooth(-0.02, 0.22, z)); q.gloss = deep ? 0.1 : 0.45 + tone[h.i] * 0.4; if (deep) q.d = 0.35; });
+}
+/** Matted rope of a dreadlock: coiled tufts with fuzz. Goes round a tube, so left and right edges meet. */
+function dread(): Part { const W = 3.2, H = 9, rnd = dice(91), S: Stroke[] = [], tone: number[] = []; for (let i = 0; i < 230; i++) { const y = rnd(-0.3, H + 0.3), x = rnd(0, W), l = rnd(0.6, 1.6), a = rnd(0.15, 0.75) * (rnd() < 0.85 ? 1 : -1), P: V3[] = []; for (let k = 0; k <= 5; k++) { const s = k / 5; P.push([x + (s - 0.5) * l * Math.cos(a) * 1.3, y - (s - 0.5) * l * Math.sin(a) * 1.6 + 0.1 * Math.sin(s * 3 + i), 0.02 + 0.2 * Math.sin(s * 3.14) + rnd(-0.05, 0.05)]); } for (const d of [-W, 0, W]) { S.push({ p: P.map((q): V3 => [q[0] + d, q[1], q[2]]), r: [0.05, 0.12, 0.13, 0.1, 0.03] }); tone.push(rnd(-0.15, 0.2)); } } const K = strokes(S, 0.05, (s, al, id) => 0.02 * Math.sin(al * 16 + s * 2 + id), 0.5); const f: Sdf = (x, y, z) => smin(K.f(x, y, z), z - 0.02, 0.05); return strip('dread', W, H, 20, f, (o, x, y, z) => { const h = K.mark(x, y, z); o.shade = (0.66 + 0.4 * smooth(0, 0.24, z) + (h.i < 0 ? 0 : tone[h.i] * 0.6)) * 1.05; o.gloss = 0.2; if (z < 0.05) o.d = 0.25; }); }
+/** A ribbon with selvedges, faded along its folds. */
+const ribbon = (): Part => strip('ribbon', 1.6, 4, 20, (x, y, z) => z - 0.05 - 0.05 * (bump(x - 0.12, 0.12) + bump(x - 1.48, 0.12)) - 0.045 * Math.sin(x * 5 + Math.sin(y * 1.3) * 1.3) - 0.01 * Math.sin(y * 52), (o, x, y) => { o.c = 1; o.shade = 0.85 + 0.25 * noise(x * 2, y * 0.8, 1) + 0.12 * (bell(x - 0.12, 0.08) + bell(x - 1.48, 0.08)); o.gloss = 0.15; });
+/** Hammered brass with a ring at each end. */
+const brass = (): Part => strip('brass', 2, 1.6, 20, (x, y, z) => z - 0.05 - 0.1 * (bump(y - 0.14, 0.16) + bump(y - 1.46, 0.16)) + 0.05 * (bump(y - 0.38, 0.1) + bump(y - 1.22, 0.1)) + 0.045 * noise(x * 3.5, y * 3.5, 2), (o, x, y) => { o.b = 1; o.shade = 1.05 - 0.5 * o.deep + 0.2 * o.edge + 0.25 * (noise(x * 2, y * 2, 5) - 0.5); o.gloss = 0.75 - 0.3 * noise(x * 3, y * 3, 3); });
+/** Bone and wood beads, turned. */
+const wood = (): Part => strip('wood', 1.6, 1.2, 20, (x, y, z) => z - 0.05 + 0.05 * bump(y - 0.6, 0.09) + 0.012 * Math.sin(y * 24 + 3 * noise(x, y, 2)), (o, x, y) => { o.b = 0.28; o.c = 0.42; o.shade = 0.8 - 0.5 * o.deep + 0.3 * (noise(x * 1.5, y * 7, 5) - 0.5); o.gloss = 0.35; });
+/** One side of a feather to the other: shaft in the middle, barbs that slant towards the tip and split into tufts. Its colour is the third one. */
+function plume(): Part { const W = 5, H = 9, tuft = (s: number, y: number) => noise(s * 0.8, (y - Math.abs(s) * 1.1) * 1.3, s > 0 ? 1 : 7), f: Sdf = (x, y, z) => { const s = x - W / 2, v = y + Math.abs(s) * 1.1, sh = Math.hypot(s, z) - 0.14 * (0.4 + 0.6 * y / H); return Math.min(sh, z - 0.05 - 0.05 * Math.sin(v * 22) * smooth(0, 0.4, Math.abs(s)) - 0.18 * (tuft(s, y) - 0.5) + 0.05 * Math.abs(s)); }; return strip('feather', W, H, 14, f, (o, x, y) => { const s = x - W / 2, v = y + Math.abs(s) * 1.1; o.c = 1; o.shade = 0.9 + 0.12 * Math.sin(v * 22) + 0.3 * (tuft(s, y) - 0.5) - 0.3 * o.deep; o.gloss = 0.15; }); }
+/** Mother of pearl: almost nothing but shine. */
+const pearly = (): Part => strip('pearl', 1.2, 1.2, 12, (_x, _y, z) => z - 0.05, (o, x, y) => { o.shade = 1 + 0.12 * (noise(x * 1.5, y * 1.5, 5) - 0.5); o.gloss = 0.9; });
+export const STRIPS: Record<string, () => Part> = {
+  'strip.hair': () => combed('hair', 31, 5, 12.5, 25, { n: 330, r: 0.034, wander: 0.16, bundle: 0.62 }), 'strip.beard': () => combed('beard', 47, 4, 7, 25, { n: 190, r: 0.036, wander: 0.2, bundle: 0.55, curl: 0.05 }), 'strip.dread': dread, 'strip.ribbon': ribbon, 'strip.brass': brass, 'strip.wood': wood, 'strip.feather': plume, 'strip.pearl': pearly };
