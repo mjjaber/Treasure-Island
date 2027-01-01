@@ -9,7 +9,7 @@ import type { Kit } from '../kit';
  * iA = (from, width), iB = (to, strength), iC = (colour, kind: 0 ray, 1 flare, 2 lightning, 3 a tongue of flame).
  */
 let mat: THREE.Material | null = null;
-const material = () => (mat ??= rawMat({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: LIGHT_GLSL + /* glsl */ `
+const material = () => (mat ??= rawMat({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide, vertexShader: LIGHT_GLSL + /* glsl */ `
 attribute vec4 iA,iB,iC; varying vec2 vQ; varying vec4 vC; varying vec2 vL; varying float vK;
 void main(){ vec3 a=iA.xyz,b=iB.xyz,p; float k=iC.w; vK=k; vQ=position.xy; vC=vec4(iC.rgb*iC.rgb,iB.w); vL=vec2(distance(a,b),a.x+a.z);
   if(k>.5&&k<1.5){ vec3 f=normalize(uCam-a),x=normalize(vec3(f.z,0.,-f.x)+1e-5),y=cross(f,x); p=a+(x*position.x+y*position.y)*iA.w+f*min(iA.w*.2,.6); }
@@ -22,7 +22,13 @@ void main(){ float t=uFogP.w,x=abs(vQ.x),m; vec3 c=vC.rgb;
   else if(vK<1.5){ float r=dot(vQ,vQ); if(r>1.) discard; float e=1.-r; m=e*e*(.22+.5*exp(-r*14.)+1.6*exp(-r*90.))+exp(-abs(vQ.x*vQ.y)*160.)*e*e*e*.35; c=mix(c,vec3(1.),exp(-r*40.)*.8); }
   else if(vK>2.5){ float y=vQ.y*.5+.5,n=texture2D(uNoise,vec2(vQ.x*.22+vL.y,y*.42-t*.62)).g*.65+texture2D(uNoise,vec2(vQ.x*.5-vL.y,y*.9-t*1.05)).g*.35,w=sqrt(clamp(y*5.,0.,1.))*pow(1.-y,.75)*.85,e=1.-abs(vQ.x+(n-.5)*y*1.3)/max(w,.02)+(n-.5)*1.5*y; m=smoothstep(0.,.45,e)*1.5*smoothstep(1.,.8,y)*smoothstep(0.,.08,y); c=mix(mix(vec3(1.,.16,.02),vC.rgb,smoothstep(.0,.6,e)),vec3(1.,.93,.72),smoothstep(.45,1.1,e-y*.3)); }
   else { float core=exp(-x*x*120.),halo=exp(-x*x*7.)-exp(-7.); m=core*3.+halo*.45; c=mix(c,vec3(1.),core); }
-  gl_FragColor=vec4(outc(c*m*vC.a),1.); }` }));
+  float q=clamp(m*vC.a,0.,1.); // light is added to what is behind it; a flame also hides it, or it would be white by day
+#ifdef HI
+  gl_FragColor=vec4(outc(c*m*vC.a),vK>2.5?q*.75:0.);
+#else
+  gl_FragColor=vec4(outc(c)*q,q*.9); // no room above white here: lay the colour over the picture
+#endif
+  }` }));
 export class Rays {
   readonly a: Float32Array; readonly b: Float32Array; readonly c: Float32Array; private g = new THREE.InstancedBufferGeometry(); dirty = true;
   constructor(k: Kit, readonly n: number) {
