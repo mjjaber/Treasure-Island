@@ -6,7 +6,7 @@ import { box, extraSolids, ground, Island, islandAt, islands, nearestIsland, sol
 import { openAt, setStorm, stormAt, waveHeight } from '../world/waves';
 import { floatShip } from './buoy';
 import { DIVES, INKWELL, MAWS, WORLD_R } from '../world/layout';
-import { halfW, railTop, ShipKind } from '../world/shipspec';
+import { halfW, inner, railTop, ShipKind } from '../world/shipspec';
 import { BALL_G, BALL_V, bezier, lob, muzzle, tentacle, toLocal, toWorld } from './shipmath';
 import { Body, restHeight, stepBody } from '../player/physics';
 import { offers, riddle } from './voyages';
@@ -115,6 +115,11 @@ export class Sim {
   private dropAt(i: Item, x: number, y: number, z: number, space: number) {
     i.holder = 0; i.x = x; i.z = z; i.space = space; i.fl = false; i.bag = false; const s = space ? this.ships.find((q) => q.id === space) : null; if (s) { const sp = spec(s); i.x = clamp(x, -halfW(sp, z) + 0.5, halfW(sp, z) - 0.5); i.y = restHeight(i.x, y + 0.4, z, sp) + 0.28; return; } i.space = 0; const g = restHeight(x, y + 0.5, z, null); if (g < -0.4 && y > -2.5) { i.fl = true; i.y = 0; } else i.y = g + 0.28;
   }
+  /** On a steep deck, loot that nobody holds slides downhill until something stops it. */
+  private slide(i: Item, dt: number) {
+    const s = this.ships.find((q) => q.id === i.space); if (!s) return; const p = Math.sin(s.pitch), r = Math.sin(s.roll), tilt = Math.hypot(p, r); if (tilt < 0.13) return; const sp = spec(s), v = Math.min(2.6, (tilt - 0.13) * 11) * dt, z = clamp(i.z + (p / tilt) * v, -sp.L / 2 + 1.1, sp.L / 2 - 0.9), lim = Math.max(0.3, inner(sp, z, i.y - 0.2) - 0.42), x = clamp(i.x - (r / tilt) * v, -lim, lim), y = restHeight(x, i.y + 0.1, z, sp) + 0.28;
+    if (y > i.y + 0.25) return; i.yaw += (x - i.x) * 0.5; i.x = x; i.z = z; i.y = y; // a step or a hatch rim holds it
+  }
   sell(L: Item[], _who: string, more = 1) { let gold = 0; const rep: Record<string, number> = {}; for (const i of L) { const l = LOOT[i.k]; if (!l) continue; const bonus = i.voy && this.voyage?.kind === 'haul' ? 1.8 : more; gold += Math.round(l.value * bonus * (0.92 + this.r.next() * 0.16)); rep[l.rep] = (rep[l.rep] ?? 0) + Math.round(l.value * 0.22); if (i.voy && this.voyage?.id === i.voy && this.voyage.kind === 'haul') { this.voyage.got++; if (this.voyage.got >= this.voyage.need) this.finish(); } } this.items = this.items.filter((i) => !L.includes(i)); const top = Object.entries(rep).sort((a, b) => b[1] - a[1])[0] ?? ['any', 0]; this.ev('rew', gold, top[0], top[1], L.length === 1 ? LOOT[L[0].k].name : `${L.length} pieces of cargo`); }
 
   // ───────────────────────── voyages ─────────────────────────
@@ -134,6 +139,7 @@ export class Sim {
   step(dt: number) {
     const e = this.env; e.t += dt; e.day = (e.day + dt / 960) % 1; this.weather(dt); this.stepBalls(dt);
     for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt);
+    for (const i of this.items) if (i.space && !i.holder) this.slide(i, dt);
     for (const i of [...this.items]) { if (i.fl) { const k = dt * 0.25; i.x += Math.sin(i.id + e.t * 0.1) * k; i.z += Math.cos(i.id + e.t * 0.13) * k; if (ground(i.x, i.z) > -0.3) { i.fl = false; i.y = ground(i.x, i.z) + 0.28; } } if (i.fuse > 0) { i.fuse -= dt; if (i.fuse <= 0) { this.items.splice(this.items.indexOf(i), 1); const h = i.holder ? this.players.get(i.holder) : null; if (h) { h.carry = 0; this.ev('give', h.id, 0, ''); this.wpos(h, V); } else this.wpos(i, V); this.blast(V.x, V.y + (i.fl ? waveHeight(V.x, V.z, e.t) : 0), V.z, 8, 95, 0, true); } } }
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();
   }
