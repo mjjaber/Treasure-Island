@@ -29,7 +29,7 @@ export const LEAF_Y = 0.32;
 /** Silk trees of the ring: place, size. The first two stand on both sides of the path from the landing. */
 export const TREES: [number, number, number][] = [[79, 18, 1], [80, -1, 0.86], [60, -51, 0.95], [-14, -73, 0.8], [-46, -64, 1.05], [-57, 43, 1], [24, 73, 0.9], [57, 51, 0.82]];
 /** Cocoons one can climb: place, height of the top, turn, and how hard the silk throws. The last one is the high cradle. */
-export const STEPS: [number, number, number, number, number][] = [[-0.74, 9.62, 10.7], [0, 12.4, 10.7], [0.76, 15.1, 0]].map(([a, y, p]) => [TREE.x + Math.sin(a) * 7, TREE.z + Math.cos(a) * 7, y, a, p]);
+export const STEPS: [number, number, number, number, number][] = [[-0.74, 9.62, 11.8], [0, 12.4, 11.8], [0.76, 15.1, 0]].map(([a, y, p]) => [TREE.x + Math.sin(a) * 7, TREE.z + Math.cos(a) * 7, y, a, p]);
 /** The empty cradle: a cocoon that somebody has left, lying on the grass. Open towards yaw. */
 export const CRADLE = { x: -30, z: -68, yaw: 3.5, len: 3.6, r: 2.1 };
 /** What is left of an older one, out on the western bar. */
