@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MAP_HALF, heightMap, MAP_N } from '../world/world';
-import { giants, NG, NW, OPEN_N, openMap, sea, sets, waves } from '../world/waves';
+import { giants, NG, NW, OPEN_N, openMap, sea, SEA_GLSL, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
+import { TIDE_GLSL } from './shore';
 
 /** Uniforms shared by every material; updated once per frame. */
 export const G = {
@@ -16,6 +17,9 @@ export const G = {
   uGiant: { value: Array.from({ length: NG }, () => new THREE.Vector4()) }, uSetP: { value: new THREE.Vector2() }, uOpen: { value: null as THREE.Texture | null },
   uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uSea: { value: 0.5 },
   uMap: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null },
+  /** Sea ripples and foam lace, see watertex.ts */ uRip: { value: null as THREE.Texture | null },
+  /** The two nearest ships: world to ship, and (half beam, half length, a hand above the deck, draft); half beam 0 = none */
+  uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
   uFlash: { value: 0 },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
@@ -66,6 +70,8 @@ uniform vec4 uLp[4]; uniform vec3 uLc[4];
 #ifndef NL
 #define NL 4
 #endif
+/** Height of the water straight above or below the point being lit: storm waves lift and drop it by many metres. Set it before any of the functions below; 0 in calm seas. */
+float SEA=0.;
 vec3 tone(vec3 c){ c=c/(1.+max(max(c.r,c.g),c.b)*.22)*1.16; return clamp(c,0.,1.); }
 /** Linear light to whatever the current target wants. */
 vec3 outc(vec3 c){
@@ -86,12 +92,19 @@ vec3 lampsAt(vec3 wp,vec3 n){ vec3 l=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=uLp
 vec3 lightAt(vec3 wp,vec3 n){
   float nl=dot(n,uSunDir); float w=clamp(nl*.85+.15,0.,1.);
   vec3 l=mix(uAmbGnd,uAmbSky,n.y*.5+.5)+uSunCol*w+vec3(uFlash);
-  if(wp.y<0.){ vec3 a=exp(max(wp.y,-26.)*vec3(.13,.045,.035)); l=l*a*vec3(.75,1.,1.02)+vec3(.0,.02,.03); }
+  if(wp.y<SEA){ vec3 a=exp(max(wp.y-SEA,-26.)*vec3(.13,.045,.035)); l=l*a*vec3(.75,1.,1.02)+vec3(.0,.02,.03); }
   return l+lampsAt(wp,n); }
+`;
+/** Where the nearest ships are. wet() is the sea cut out to the shape of the hull; aboard() says whether something is on or in a ship, and so dry even when a wave stands higher than the deck. */
+export const HULL_GLSL = /* glsl */ `
+uniform mat4 uHI[2]; uniform vec4 uHD[2];
+float halfBeam(float z,vec4 d){ float u=z/d.y*.5+.5; if(u<0.||u>1.) return 0.; float k=max(0.,1.-u/.46),s=max(0.,(u-.6)/.4); return d.x*(1.-k*k)*(1.-.22*s*s); }
+bool hull(vec3 p,vec4 d){ if(d.x<=0.||p.y>d.z||p.y<-d.w) return false; return abs(p.x)<halfBeam(p.z,d)*.9*sqrt(clamp(1.+p.y/d.w,0.,1.)); }
+bool aboard(vec3 wp){ for(int i=0;i<2;i++){ vec4 d=uHD[i]; if(d.x<=0.) continue; vec3 p=(uHI[i]*vec4(wp,1.)).xyz; float b=halfBeam(p.z,d); if(b<=0.) continue; float a=abs(p.x)/b; if(a<1.02&&p.y>mix(-d.w*.6,d.z-.6,a*a*a*a*a*a)) return true; } return false; }
 `;
 /** Fragment-only part of the HI look. Needs LIGHT_GLSL first. */
 export const SHADE_GLSL = /* glsl */ `
-uniform sampler2D uNoise; uniform highp sampler2DArray uSurf; uniform highp sampler2DShadow uShadow; uniform mat4 uShM; uniform vec4 uShP;
+uniform sampler2D uNoise,uRip; uniform highp sampler2DArray uSurf; uniform highp sampler2DShadow uShadow; uniform mat4 uShM; uniform vec4 uShP;
 ${SURF_GLSL}
 /** 0 in the shadow of a drifting cloud, 1 in the sun. */
 float cloudLit(vec2 xz){ vec2 u=(xz-uCloud.xy)*.00115; float k=texture2D(uNoise,u).g*.65+texture2D(uNoise,u*2.3+.37).g*.35; return 1.-uFogP.y*smoothstep(.62-uCloud.z*.28,.78-uCloud.z*.2,k); }
@@ -107,7 +120,7 @@ float sunLit(vec3 wp,vec3 gn){
   #endif
   return mix(1.,v,f); }
 /** Dancing light nets on anything under water. */
-float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.11; float t=uFogP.w*.028; vec2 w=(texture2D(uNoise,u*.5+t*.6).ba-.5)*.18; float a=texture2D(uNoise,u+w+vec2(t,t*.6)).r, b=texture2D(uNoise,u*1.23-w-vec2(t*.7,-t)).r; float k=min(a,b)+.25*a*b; return k*k*2.6; }
+float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.105; float t=uFogP.w*.022; vec2 w=(texture2D(uNoise,u*.5+t*.6).ba-.5)*.16; float a=texture2D(uRip,u+w+vec2(t,t*.6)).b, b=texture2D(uRip,u.yx*1.27-w-vec2(t*.7,-t)).b; float k=min(a,b)*1.3+.2*a*b; k*=k; return k*k*3.1; }
 /**
  * Light a surface. wp: world position, n: shading normal, gn: true surface normal, alb: colour,
  * gloss 0..1, ao 0..1, trans: how much sun glows through from behind (leaves, sails, fins).
@@ -115,7 +128,7 @@ float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.11;
 vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
   vec3 V=normalize(uCam-wp); float nl=dot(n,uSunDir); float sh=cloudLit(wp.xz); if(nl>-.2||trans>0.) sh*=sunLit(wp,trans>0.&&dot(gn,uSunDir)<0.?-gn:gn);
   vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.95+.05,0.,1.); vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84;
-  vec3 wa=vec3(1.); if(wp.y<0.){ float d=min(-wp.y,30.); wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
+  vec3 wa=vec3(1.); if(wp.y<SEA){ float d=min(SEA-wp.y,30.); wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
   vec3 l=amb*ao+sun*w*mix(ao,1.,.55)+vec3(uFlash);
   l+=sun*trans*(pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),4.)*.9+clamp(-nl,0.,1.)*.55);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.45*ao; l+=lampsAt(wp,n)*mix(ao,1.,.5); vec3 c=alb*l;
@@ -125,7 +138,8 @@ vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
 vec3 veil(vec3 c,vec3 wp){
   vec3 d=wp-uCam; float L=length(d);
   if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(2.1,.95,.8)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
-  if(wp.y<-.02){ float k=L*clamp(-wp.y/max(uCam.y-wp.y,.05),0.,1.); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.11))*(uAmbSky*.55+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.12,.11))); }
+  // light bends down as it enters the sea, so even far away you look steeply into the shallows: they stay clear and turquoise
+  if(wp.y<SEA-.02){ float vy=d.y/max(L,.01),k=min(L,(SEA-wp.y)/sqrt(1.-(1.-vy*vy)*.565)); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.085))*(uAmbSky*.6+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.15,.14))); }
   vec4 f=fogAt(wp); return mix(c,f.rgb,f.a); }
 /** One surface texture with its own scale; d1,d2 are the screen derivatives of uv. */
 vec4 surfTex(float l,vec2 uv,vec2 d1,vec2 d2){ float k=surfInfo(l).x; return textureGrad(uSurf,vec3(uv*k,l),d1*k,d2*k); }
@@ -184,8 +198,8 @@ const EMIT = (k: Kind) => k === 'base' || k === 'rig' || k === 'tentacle' || k =
 export function makeMat(kind: Kind, o: MatOpt = {}) {
   const defines: Record<string, string> = { ...(o.defs ?? {}) }; if (kind === 'rig') defines.NB = String(o.bones ?? 13);
   const two = o.side === THREE.DoubleSide, uniforms = { ...G, ...(o.uniforms ?? {}) } as never;
-  const vertexShader = LIGHT_GLSL + SURF_GLSL + (KIND_VHEAD[kind] ?? '') + (o.vhead ?? '') + /* glsl */ `
-attribute vec4 color; attribute float lay; varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT;
+  const vertexShader = LIGHT_GLSL + SURF_GLSL + SEA_GLSL + HULL_GLSL + (KIND_VHEAD[kind] ?? '') + (o.vhead ?? '') + /* glsl */ `
+attribute vec4 color; attribute float lay; varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT; varying float vSea;
 #ifndef HI
 varying vec4 vF;
 #endif
@@ -210,7 +224,7 @@ void main(){
   #endif
   ${KIND_WVERT[kind] ?? ''}
   ${o.wvert ?? ''}
-  vW=wp; vC=vec4(c4.rgb*c4.rgb*tint,c4.a); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  vW=wp; if(uStorm.w>.002) SEA=giantsAt(wp.xz,rageAt(wp.xz),0.).x; ${kind === 'base' || kind === 'rig' ? 'if(aboard(wp)) SEA=min(SEA,wp.y-.8);' : ''} vSea=SEA; vC=vec4(c4.rgb*c4.rgb*tint,c4.a); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   float sc=length(M[1].xyz); vT=vec4(uv.x<-900.?uv:uv*sc,lay,0.);
   #ifndef SHADOW
   vN=wn; vO=p*sc; vOn=n;
@@ -225,10 +239,11 @@ void main(){
   #endif
 }`;
   const fragmentShader = LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
-varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT;
+varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT; varying float vSea;
 #ifndef HI
 varying vec4 vF;
 #endif
+${kind === 'terrain' ? TIDE_GLSL : ''}
 ${kind === 'sail' ? 'varying vec2 vS; uniform sampler2D uEmb; uniform vec3 uEmbC; uniform vec4 uSail;' : ''}${kind === 'terrain' ? 'varying vec4 vSpl;' : ''}
 ${o.fhead ?? ''}
 void main(){
@@ -236,7 +251,7 @@ void main(){
   #ifdef SHADOW
   gl_FragColor=vec4(1.); return;
   #else
-  vec3 alb=vC.rgb; float emb=0.;
+  vec3 alb=vC.rgb; float emb=0.; SEA=vSea;
   ${kind === 'sail' ? 'vec2 sq=vec2(vS.x*.86+.57,1.5-vS.y*2.); emb=texture2D(uEmb,clamp(sq,0.,1.)).r*.92*step(.35,uSail.x);' : ''}
   #ifndef HI
   ${kind === 'sail' ? 'alb=mix(alb,uEmbC*(.25+.3*(alb.r+alb.g+alb.b)),emb);' : ''}
@@ -266,7 +281,7 @@ const SURFACE_FRAG = /* glsl */ `
     vec4 s=surfTex(ly,uv,d1,d2); alb*=s.r*2.15; ao*=.72+.34*s.g; vec2 g=(s.ba-.5)*2.; gloss=max(gloss,surfInfo(ly).y*(.5+s.g));
     vec3 a=dFdx(vW),b=dFdy(vW); vec3 bp=cross(b,gn),ap=cross(gn,a); vec3 T=bp*d1.x+ap*d2.x,B=bp*d1.y+ap*d2.y; float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); n=normalize(gn+(T*g.x+B*g.y)*im*.8); }
   else { vec2 q=vO.xz+vO.y*vec2(.7,.43); alb*=.93+.14*texture2D(uNoise,q*.31).g; }
-  if(vW.y<.55&&vW.y>-.6){ float wet=smoothstep(.55,.15,vW.y); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }`;
+  float ys=vW.y-SEA; if(ys<.55&&ys>-.6){ float wet=smoothstep(.55,.15,ys); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }`;
 /** Ground: sand, grass, rock and dirt blended by weight and by the height in each texture. spl = (sand, grass, rock, dirt). */
 const TERRAIN_FRAG = /* glsl */ `
   vec2 g=vec2(0.); float h=.5; { vec2 w0=vW.xz,dx=dFdx(w0),dy=dFdy(w0); float mac=texture2D(uNoise,w0*.017).g,mid=texture2D(uNoise,w0*.085).g; vec4 w=vSpl; w.xy=max(w.xy+vec2(-1.,1.)*(mid-.5)*.5*step(.02,w.x)*step(.02,w.y),0.);
@@ -277,7 +292,9 @@ const TERRAIN_FRAG = /* glsl */ `
     a/=max(tw,.001); g=(a.ba-.5)*2.*step(.001,tw); n=normalize(gn+vec3(g.x,0.,g.y)*.55);
     if(w.z>.02){ vec3 q=abs(gn); vec4 s; vec2 r; if(q.y>.8){ s=surfTex(3.,w0,dx,dy); r=(s.ba-.5)*2.; s.ba=r; n=mix(n,normalize(gn+vec3(r.x,0.,r.y)*.8),w.z); } else { vec3 px=dFdx(vW),py=dFdy(vW); if(q.x>q.z){ s=surfTex(4.,vW.zy,px.zy,py.zy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(0.,r.y,r.x)*.9),w.z); } else { s=surfTex(4.,vW.xy,px.xy,py.xy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(r.x,r.y,0.)*.9),w.z); } } float k=smoothstep(.25,.75,w.z+(s.g-.5)*.5); a=mix(a,s,k); }
     alb*=a.r*2.15*(.8+.24*mac+.18*mid); ao*=.7+.36*a.g; h=a.g; }
-  if(vW.y<1.1){ float wv=sin(t*.55+vW.x*.05+vW.z*.04)*.22; float wet=smoothstep(.95+wv,.35+wv,vW.y+(h-.5)*.25); alb*=1.-.36*wet; gloss=max(gloss,wet*step(-.3,vW.y)*.5); }`;
+  if(vW.y<.9&&vW.y>-1.){ // wet sand, in step with the surf (see shore.ts): dark and shining where the last wave has been, with a little lace left at its highest point
+    float b=beat(vW.xz,t),pb=fract(b),y=vW.y+(h-.5)*.05; vec2 sw=swash(b)*RUNUP-.04; float wet=smoothstep(.15,-.01,y-sw.y),shine=wet*smoothstep(-.35,-.02,vW.y); alb*=1.-.42*wet; n=normalize(mix(n,gn,wet*.65)); gloss=max(gloss,shine*.62);
+    float lace=smoothstep(.5,.68,texture2D(uRip,vW.xz*.36).b)*smoothstep(.055,.0,abs(y-sw.y+.03))*smoothstep(.3,.5,pb)*smoothstep(1.,.6,pb); alb=mix(alb,vec3(.9,.93,.92),lace*.75); }`;
 /** The workhorse materials. */
 export const M = { base: null as never as THREE.ShaderMaterial, two: null as never as THREE.ShaderMaterial, sway: null as never as THREE.ShaderMaterial, terrain: null as never as THREE.ShaderMaterial };
 export function initMaterials() { M.base = makeMat('base'); M.two = makeMat('base', { side: THREE.DoubleSide }); M.sway = makeMat('sway', { side: THREE.DoubleSide }); M.terrain = makeMat('terrain'); }
