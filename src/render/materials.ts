@@ -154,6 +154,8 @@ export interface MatOpt {
   cut?: string;
   /** GLSL expression that lights the surface instead of `shade(...)`; may use everything `frag` may. */
   lit?: string;
+  /** With side: DoubleSide. Leaves the normals of inner faces to `frag` (gl_FrontFacing). The usual test, which normal points at us, turns smooth outlines inside out. */
+  lined?: boolean;
   /** GLSL for the look without a graphics card: may change `alb`, which already contains the light of the corner. */
   flat?: string;
   /** Fixed shine and see-through-to-sun amounts for the whole material. */
@@ -187,7 +189,7 @@ const EMIT = (k: Kind) => k === 'base' || k === 'rig' || k === 'tentacle' || k =
  */
 export function makeMat(kind: Kind, o: MatOpt = {}) {
   const defines: Record<string, string> = { ...(o.defs ?? {}) }; if (kind === 'rig') defines.NB = String(o.bones ?? 13);
-  const two = o.side === THREE.DoubleSide, uniforms = { ...G, ...(o.uniforms ?? {}) } as never;
+  const two = o.side === THREE.DoubleSide && !o.lined, uniforms = { ...G, ...(o.uniforms ?? {}) } as never;
   const vertexShader = LIGHT_GLSL + SURF_GLSL + (KIND_VHEAD[kind] ?? '') + (o.vhead ?? '') + /* glsl */ `
 attribute vec4 color; attribute float lay; varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT;
 #ifndef HI
