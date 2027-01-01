@@ -13,8 +13,8 @@ import { along, Flight, flight, framed, giant, Horn, hornAt, hornSolid, ledge, L
 export const SPINE: Line = [[12, -134, -1], [3, -112, 5], [-11, -84, 15], [-21, -56, 24], [-24, -28, 31], [-21, 0, 35], [-13, 26, 33], [5, 50, 27], [28, 67, 19], [50, 77, 12], [68, 85, 6]];
 /** The thorns on its back: where along the spine (metres from the middle), how high, how thick. */
 export const THORNS: Horn[] = ([
-  [17, -149, 3.4, 0.8, 0.5], [13, -137, 5.5, 1.15, 0.5], [6, -121, 7.5, 1.5, 0.46], [-1, -104, 9.5, 1.9, 0.44], [-9, -88, 12, 2.3, 0.42], [-17, -69, 14, 2.6, 0.44], [-22, -49, 17, 3, 0.4], [-25, -26, 19.5, 3.4, 0.42], [-21, 1, 21, 4, 0.36], [-15.5, 21, 18.5, 3.3, 0.42],
-  [-3, 39, 15, 2.8, 0.44], [14, 57, 12, 2.3, 0.42], [30, 68.5, 9, 1.8, 0.44], [44, 75, 6.5, 1.35, 0.46], [56, 80, 4.4, 0.95, 0.5],
+  [17, -149, 3.4, 0.8, 0.5], [13, -137, 5.5, 1.15, 0.5], [6, -121, 7.5, 1.5, 0.46], [-1, -104, 9.5, 1.9, 0.44], [-9, -88, 14.5, 2.5, 0.42], [-17, -69, 18.5, 2.9, 0.44], [-22, -49, 23, 3.4, 0.4], [-25, -26, 26, 3.9, 0.42], [-21, 1, 25, 4, 0.36], [-15.5, 21, 25, 3.8, 0.42],
+  [-3, 39, 21, 3.3, 0.44], [14, 57, 16.5, 2.7, 0.42], [30, 68.5, 12, 2.1, 0.44], [44, 75, 8, 1.5, 0.46], [56, 80, 4.4, 0.95, 0.5],
 ] as const).map(([x, z, h, r, lean], k) => { const q = along(SPINE, x, z), n = Math.min(SPINE.length - 1, Math.max(1, Math.ceil(q.u * (SPINE.length - 1)))), a = SPINE[n], b = SPINE[n - 1]; return { x, z, h, r, lean, yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) + [0.3, -0.24, 0.12, -0.34, 0.2][k % 5], seed: k * 7 + 3, cut: k === 6 ? 0.34 : 0, ...(k === 8 ? { lean: 0.2 } : {}) }; });
 /** Which one is hollow. */
 export const HOLLOW = 8;
@@ -80,7 +80,7 @@ export const THORNBACK: Isle = {
     { const p = F(0, 9.6, -1.5); t.sight('crown', 'The Top Step', 'From up here the hills have a spine. Best not to think about it.', p[0], p[2], 3.4, p[1]); }
     for (const [r, f, h] of [[-11.5, 10.5, 2.6]] as const) { const p = F(r, 3, f); t.solid(cyl(p[0], p[2], p[1] - 1, p[1] + h * 0.9, 0.4)); }
     // ── waterfall, cave behind it, pools and stream ──
-    put(i, t, 'rock', { ...cave({ line: CAVE.map(([x, z, f]): P3 => [X + x, Z + z, f]), r: 2.7, h: 4.1, thick: 1.7, sky: 0.97, seed: 5 }), moss: 0.85, cell: 0.86 });
+    put(i, t, 'rock', { ...cave({ line: CAVE.map(([x, z, f]): P3 => [X + x, Z + z, f]), r: 2.7, h: 4.1, thick: 1.7, sky: 0.97, seed: 5, cell: 0.52 }), moss: 0.85, cell: 0.86 });
     const top = H(-9.5, 27); put(i, t, 'pool', { x: X - 11, y: H(-11, 27) + 0.12, z: Z + 27, r: 1.7, depth: 0.5, tint: 0x3f9d92 });
     put(i, t, 'fall', { path: [w([-9.4, top + 0.1, 27]), w([-7.9, top - 1.4, 27]), w([-5.6, 23, 26.8]), w([-4.4, 16.4, 26.6])], w: 2.3, mist: 1, far: true });
     put(i, t, 'pool', { x: X - 1, y: 16.1, z: Z + 26.5, edge: blob(4.2, 3.2, 3), depth: 0.9, splash: [X - 4, Z + 26.6, 1.5], rim: 0.85, tint: 0x3f9d92 }); put(i, t, 'stream', { path: [w([2.6, 16.1, 26.4]), w([9, 16.05, 27]), w([17, 15.95, 25.6]), w([27.6, 15.75, 25])], w: 2.2, speed: 1.6, depth: 0.4 });
