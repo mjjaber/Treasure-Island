@@ -55,5 +55,5 @@ export function settle(m: Mesh, f: Sdf, rounds = 4) { const n = m.P.length / 3, 
  */
 export async function simplify(m: Mesh, tris: number, focus?: (x: number, y: number, z: number) => number, uv?: Float32Array, loose = false): Promise<Uint32Array> {
   await MeshoptSimplifier.ready; const n = m.P.length / 3, K = uv ? 5 : 3, A = new Float32Array(n * K); for (let i = 0; i < n; i++) { const w = focus ? focus(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : 1; for (let k = 0; k < 3; k++) A[i * K + k] = m.N[i * 3 + k] * w; if (uv) { A[i * K + 3] = uv[i * 2]; A[i * K + 4] = uv[i * 2 + 1]; } }
-  const W = uv ? [0.5, 0.5, 0.5, 1.5, 1.5] : [0.5, 0.5, 0.5]; const [I] = MeshoptSimplifier.simplifyWithAttributes(m.I, m.P, 3, A, K, W, null, Math.min(m.I.length, tris * 3), 1, ['Regularize', ...(uv ? [] : ['Prune' as const]), ...(loose ? ['Permissive' as const] : [])]); return I;
+  const W = uv ? [0.5, 0.5, 0.5, 3, 3] : [0.5, 0.5, 0.5]; const [I] = MeshoptSimplifier.simplifyWithAttributes(m.I, m.P, 3, A, K, W, null, Math.min(m.I.length, tris * 3), 1, ['Regularize', ...(uv ? [] : ['Prune' as const]), ...(loose ? ['Permissive' as const] : [])]); return I;
 }

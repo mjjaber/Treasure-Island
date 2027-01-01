@@ -25,7 +25,7 @@ const mass = (() => {
   return (x: number, y: number, z: number) => { let d = smin(cran(x, y, z), front(x, y, z), 3); d = smin(d, mid(x, y, z), 3.5); d = smin(d, temple(x, y, z), 2); d = smin(d, cheek(x, y, z), 2.2); d = smin(d, fill(x, y, z), 2); d = smin(d, smin(ramus(x, y, z), jaw(x, y, z), 1.5), 2.4); d = smin(d, floor(x, y, z), 2); return smin(d, chin(x, y, z), 2.2); };
 })();
 const neck = (() => { const c = rod(p(0, -5, -1.2), p(0, -19, -2.2), 4.7, 5.4), m = rod(p(5.4, -4.5, -1.6), p(1.3, -20.5, 3.0), 1.0, 1.0), nape = rod(p(2.0, -3, -5.4), p(3.2, -18, -5.2), 2.0, 2.8), trap = rod(p(3, -13, -5.5), p(12, -21.5, -3.2), 2.2, 2.4), chest = egg(p(0, -30, 0.6), [17, 11.5, 9.6]), clav = rod(p(1.6, -20.7, 4.8), p(10, -20.6, 0.2), 0.6, 0.35), apple = egg(p(0, -13.4, 2.7), [1.0, 1.6, 1.0]); return (x: number, y: number, z: number) => { let d = smin(c(x, y, z), nape(x, y, z), 2.5); d = smin(d, trap(x, y, z), 3); d = smin(d, chest(x, y, z), 3); d = smin(d, m(x, y, z), 2.4); d = smin(d, apple(x, y, z), 2); return smin(d, clav(x, y, z), 2.2); }; })();
-const nose = (() => { const br = rod(p(0, 1.5, 8.3), p(0, -2.4, 10.55), 0.5, 0.75), hump = egg(p(0, -0.95, 9.75), [0.62, 1.15, 0.6]), tip = egg(p(0, -3.0, 11.05), [1.16, 0.98, 1.08]), wing = egg(p(1.28, -3.4, 9.95), [0.78, 0.74, 1.2], turn(0.12, 0.42, 0)), root = egg(p(0, -2.7, 8.5), [1.62, 2.4, 1.6]), side = rod(p(0.42, 2.4, 7.9), p(0.92, -2.5, 9.85), 0.42, 0.8), hole = egg(p(0.64, -4.2, 10.25), [0.36, 0.5, 0.62], turn(0, 0.35, 0.25)); return { f: ((x, y, z) => { let d = smin(br(x, y, z), side(x, y, z), 1.1); d = smin(d, hump(x, y, z), 0.9); d = smin(d, root(x, y, z), 1.5); d = smin(d, tip(x, y, z), 0.85); return smin(d, wing(x, y, z), 0.42); }) as Sdf, hole }; })();
+const nose = (() => { const br = rod(p(0, 1.5, 8.3), p(0, -2.4, 10.55), 0.5, 0.75), hump = egg(p(0, -0.95, 9.75), [0.62, 1.15, 0.6]), tip = egg(p(0, -2.95, 10.95), [1.05, 0.93, 1.02]), wing = egg(p(1.18, -3.35, 9.9), [0.7, 0.7, 1.15], turn(0.12, 0.42, 0)), root = egg(p(0, -2.7, 8.5), [1.62, 2.4, 1.6]), side = rod(p(0.42, 2.4, 7.9), p(0.92, -2.5, 9.85), 0.42, 0.8), hole = egg(p(0.6, -4.12, 10.2), [0.33, 0.42, 0.56], turn(0, 0.35, 0.25)); return { f: ((x, y, z) => { let d = smin(br(x, y, z), side(x, y, z), 1.1); d = smin(d, hump(x, y, z), 0.9); d = smin(d, root(x, y, z), 1.5); d = smin(d, tip(x, y, z), 0.85); return smin(d, wing(x, y, z), 0.42); }) as Sdf, hole }; })();
 const mouthY = (x: number) => -6.5 + 0.075 * x * x - 0.1 * bell(x, 0.6); // corners a little up: a resting smile
 const MOUTH = 3.0;
 /** The mouth is sculpted a little open, so that the lips are really two; the rest pose shuts it (`shut` of the joints in wardrobe.ts). Half the opening: */
@@ -47,6 +47,8 @@ const age = lines([
 ]);
 
 const socket = egg(p(3.15, 0.1, 9.75), [2.35, 1.5, 1.75], turn(0, 0.3, 0)), browBone = rod(p(0, 2.25, 8.75), p(5.0, 2.65, 6.95), 0.85, 0.95), muzzleEgg = egg(p(0, -6.5, 6.9), [3.3, 3.1, 2.7]), caruncle = egg(p(1.9, -0.2, 8.1), [0.45, 0.36, 0.55]), roomEgg = egg(p(0, -6.95, 6.9), [2.5, 1.5, 1.7]), dimple = egg(p(3.4, -4.4, 6.9), [1.9, 1.9, 1.6]);
+/** For the light mesh the nostrils are only dents: dark holes need paint, not triangles. */
+let shallow = false;
 /** Skin of head and neck for one side; `x` is never negative. */
 function face(x: number, y: number, z: number) {
   const f = -z; let d = mass(x, y, z); if (y < 1) d = smin(d, neck(x, y, z), 1.6); if (x > 5) d = smin(d, ear(x, y, z), 0.5); if (f < 4 || y < -13 || y > 9) return d;
@@ -57,7 +59,7 @@ function face(x: number, y: number, z: number) {
   const ex = x - EYE[0], ey = y, ef = f - EYE[2], er = Math.sqrt(ex * ex + ey * ey + ef * ef); if (er < 5) { const a = Math.atan2(ex, ef), e = Math.asin(Math.max(-1, Math.min(1, ey / (er || 1)))), top = lidTop(a), low = lidLow(a), crease = bump(e - top - 0.34, 0.17) * 0.17 * smooth(1.3, 0.5, Math.abs(a)), lid = er - (EYE_R + 0.3 + 0.05 * bell(e - top - 0.1, 0.12) * (e > 0 ? 1 : 0) + 0.04 * bell(e - low + 0.08, 0.1)); d = smin(d, lid, 1.1) + crease; const open = Math.max(e - top, low - e, (a - A1) * 0.6, (A0 - a) * 0.6) * er; d = smax(d, -Math.max(open, er - EYE_R - 0.3 - 0.65 * smooth(A0, A0 + 0.5, a) * smooth(A1, A1 - 0.4, a), -(ef + 0.2)), 0.1); d = Math.max(d, -(er - EYE_R - 0.02)); d = smin(d, caruncle(x, y, z), 0.15); }
   // mouth: lips, the line between them, and the room behind it
   if (y < -4 && y > -11) { const ly = mouthY(x); d = smin(d, lips.up(x, y, z), 0.35); d = smin(d, lips.lo(x, y, z), 0.35); d += 0.2 * bump(y + 8.45, 0.75) * smooth(2.6, 0.6, x) * smooth(7.5, 9, f); const gap = Math.max(Math.abs(y - ly) - gapAt(x) - 0.02 - 0.15 * smooth(9.4, 8.4, f) * smooth(MOUTH, 2, x), x - MOUTH, 7.2 - f), room = roomEgg(x, y, z); d = smax(d, -Math.min(gap, room), 0.07); }
-  d = smax(d, -nose.hole(x, y, z), 0.22); d = smin(d, dimple(x, y, z), 2.0);
+  d = smax(d, -nose.hole(x, y, z) - (shallow ? 0.24 : 0), 0.22); d = smin(d, dimple(x, y, z), 2.0);
   return d + age(x, y, z);
 }
 
@@ -75,17 +77,19 @@ const brows = (() => { const S = [], rnd = dice(5); for (let i = 0; i < 300; i++
 
 const scale = (g: Sdf): Sdf => (x, y, z) => g(x / HEAD_K, (y - EYE_Y) / HEAD_K, z / HEAD_K) * HEAD_K;
 export const headSkin = scale(skinF);
+const headHull: Sdf = (x, y, z) => { shallow = true; const d = headSkin(x, y, z); shallow = false; return d; };
 /** Neck and upper chest alone: what collars are built around. */
 export const neckSkin = scale(both(neck));
 
 /** Most texels for the face, few for what hair and collar cover. */
 export const HEAD_CHARTS = (() => { const ear = (x: number, y: number, z: number) => Math.abs(x) > 8.1 && y > 157 && y < 169 && z > -2.5 && z < 4.5, neck = (_x: number, y: number, z: number) => y < 153.5 - Math.max(0, z + 1) * 0.1, back = (_x: number, _y: number, z: number) => z > 1.5; return [
   around([0, 160, 1], 9.5, 180, { where: (x, y, z) => !ear(x, y, z) && !neck(x, y, z) && !back(x, y, z) }), around([0, 160, 1], 9.5, 0, { scale: 0.3, where: (x, y, z) => back(x, y, z) && !neck(x, y, z) && !ear(x, y, z) }), flat([0, 1, 0.1], [0, 0, -1], { scale: 0.3, where: (_, y) => y > 170 }), around([0, 150, 2], 7, 180, { scale: 0.72, where: (x, y, z) => neck(x, y, z) || y < 153 }), flat([0, -1, -0.25], [0, 0, -1], { scale: 0.7, where: (_, y) => y < 158 && y > 148 }),
+  flat([0, -0.8, -0.6], [0, 0.6, -0.8], { bias: 0.1, where: (x, y, z) => Math.abs(x) < 2.6 && y < EYE_Y - 3.2 * HEAD_K && y > EYE_Y - 5.4 * HEAD_K && z < -9.2 * HEAD_K }), // under the nose
   ...[1, -1].flatMap((s) => [flat([s, 0, -0.45], [0, 1, 0], { where: (x, y, z) => x * s > 0 && ear(x, y, z), bias: 0.2, scale: 0.8 }), flat([s * 0.5, 0, 1], [0, 1, 0], { where: (x, y, z) => x * s > 0 && ear(x, y, z), scale: 0.4 })])]; })();
 
 export function headA(): Part {
   return {
-    name: 'head.a', lo: [-19, 128, -15], hi: [19, 181, 13], cell: 0.13, tris: [3000, 1050, 300], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
+    name: 'head.a', hull: headHull, lo: [-19, 128, -15], hi: [19, 181, 13], cell: 0.13, tris: [3000, 800, 280], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
     layers: [{ f: headSkin, paint: (o, X, Y, Z, n) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; paintSkin(o, x, y, f, n); } }, { f: scale(brows), paint: (o) => { o.c = 1; } }],
     charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (x, y) => y > (Math.abs(x) < 8 ? 129.5 : 141), focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return f < 2 ? 0.5 : 1 + 2.0 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 1.5 * bell(Math.hypot(x - 2.9, y + 6.3), 0.9) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
   };
@@ -103,7 +107,8 @@ function paintSkin(o: { b: number; c: number; d: number; shade: number; gloss: n
   if (f > 5) { const w = browW(x), e = w > 0.02 ? Math.abs(y - browY(x)) / w : 9; o.c = Math.max(o.c, smooth(1.25, 0.5, e) * 0.62); const ex = x - EYE[0], ef = f - EYE[2], er = Math.hypot(ex, y, ef); if (er < EYE_R + 0.6 && ef > 0) { const a = Math.atan2(ex, ef), q = Math.asin(Math.max(-1, Math.min(1, y / er))), t = q - lidTop(a), l = lidLow(a) - q, on = smooth(A0 - 0.02, A0 + 0.15, a) * smooth(A1 + 0.16, A1 - 0.02, a); o.c = Math.max(o.c, 0.9 * smooth(0.075, 0.02, t) * (t > -0.12 ? 1 : 0) * on, 0.3 * smooth(0.06, 0.01, l) * (l > -0.1 ? 1 : 0) * on); if (l > -0.1 && l < 0.1) r = Math.max(r, 0.5 * (1 - Math.abs(l) * 10)); } }
   // the scalp is dark where hair grows, so a parting or a cropped head never looks like a wig
   { const h = inHair(x * HEAD_K, y * HEAD_K + EYE_Y, -f * HEAD_K) + 0.5 * (noise(x * 2.2, y * 2.2, f * 2.2) - 0.5); o.c = Math.max(o.c, 0.85 * smooth(-0.35, 0.5, h)); }
-  o.b = sat(r) * (1 - o.c); o.shade = (0.95 + 0.12 * fl - 0.1 * smooth(0.72, 0.85, spot) * front * smooth(-5, -2, y)) * (1 - 0.25 * o.deep); if (inside) o.shade = 0.35; o.shade *= 1 - 0.5 * smooth(gapAt(x) + 0.16, gapAt(x), Math.abs(y - mouthY(x))) * smooth(MOUTH + 0.25, MOUTH - 0.1, x) * smooth(7, 8, f); o.gloss = 0.34 + 0.34 * bell(x, 1.5) * front * (y > -4.5 ? 1 : 0) + 0.12 * bell(Math.hypot(x - 4.2, y + 2), 1.4) * front + lip * 0.3;
+  const nostril = smooth(0.16, -0.12, nose.hole(x, y, -f)); r = Math.max(r, 0.8 * nostril);
+  o.b = sat(r) * (1 - o.c); o.shade = (0.95 + 0.12 * fl - 0.1 * smooth(0.72, 0.85, spot) * front * smooth(-5, -2, y)) * (1 - 0.25 * o.deep); if (inside) o.shade = 0.35; o.shade *= 1 - 0.72 * nostril; o.shade *= 1 - 0.5 * smooth(gapAt(x) + 0.16, gapAt(x), Math.abs(y - mouthY(x))) * smooth(MOUTH + 0.25, MOUTH - 0.1, x) * smooth(7, 8, f); o.gloss = 0.34 + 0.34 * bell(x, 1.5) * front * (y > -4.5 ? 1 : 0) + 0.12 * bell(Math.hypot(x - 4.2, y + 2), 1.4) * front + lip * 0.3;
 }
 /** Which bones a place on the head follows. Jaw and lids are cut apart at the mouth and at the eyes, and fade out softly elsewhere. */
 function bindHead(X: number, Y: number, Z: number): [number, number, number] {
