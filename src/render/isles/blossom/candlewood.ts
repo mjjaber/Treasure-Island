@@ -14,7 +14,7 @@ const ago = (k: string, t: number) => { const v = memo[k]; return v === undefine
 export const CANDLEWOOD_ART: IsleArt = {
   far(k) {
     const M = k.sites('mother')[0], hi = k.tier > 1; if (k.tier) lampflight(k, true);
-    const s = new Stuff(k); for (const _ of s.all('far')); for (const _ of wishtree(s, true)); const g = new Sculpt(1); mother(g, M.x, M.y, M.z, hi ? 24 : 14, 0); for (const q of k.sites('lampgate')) { g.push(q.x, q.y, q.z, q.yaw).mat('wood', 1).color(0x8a3f48); for (const e of [-1.98, 1.98]) g.box(e, 1.7, 0, 0.3, 3.6, 0.3, 0); g.box(0, 4.05, 0, 3, 0.3, 0.3, 0).box(-2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(0, 3, 0, 4.6, 0.2, 0.16, 0).mat('cloth').color(0xffd0a0, 0.6).box(0, 2.5, 0, 3, 0.4, 0.3, 0); g.pop(); } s.put(g); for (const _ of s.done());
+    const s = new Stuff(k); for (const _ of s.all('far')); for (const _ of wishtree(s, true)); const g = new Sculpt(1); mother(g, M.x, M.y, M.z, hi ? 24 : 14, 0); for (const q of k.sites('lampgate')) { g.push(q.x, q.y, q.z, q.yaw).mat('wood', 1).color(0x8a3f48); for (const e of [-1.98, 1.98]) g.box(e, 1.7, 0, 0.3, 3.6, 0.3, 0); g.box(0, 4.05, 0, 3, 0.3, 0.3, 0).box(-2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(0, 3, 0, 4.6, 0.2, 0.16, 0).mat('cloth'); for (const [x, c] of [[-1.3, 0xffe6c0], [-0.45, 0xf4a9a2], [0.45, 0xf6b660], [1.3, 0xffe9d2]]) g.color(c, 0.55).loft([{ y: 2.35, x: 0.08, cx: x }, { y: 2.55, x: 0.18, cx: x }, { y: 2.78, x: 0.08, cx: x }], 4); g.pop(); } s.put(g); for (const _ of s.done());
   },
   *near(k) {
     const s = new Stuff(k), lo = s.q * 0.8, F = new Flames(), M = k.sites('mother')[0]; fires.set(k, F); yield* s.all();
