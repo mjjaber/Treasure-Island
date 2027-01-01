@@ -11,7 +11,7 @@ import { brick, lively, post, Skin, Stuff, vary } from '../stuff';
 import { join, tag } from '../stuff/mesh';
 import { Frame, Grain, hut, planks, shingles, stage, stake, type Win } from './hut';
 import { afloat, LATE, mist, net, ON, rings, slot } from './mats';
-import { crown, fine, Halos, pieces, quads, show, type Puff } from './parts';
+import { crown, fine, Halos, lantern, netting, pieces, quads, show, type Puff } from './parts';
 
 /** How Hushwater looks: crooked houses on legs in still water, a street that lies under it, and mist over all of it. */
 const WOOD = 0x857c70, BOARD = 0x94897a, DARK = 0x4a443f, TIN = 0x7f8a86, BRASS = 0xa98c52;
@@ -46,11 +46,6 @@ function house(s: Stuff, k: Kit, h: House, n: number, far: boolean, N: Skin) {
 function line(s: Stuff, g: Sculpt, N: Skin, R: Rng, a: V3, b: V3, n: number) {
   const P = (u: number): V3 => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 0.45 * 4 * u * (1 - u), lerp(a[2], b[2], u)], L = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / L, dz = (b[2] - a[2]) / L; g.mat('thatch', 2).color(0x9a9184).tube(Array.from({ length: 9 }, (_, q) => P(q / 8)), [0.012], 4);
   const C = [0xc8ccc8, 0x8fa4ad, 0xb5a59a, 0xa9b39a, 0xd2c9b6]; for (let q = 0; q < n; q++) { const u = (q + 0.7) / (n + 0.6), p = P(u), w = R.range(0.35, 0.85), h = R.range(0.5, 1.1), sleeve = q % 3 === 1; netting(N, (x, y) => { const X = (x - 0.5) * w * (sleeve && y < 0.3 ? 1.7 : 1) * (1 - 0.1 * y), c = P(u + X / L); return [p[0] + dx * X + dz * 0.05 * Math.sin(y * 4 + q), c[1] - y * h - 0.02, p[2] + dz * X - dx * 0.05 * Math.sin(y * 4 + q + x * 3)]; }, 5, 5, 1, 1, C[q % 5], 0.16, 2); }
-}
-/** Anything thin that swings: a net (kind 0), wool (1) or cloth (2). `f` gives the place for u, v; v = 0 is where it hangs. */
-function netting(N: Skin, f: (u: number, v: number) => V3, nu: number, nv: number, w: number, h: number, col: number, swing: number, kind = 0, paint?: (u: number, v: number) => number) {
-  const from = N.n; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = f(u, v), a = f(Math.min(1, u + 0.02), v), a0 = f(Math.max(0, u - 0.02), v), b = f(u, Math.min(1, v + 0.02)), b0 = f(u, Math.max(0, v - 0.02)), d: V3 = [a[0] - a0[0], a[1] - a0[1], a[2] - a0[2]], e: V3 = [b[0] - b0[0], b[1] - b0[1], b[2] - b0[2]], n: V3 = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]], l = Math.hypot(...n) || 1; N.v(p, [n[0] / l, n[1] / l, n[2] / l], paint?.(u, v) ?? tone(col, 0.86 + 0.14 * Math.sin(u * 9 + v * 3)), 0, u * w, v * h, 11); N.x('nt', u * w, v * h, swing * v * v * (1.2 - 0.2 * v), kind); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = from + j * (nu + 1) + i; N.f(q, q + 1, q + nu + 2, q + nu + 1); }
 }
 /** The bones of a house: posts, beams and rafters, and a tree that has moved in. */
 function bones(s: Stuff, g: Grain, f: Frame, R: Rng, h: House) {
@@ -88,9 +83,6 @@ function skiff(g: Grain, col: number, L: number, R: Rng, hi: boolean) {
   for (const [z, w] of [[-L * 0.2, 0.86], [L * 0.12, 0.97], [L * 0.38, 0.72]]) g.beam(f, -W * w, 0.2, z - 0.13, W * w, 0.245, z + 0.13, tone(col, 1.1), { b: 0.01 }); for (const e of [-1, 1]) g.strut(f, [e * W * 0.9, 0.33, L * 0.1], [e * W * 0.35, 0.36, -L * 0.46], 0.05, 0.05, 0x9a8a70);
   g.strut(f, [0, 0.1, -L * 0.42], [0.03, 1.5, -L * 0.45], 0.05, 0.05, tone(WOOD, 0.8)); g.strut(f, [0.03, 1.46, -L * 0.45], [0.03, 1.42, -L * 0.45 - 0.3], 0.035, 0.035, tone(WOOD, 0.8));
 }
-/** A lantern around a point. */
-const lantern = (g: Sculpt, x: number, y: number, z: number, r: number, glow: number, col = 0xffc27a) => g.mat('metal', 2).color(0x555c5c).turnAt(x, y - r * 1.5, z, [[0, 0], [r, 0], [r * 1.05, r * 0.3], [r * 0.3, r * 0.4]], 8).turnAt(x, y + r * 1.1, z, [[r * 1.1, 0], [r * 0.8, r * 0.5], [r * 0.2, r * 0.9], [0, r * 1.1]], 8).mat('plain').color(col, glow).turnAt(x, y - r * 1.2, z, [[r * 0.75, 0], [r * 0.88, r * 1.1], [r * 0.72, r * 2.3]], 8);
-
 /** Everything that floats: lamps on little rafts, a loon, and the three boats that come home. */
 function floating(s: Stuff, k: Kit, H: Halos) {
   const R = new Rng(21), L: BufferGeometry[] = [], hi = s.tier > 1, q0 = s.tier ? s.q * 0.8 : 0.4, give = (g: Grain | Sculpt, v: number[]) => { L.push(tag(g.build(), 'af', 4, () => v)); };

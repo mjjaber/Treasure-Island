@@ -22,7 +22,7 @@ export const silk = once(() => makeMat('base', {
   cut: 'if(vHo>.01){ float h=texture2D(uNoise,vSk.xy*vec2(1.1,.055)+vSk.w).g*.72+texture2D(uRip,vSk.xy*vec2(.42,.05)+vSk.w).b*.5; if(h<vHo) discard; }',
   frag: /* glsl */ `{ vec2 q=vSk.xy; float fd=smoothstep(30.,4.,distance(vW,uCam)),a=texture2D(uRip,vec2(q.x*.10+q.y*.045,q.y*.52)).b,b=texture2D(uRip,vec2(q.x*.13-q.y*.06+.3,q.y*.71+.4)).b,c=texture2D(uNoise,vec2(q.x*.22+q.y*.3,q.y*3.7)).r,wd=sin(q.y*6.5+sin(q.x*.8+vSk.w*9.)*1.3+a*2.)*.5+.5,th=mix(.55,max(a,b)*.55+c*.42+wd*.16,.5+.5*fd); if(vHo>.01) th=mix(.35,1.,texture2D(uRip,q*vec2(.9,.06)+vSk.w).b*.7+c*.3);
     alb*=.50+.72*th; vec3 V=normalize(uCam-vW); float nv=abs(dot(gn,V)); n=normalize(gn+vec3(a-b,c-.5,b-a)*.38*fd); gloss=.18+.3*th; trans=.5;
-    float beat=.72+.28*sin(t*(.7+.3*fract(vSk.w*7.))+vSk.w*40.); em=mix(vC.rgb,vec3(.95,.80,1.05),.35)*vSk.z*(.05+1.25*uNight)*beat*(.25+.95*nv*nv)*(.45+.75*(1.-th*.6)); }`,
+    float beat=.72+.28*sin(t*(.7+.3*fract(vSk.w*7.))+vSk.w*40.); em=mix(vec3(.50,.36,.95),vec3(.98,.80,.92),nv*nv)*vSk.z*(.05+.62*uNight)*beat*(.22+.95*nv*nv)*(.2+1.1*(1.-th)*(1.-th)+.35*th); }`,
 }));
 
 /** Where the last big hop on a floating leaf was: x, z, moment. */
@@ -33,7 +33,7 @@ export const pad = once(() => makeMat('base', {
   vert: `vec2 d=p.xz-lf.xy,c=uCam.xz-lf.xy; float R=lf.z,h=t*.9+lf.x*1.7,on=smoothstep(R*1.25,R*.75,length(c))*smoothstep(3.4,1.6,uCam.y-p.y)*step(p.y,uCam.y); vLf=vec3(d/R,lf.w);
     p.y+=.035*sin(h)+dot(d,vec2(sin(h*.7),cos(h*.8)))*.012-on*(.07+dot(d,c)/(R*R)*.10); vec2 q=uHop.xy-lf.xy; float T=t-uHop.z; if(T>=0.&&T<3.&&dot(q,q)<R*R*1.3) p.y+=sin(T*13.-length(p.xz-uHop.xy)*1.6)*exp(-T*2.2)*.26*smoothstep(0.,.06,T);`,
   frag: /* glsl */ `{ vec2 q=vLf.xy; float r=length(q),a=atan(q.y,q.x),k=7.; float s=abs(fract(a/6.2832*k*2.)-.5)*2.,w1=smoothstep(.16/(r*1.3+.12),.0,1.-s)*smoothstep(1.,.7,r); float s2=abs(fract(a/6.2832*k*6.+sin(r*9.)*.08)-.5)*2.,w2=smoothstep(.72,1.,s2)*smoothstep(.3,.6,r); float nf=texture2D(uNoise,vW.xz*.35).g,cell=texture2D(uNoise,q*1.7+vLf.z).r;
-    alb*=.66+.5*nf+.26*cell; alb=mix(alb,alb*1.55+vec3(.03,.04,.03),w1*.75+w2*.3); alb=mix(alb,vec3(.30,.16,.26),smoothstep(.62,.8,nf)*.35*step(.3,r)); n=normalize(gn+vec3(q.x,0.,q.y)*(w1*.4-w2*.12)*(gn.y>0.?1.:-1.)+vec3(cell-.5,0.,nf-.5)*.35); gloss=.34-.2*w1; trans=.35; if(vLf.z>0.) em+=vec3(.10,.38,.34)*uNight*(w1*.8+w2*.35)*(.7+.3*sin(t*1.1+vLf.z)); }`,
+    alb*=.66+.5*nf+.26*cell; alb=mix(alb,alb*1.55+vec3(.03,.04,.03),(w1*.75+w2*.3)*smoothstep(.97,.88,r)); alb=mix(alb,vec3(.30,.16,.26),smoothstep(.62,.8,nf)*.35*step(.3,r)); { float in1=smoothstep(.97,.88,r); w1*=in1; w2*=in1; } n=normalize(gn+vec3(q.x,0.,q.y)*(w1*.4-w2*.12)*(gn.y>0.?1.:-1.)+vec3(cell-.5,0.,nf-.5)*.35); gloss=.34-.2*w1; trans=.35; if(vLf.z>0.) em+=vec3(.10,.38,.34)*uNight*(w1*.8+w2*.35)*(.7+.3*sin(t*1.1+vLf.z)); }`,
 }));
 
 /**
