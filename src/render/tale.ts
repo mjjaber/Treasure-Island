@@ -37,15 +37,15 @@ function cairn(g: Sculpt) {
   g.mat('metal', 2).color(0x6f8496).push(0.75, 0.06, 1.15, 0.5, 0.06, 0).box(0, 0.1, 0, 0.4, 0.2, 0.26, 0.02).color(0x8fa4b2).box(0, 0.215, 0, 0.42, 0.045, 0.28, 0.015).color(BRASS).box(0, 0.16, 0.14, 0.06, 0.08, 0.02, 0.006).pop();
 }
 const STAR_V = /* glsl */ `
-attribute vec4 iP; attribute vec4 iC; varying vec2 vU; varying vec3 vC;
-void main(){ vU=position.xy; vec4 p=viewMatrix*vec4(iP.xyz,1.); float d=length(p.xyz); float s=max(iP.w,d*iC.w); vC=iC.rgb*exp(-d*uFogP.x*.22); p.xy+=position.xy*s; p.xyz*=max(.3,1.-s*.5/max(d,.1)); gl_Position=projectionMatrix*p; }`;
-const STAR_F = /* glsl */ `varying vec2 vU; varying vec3 vC; void main(){ float r=length(vU); if(r>1.) discard; float e=1.-r; float ray=max(0.,1.-abs(vU.y)*26.)*e+max(0.,1.-abs(vU.x)*40.)*e*.5; gl_FragColor=vec4(vC*(e*e*e*.5+exp(-r*r*240.)*2.2+ray*.35),1.); }`;
+attribute vec4 iP; attribute vec4 iC; varying vec2 vU; varying vec3 vC; varying float vK;
+void main(){ vU=position.xy; vK=step(0.,iC.w); vec4 p=viewMatrix*vec4(iP.xyz,1.); float d=length(p.xyz); float s=max(iP.w,d*abs(iC.w)); vC=iC.rgb*exp(-d*uFogP.x*.22); p.xy+=position.xy*s; p.xyz*=max(.3,1.-s*.5/max(d,.1)); gl_Position=projectionMatrix*p; }`;
+const STAR_F = /* glsl */ `varying vec2 vU; varying vec3 vC; varying float vK; void main(){ float r=length(vU); if(r>1.) discard; float e=1.-r; float ray=max(0.,1.-abs(vU.y)*26.)*e+max(0.,1.-abs(vU.x)*40.)*e*.5; gl_FragColor=vec4(vC*(vK>.5?e*e*e*.5+exp(-r*r*240.)*2.2+ray*.35:e*e*(.35+.65*e)),1.); }`;
 /** Small far lights that haze and distance cannot swallow. */
 class Stars {
   private N = 16; private p = new Float32Array(64); private c = new Float32Array(64); private n = 0; mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private g = new THREE.InstancedBufferGeometry();
   constructor() { const g = this.g; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iP', (this.a = new THREE.InstancedBufferAttribute(this.p, 4))); g.setAttribute('iC', (this.b = new THREE.InstancedBufferAttribute(this.c, 4))); this.mesh = new THREE.Mesh(g, rawMat({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'uniform vec4 uFogP;' + STAR_V, fragmentShader: STAR_F })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; }
   begin() { this.n = 0; }
-  /** `s` size in metres, `m` smallest size as a share of the distance */ put(x: number, y: number, z: number, s: number, m: number, r: number, g: number, b: number) { if (this.n >= this.N) return; this.p.set([x, y, z, s], this.n * 4); this.c.set([r, g, b, m], this.n * 4); this.n++; }
+  /** `s` size in metres, `m` smallest size as a share of the distance; below zero for a soft glow with no point of light in it */ put(x: number, y: number, z: number, s: number, m: number, r: number, g: number, b: number) { if (this.n >= this.N) return; this.p.set([x, y, z, s], this.n * 4); this.c.set([r, g, b, m], this.n * 4); this.n++; }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; this.a.needsUpdate = this.b.needsUpdate = true; }
 }
 const BEAM = 640;
@@ -85,7 +85,7 @@ export class TaleView implements Scenery {
     this.oars.forEach((o, i) => { const d = i ? -1 : 1, w = c.t * 2.5; o.rotation.set(0, d * (0.5 * Math.cos(w)) * this.rest, -d * (0.34 + 0.24 * Math.sin(w) * this.rest)); });
     // the lantern keeps its own time
     const b = this.fade * (0.85 + 0.15 * Math.sin(c.t * 7) * Math.sin(c.t * 4.3)), ly = y + 1.7 + clamp(far * 0.012, 0, 5); S3.set(0.02, 1.42, -1.95).applyEuler(this.boat.rotation).add(this.boat.position); this.stars.put(S3.x, Math.max(S3.y, ly), S3.z, 2.2 + 1.6 * c.storm, 0.03 + 0.022 * c.storm, 1.15 * b, 0.8 * b, 0.4 * b); // in rain it also lights the air above it, so a wave between you never hides it for long
-    if (c.storm > 0.05 && far > 30) { const h = smooth(30, 60, far) * (0.3 + 0.2 * smooth(80, 300, far)) * c.storm * b; this.stars.put(S3.x, S3.y + 3 + far * 0.03, S3.z, 13, 0.15, 0.8 * h, 0.55 * h, 0.3 * h); } this.lamps.push([S3.x, S3.y, S3.z, 20, 1.7 * b, 1.15 * b, 0.55 * b]);
+    if (c.storm > 0.05 && far > 30) { const h = smooth(30, 60, far) * (0.3 + 0.2 * smooth(80, 300, far)) * c.storm * b; this.stars.put(S3.x, Math.max(S3.y, ly) + 1, S3.z, 11, -0.13, 1.1 * h, 0.72 * h, 0.34 * h); } this.lamps.push([S3.x, S3.y, S3.z, 20, 1.7 * b, 1.15 * b, 0.55 * b]);
   }
   private shine(c: Ctx, k: number, lit: boolean) {
     const P = talePlaces().lamp, y = P.y + 1.84, g = this.glow, d = Math.hypot(c.cam.x - P.x, c.cam.z - P.z), dark = clamp(0.08 + c.night + c.storm * 0.7, 0, 1); this.beam.visible = lit && !c.under && g > 0.02; if (!lit) return; const a = c.t * 0.32 + 0.3; this.beam.position.set(P.x, y, P.z); this.beam.rotation.y = a; (this.beam.material as THREE.ShaderMaterial).uniforms.uA.value = g * dark * 0.34;
