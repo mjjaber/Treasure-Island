@@ -32,7 +32,8 @@ vec3 bend(vec3 n,float h){ vec3 a=dFdx(vW),b=dFdy(vW),r=cross(b,n),q=cross(n,a);
 vec3 iron(vec2 q,float more,inout float H,inout float gl){
   vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*1.9+a.gb*.7); float r=a.g*.55+b.g*.45+more,k=smoothstep(.42,.5,r),o=smoothstep(.53,.61,r);
   vec3 c=vec3(.052,.044,.039)*(.5+b.g); c=mix(c,vec3(.060,.029,.018)*(.5+1.1*b.g),k); c=mix(c,vec3(.108,.046,.021)*(.3+1.2*b.g),o*.65); c=mix(c,vec3(.21,.10,.045),o*smoothstep(.56,.68,b.g*.6+a.g*.4)*.5);
-  c*=1.-.4*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.2,.02,k); return c; }`;
+  c*=1.-.4*smoothstep(.03,0.,abs(r-.44)); H+=.0024*smoothstep(.4,.58,a.g)-.002*smoothstep(.5,.9,a.r); // (only from a: b jumps where a changes by one step, which a bump would show as dotted lines)
+  gl=mix(.2,.02,k); return c; }`;
 const WEAR = /* glsl */ `
   em*=1.; float slot=floor(vKin.x+.5),form=mod(floor(vKin.z+.5),4.),drown=step(3.5,vKin.z),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
   float cur=length(fwidth(gn))/px,trn=step(form,.5),ridge=smoothstep(mix(9.,18.,trn),mix(20.,42.,trn),cur),ed=min((1.-abs(vRim.x))*vRim.z,(1.-abs(vRim.y))*vRim.w)*max(trn,1.-ridge), // a bevel counts as an edge, the round of a spoke does not
@@ -90,7 +91,7 @@ const WEAR = /* glsl */ `
   if(ly<.5&&form>2.5){ // ── a puddle on the floor: damp wood at its rim, then nearly black, with the lamps in it
     float wet=smoothstep(.96,.62,length(vRim.xy)+(texture2D(uNoise,vO.xz*1.7+uSeed.xy).g-.5)*.6); vec2 w=texture2D(uNoise,vO.xz*.7+t*.01).ba-.5; n=normalize(vec3(w.x*.25,1.,w.y*.25)); alb=mix(vec3(.034,.023,.014)*(.5+tx*.5),vec3(.016,.014,.010),wet); gloss=.25*wet; vec3 V=normalize(uCam-vW); for(int i=0;i<NL;i++){ vec3 L=uLp[i].xyz-vW; float q=length(L); em+=uLc[i]*clamp(1.-q/uLp[i].w,0.,1.)*pow(max(dot(n,normalize(V+L/q)),0.),90.)*.5*wet; } vec3 r=reflect(-V,n); em+=mix(vec3(.004,.003,.002),vec3(.06,.036,.016),smoothstep(.42,.64,texture2D(uNoise,(vO.xz+r.xz/max(r.y,.12)*1.9)*.31).g))*pow(1.-max(dot(n,V),0.),3.)*wet; }
   if(vC.a>.3&&ly<.5){ // ── lamp glass: soot at the top, old dirt, hottest where you look straight through it
-    float d=texture2D(uNoise,vec2(vO.x+vO.z,vO.y)*1.3+pid).g,s1=texture2D(uNoise,vec2((vO.x+vO.z)*2.3,vO.y*.35)).g,k=smoothstep(.36,.62,d*.55+s1*.45),see=abs(dot(normalize(uCam-vW),gn)); alb*=mix(.3,.8,k); em*=mix(vec3(.38,.25,.14),vec3(1.),k)*mix(vec3(.5,.3,.16),vec3(1.12,1.04,.9),form>1.5?.7:see*see); if(vC.r>vC.g) em=em*vec3(1.,.8,.7)+dot(em,vec3(.3,.55,.15))*vec3(.1,.05,.06)*see; // amber, never lemon
+    float d=texture2D(uNoise,vec2(vO.x+vO.z,vO.y)*1.3+pid).g,s1=texture2D(uNoise,vec2((vO.x+vO.z)*2.3,vO.y*.35)).g,k=smoothstep(.36,.62,d*.55+s1*.45),see=abs(dot(normalize(uCam-vW),gn)); alb*=mix(.3,.8,k); em*=mix(vec3(.38,.25,.14),vec3(1.),k)*mix(vec3(.5,.3,.16),vec3(1.12,1.04,.9),form>1.5?.7:see*see); if(vC.r>vC.g) em=em*vec3(1.,.75,.6)+dot(em,vec3(.3,.55,.15))*vec3(.1,.05,.06)*see; // amber, never lemon
     if(form>1.5){ float h=wh(floor(vec2(vO.x+vO.z,vO.y)/vec2(.17,.21))+uSeed.xy*9.); em*=h<.08?vec3(.12):vec3(.5+.5*h,.42+.52*h,.3+.6*h); } }
   if(vC.a<.05&&ly<.5&&form<2.5){ float d=texture2D(uNoise,vO.xz*.37+vO.y*.29+pid).g; alb=mix(alb,lum*tx*vec3(1.12,1.,.82),.35)*(.45+.6*d); }`;
 const HULL = /* glsl */ `
