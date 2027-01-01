@@ -18,7 +18,7 @@ export function cobble(m: Mesher, x: number, y: number, z: number, a: number, w:
   m.quad(b, b + 1, b + 2, b + 3); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(b + i, b + j, b + 4 + j, b + 4 + i); }
 }
 export function paving(m: Mesher, i: Island) {
-  const r = m.r, P = i.plaza, D = i.dock, A0 = Math.atan2(D.dz, D.dx), hv = i.id, STONE = [[0xa09080, 0x8f857c, 0xae9c82], [0xa0836c, 0x8a7062, 0xb09074], [0x9ea09e, 0x8c9498, 0xb0aca0]][hv % 3], STAR = [[0x3f7f7e, 0xb85a40], [0x84442f, 0xc8862f], [0x3f6a88, 0xd0aa60]][hv % 3]; m.to('pave').mat('rock'); m.jit = 0.1;
+  const r = m.r, P = i.plaza, D = i.dock, A0 = Math.atan2(D.dz, D.dx), hv = i.id, STONE = [[0x948270, 0x82776e, 0xa28e74], [0x987a64, 0x806658, 0xa6866a], [0x8e9290, 0x7c868c, 0xa29e92]][hv % 3], STAR = [[0x3f7f7e, 0xb85a40], [0x84442f, 0xc8862f], [0x3f6a88, 0xd0aa60]][hv % 3]; m.to('pave').mat('rock'); m.jit = 0.1;
   for (let R = 2.45, q = 0; R < 13.3; q++) {
     const d = 0.56 + (q % 3 === 1 ? 0.14 : 0), n = Math.round((TAU * R) / (0.62 + (q % 2) * 0.1)), o = r.next();
     for (let j = 0; j < n; j++) {

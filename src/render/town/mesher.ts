@@ -58,8 +58,9 @@ export class Mesher {
   /** Random brightness per piece, and painterly blotches within it. */
   jit = 0.05; mottle = 0.045;
   private gy0 = 0; private gy1 = 1; private ga = 0;
-  r: Rng; lamps: Lamp[] = []; hearths: Hearth[] = [];
-  constructor(seed = 1) { this.r = new Rng(seed); }
+  r: Rng; private skip = false; lamps: Lamp[] = []; hearths: Hearth[] = [];
+  /** `lite`: plain edges, fewer sides, half the leaves. For machines without a graphics card. */
+  constructor(seed = 1, readonly lite = false) { this.r = new Rng(seed); }
 
   // ---- state -------------------------------------------------------------------------------------------------------
   to(l: Layer) { this.b = this.bufs[LAYER[l]]; this.layer = l; return this; } layer: Layer = 'shell';
@@ -123,6 +124,7 @@ export class Mesher {
   // ---- shapes ------------------------------------------------------------------------------------------------------
   /** Box centred on x,y,z. `bev`: width of the rounded edge. `tx`,`tz`: taper of the top. `skip`: faces to leave out, of "ewtbsn". */
   box(x: number, y: number, z: number, sx: number, sy: number, sz: number, bev = 0, tx = 1, tz = tx, skip = '') {
+    if (this.lite) bev = 0;
     const s = [sx / 2, sy / 2, sz / 2], o = [x, y, z], P = BOX.P, base = this.room(24, bev ? 44 : 12), k = this.vary(), q = [0, 0, 0], n = [0, 0, 0]; bev = Math.min(bev, s[0] * 0.9, s[1] * 0.9, s[2] * 0.9);
     for (let f = 0; f < 6; f++) {
       const a = P[f * 16], sg = P[f * 16 + 1] ? 1 : -1, u = (a + 1) % 3, w = (a + 2) % 3, flip = s[u] < s[w], W = Math.min(s[u], s[w]) * 2, ou = this.r.next() * 6, ow = this.off(W); n[a] = sg; n[u] = n[w] = 0;
@@ -137,7 +139,7 @@ export class Mesher {
   }
   /** Board against a wall, looking to -z, with its front edges rounded off; it has no back. Half the corners of a box. bev = 0: plain edges, for small things. */
   panel(x: number, y: number, z: number, sx: number, sy: number, sz: number, bev = 0.02) {
-    if (!bev) return this.box(x, y, z, sx, sy, sz, 0, 1, 1, 's'); const a = sx / 2, b = sy / 2, z0 = z - sz / 2, z1 = z + sz / 2, e = Math.min(bev, a * 0.8, b * 0.8, sz * 0.9), k = this.vary(), flip = sx < sy, ou = this.r.next() * 6, ow = this.off(Math.min(sx, sy)), q = this.room(20, 22);
+    if (!bev || this.lite) return this.box(x, y, z, sx, sy, sz, 0, 1, 1, 's'); const a = sx / 2, b = sy / 2, z0 = z - sz / 2, z1 = z + sz / 2, e = Math.min(bev, a * 0.8, b * 0.8, sz * 0.9), k = this.vary(), flip = sx < sy, ou = this.r.next() * 6, ow = this.off(Math.min(sx, sy)), q = this.room(20, 22);
     const P = (X: number, Y: number, Z: number, nx: number, ny: number, nz: number, d = 0) => this.v(x + X, y + Y, Z, nx, ny, nz, (flip ? Y + b : X + a) + ou + d * (flip ? Math.abs(nx) * 0 : 0), (flip ? X + a : Y + b) + ow + d, k);
     for (let c = 0; c < 4; c++) { const i = c === 1 || c === 2 ? 1 : -1, j = c > 1 ? 1 : -1; P(i * (a - e), j * (b - e), z0, 0, 0, -1); }
     const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let f = 0; f < 4; f++) { const A = C4[f], B = C4[(f + 1) % 4], nx = (A[0] + B[0]) / 2, ny = (A[1] + B[1]) / 2, ins = (c: number[], o: number): [number, number] => [c[0] * (nx ? a : a - o), c[1] * (ny ? b : b - o)]; const p0 = ins(A, e), p1 = ins(B, e); P(p0[0], p0[1], z0 + e, nx, ny, 0); P(p1[0], p1[1], z0 + e, nx, ny, 0); P(p1[0], p1[1], z1, nx, ny, 0, sz * 0.5); P(p0[0], p0[1], z1, nx, ny, 0, sz * 0.5); }
@@ -147,6 +149,7 @@ export class Mesher {
   beam(a: V3, b: V3, w: number, h: number, bev = 0.03, up: V3 = [0, 1, 0]) { const L = this.along(a, b, up); this.box(L / 2, 0, 0, L, h, w, bev); return this.pop(); }
   /** Round bar along a line of points. caps: 1 start, 2 end, 3 both. */
   tube(P: V3[], rad: number | number[], seg = 6, caps = 0, flat = 1) {
+    if (this.lite) seg = Math.max(3, Math.ceil(seg * 0.6));
     const N = P.length, R = (i: number) => (typeof rad === 'number' ? rad : rad[i]), base = this.room((seg + 1) * N + (caps ? (seg + 2) * 2 : 0), seg * 2 * N + seg * 2), k = this.vary(); let len = 0; const w0 = this.off(0.3), rm = typeof rad === 'number' ? rad : Math.max(...rad);
     let nx = 0, ny = 0, nz = 0; const ends: number[] = [];
     for (let i = 0; i < N; i++) {
@@ -164,6 +167,7 @@ export class Mesher {
   cyl(a: V3, b: V3, r0: number, r1 = r0, seg = 8, caps = 3) { return this.tube([a, b], [r0, r1], seg, caps); }
   /** Shape turned on a lathe from [radius, height] pairs, bottom to top. Bends sharper than `crease` degrees stay crisp. */
   lathe(pts: [number, number][], seg = 10, crease = 42, a0 = 0, a1 = TAU) {
+    if (this.lite) seg = Math.max(5, Math.round(seg * 0.62));
     const N = pts.length, k = this.vary(), rings: { r: number; y: number; nr: number; ny: number; v: number }[] = [], link: boolean[] = []; let len = 0; const cs = Math.cos((crease * Math.PI) / 180), rm = Math.max(...pts.map((p) => p[0])), u0 = this.off(0.3);
     const nrm = (i: number) => { const dr = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; };
     for (let i = 0; i < N; i++) { if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const A = i ? nrm(i - 1) : null, B = i < N - 1 ? nrm(i) : null, put = (n: number[], l: boolean) => { rings.push({ r: pts[i][0], y: pts[i][1], nr: n[0], ny: n[1], v: len }); link.push(l); }; if (A && B) { if (A[0] * B[0] + A[1] * B[1] > cs) put([A[0] + B[0], A[1] + B[1]], true); else { put(A, false); put(B, true); } } else put((A ?? B)!, !!B); }
@@ -186,7 +190,7 @@ export class Mesher {
   }
   /** Ball or boulder. `lump`: how uneven, `det`: 0..3. */
   ball(x: number, y: number, z: number, rx: number, ry = rx, rz = rx, det = 1, lump = 0, col?: (x: number, y: number, z: number) => number | void) {
-    const { p, ix } = ICO[det], n = p.length / 3, base = this.room(n, ix.length / 3), k = this.vary(), a = this.r.next() * 90, b = this.r.next() * 90, u0 = this.r.next() * 5; const rad = (X: number, Y: number, Z: number) => 1 + lump * (Math.sin(X * 2.7 + a) * Math.sin(Y * 2.3 + b) * Math.sin(Z * 2.9 + a + b) * 1.5 + 0.4 * Math.sin(X * 6.1 + b) * Math.sin(Z * 5.3 + a + Y * 4));
+    const { p, ix } = ICO[this.lite ? Math.min(det, 0.5) : det], n = p.length / 3, base = this.room(n, ix.length / 3), k = this.vary(), a = this.r.next() * 90, b = this.r.next() * 90, u0 = this.r.next() * 5; const rad = (X: number, Y: number, Z: number) => 1 + lump * (Math.sin(X * 2.7 + a) * Math.sin(Y * 2.3 + b) * Math.sin(Z * 2.9 + a + b) * 1.5 + 0.4 * Math.sin(X * 6.1 + b) * Math.sin(Z * 5.3 + a + Y * 4));
     for (let i = 0; i < n; i++) {
       const X = p[i * 3], Y = p[i * 3 + 1], Z = p[i * 3 + 2], l = rad(X, Y, Z); let nx = X / rx, ny = Y / ry, nz = Z / rz;
       if (lump) { const e = 0.12, L = Math.hypot(X, Y, Z), gx = (rad(X + e, Y, Z) - rad(X - e, Y, Z)) / (2 * e), gy = (rad(X, Y + e, Z) - rad(X, Y - e, Z)) / (2 * e), gz = (rad(X, Y, Z + e) - rad(X, Y, Z - e)) / (2 * e), d = (gx * X + gy * Y + gz * Z) / L; nx -= (gx - d * X) / rx; ny -= (gy - d * Y) / ry; nz -= (gz - d * Z) / rz; }
@@ -200,6 +204,7 @@ export class Mesher {
   }
   /** One leaf or petal: from x,y,z along d, shaded as if it faced n. */
   leaf(x: number, y: number, z: number, d: V3, n: V3, L: number, W: number, k = 1, sw0 = this.ca, sw1 = this.ca) {
+    if (this.lite) { if ((this.skip = !this.skip)) return this; W *= 1.35; }
     const base = this.room(4, 2); let sx = d[1] * n[2] - d[2] * n[1], sy = d[2] * n[0] - d[0] * n[2], sz = d[0] * n[1] - d[1] * n[0]; const q = (W / 2) / (Math.hypot(sx, sy, sz) || 1); sx *= q; sy *= q; sz *= q; const a = L * 0.42, c = this.ca, o = this.r.next() * 3, h = W * 0.16;
     this.ca = sw0; this.v(x, y, z, n[0], n[1], n[2], o, o, k * 0.8); this.ca = (sw0 + sw1) / 2; this.v(x + d[0] * a + sx - n[0] * h, y + d[1] * a + sy - n[1] * h, z + d[2] * a + sz - n[2] * h, n[0], n[1], n[2], o + a, o + W / 2, k); this.ca = sw1; this.v(x + d[0] * L, y + d[1] * L, z + d[2] * L, n[0], n[1], n[2], o + L, o, k * 1.08); this.ca = (sw0 + sw1) / 2; this.v(x + d[0] * a - sx - n[0] * h, y + d[1] * a - sy - n[1] * h, z + d[2] * a - sz - n[2] * h, n[0], n[1], n[2], o + a, o - W / 2, k); this.ca = c;
     this.tri(base, base + 1, base + 2); this.tri(base, base + 2, base + 3); return this;

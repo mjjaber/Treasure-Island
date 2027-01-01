@@ -59,7 +59,7 @@ export function moss(m: Mesher, x: number, y: number, z: number, rx: number, ry:
 export function lantern(m: Mesher, x: number, y: number, z: number, s = 1, glow = C.glass, lamp = 1) {
   if (m.layer !== 'fine') m.to('trim'); m.push(x, y, z, 0, 0, 0, s).mat('metal').color(C.brass); m.lathe([[0.1, -0.31], [0.19, -0.27], [0.15, -0.2], [0.14, -0.17]], 7, 50).lathe([[0.15, 0.17], [0.21, 0.19], [0.19, 0.24], [0.07, 0.35], [0, 0.41]], 7, 50);
   m.color(0x8a6a3a); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; m.tube([[Math.cos(a) * 0.158, -0.2, Math.sin(a) * 0.158], [Math.cos(a) * 0.175, 0.19, Math.sin(a) * 0.175]], 0.016, 3); } const R: V3[] = []; for (let i = 0; i <= 6; i++) R.push([Math.cos((i / 6) * TAU) * 0.075, 0.47 + Math.sin((i / 6) * TAU) * 0.075, 0]); m.tube(R, 0.015, 3);
-  m.mat('plain').color(glow, 1).lathe([[0.1, -0.2], [0.145, -0.06], [0.145, 0.07], [0.1, 0.18]], 7); if (lamp) m.lamp(0, 0, 0, 7.5 / s, lamp, glow === C.ghost); m.pop();
+  m.mat('plain').color(glow, 0.78).lathe([[0.1, -0.2], [0.145, -0.06], [0.145, 0.07], [0.1, 0.18]], 7); if (lamp) m.lamp(0, 0, 0, 7.5 / s, lamp, glow === C.ghost); m.pop();
 }
 /** Lamp post with a curled iron arm; the lantern hangs at (0, 2.75, 0) above the foot, the post stands beside it. */
 export function lampPost(m: Mesher, h = 2.75, dx = 0.42, col = C.teal) {

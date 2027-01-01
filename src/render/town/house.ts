@@ -75,8 +75,8 @@ function awning(m: Mesher, W: number, y1: number, z1: number, y0: number, z0: nu
 /** Fills the end of an upturned hull with upright boards. */
 function gable(m: Mesher, P: V3[], n: V3, col: number) { m.to('shell').mat('wood').color(col).plate(P, n, true); }
 /** Round board with the carving of the trade on it. */
-function medallion(m: Mesher, x: number, y: number, z: number, v: number, s: number, st: Style) {
-  m.push(x, y, z, 0, 0, 0, s).to('furn').mat('wood'); m.push(0, 0, 0, 0, -Math.PI / 2).color(mixHex(TRADE[v], 0xfff4dc, 0.72)).lathe([[0, 0.02], [0.66, 0.02]], 22).color(TRADE[v]).lathe([[0.64, -0.02], [0.66, 0.06], [0.72, 0.09], [0.78, 0.05], [0.78, -0.06], [0.7, -0.08]], 22, 30).pop(); void st; icon(m, v); m.pop(); m.lamp(x, y - 0.2, z - 1, 2.6, 0.5);
+function medallion(m: Mesher, x: number, y: number, z: number, v: number, s: number) {
+  m.push(x, y, z, 0, 0, 0, s * 1.14).to('furn').mat('wood'); m.push(0, 0, 0, 0, -Math.PI / 2).color(mixHex(TRADE[v], 0xfff4dc, 0.72)).lathe([[0, 0.02], [0.66, 0.02]], 22).color(TRADE[v]).lathe([[0.64, -0.02], [0.66, 0.06], [0.74, 0.1], [0.86, 0.05], [0.86, -0.06]], 22, 30).color(0x4a3226).lathe([[0.85, -0.07], [0.85, 0.075], [0.9, 0.08], [0.93, 0.02], [0.93, -0.08]], 22, 30).pop(); icon(m, v); m.pop(); m.lamp(x, y - 0.2, z - 1, 2.6, 0.5);
 }
 function chimney(m: Mesher, x: number, z: number, y0: number, y1: number, w: number, smoke = true) {
   m.to('shell').mat('stone').color(0xa08c7c).box(x, (y0 + y1) / 2, z, w, y1 - y0, w, 0.06, 0.86); m.to('trim'); const nb = Math.round((y1 - y0) / 0.5); for (let i = 0; i < nb; i++) { const y = lerp(y0, y1, (i + 0.5) / nb), k = lerp(1, 0.86, (i + 0.5) / nb), s = i % 2 ? 1 : -1; block(m, x + s * w * 0.42 * k, y, z - w * 0.42 * k, w * 0.3, ((y1 - y0) / nb) * 0.92, w * 0.3, 0, 0.03, 0xb09a88); block(m, x - s * w * 0.42 * k, y, z + w * 0.42 * k, w * 0.3, ((y1 - y0) / nb) * 0.92, w * 0.3, 0, 0.03, 0x94857a); }
@@ -122,7 +122,7 @@ function roof(m: Mesher, st: Style, v: number, tav: boolean, across: boolean) {
     for (const s of [-1, 1]) { const C0 = h.at(0, 0, s), R: V3[] = []; for (let i = 0; i <= 7; i++) { const a = (i / 7) * 4.2, q = 0.24 * (1 - i / 9); R.push([C0[0] + s * (Math.sin(a) * q), C0[1] - 0.02 - 0.24 + Math.cos(a) * q, C0[2] - 0.02]); } m.color(st.trim).tube(R, [0.14, 0.13, 0.12, 0.1, 0.085, 0.07, 0.06, 0.05], 7, 2); }
     // figurehead finial on the ridge
     const k = h.at(0, 1, 1); m.tube([[0, k[1] + 0.05, k[2] + 0.5], [0, k[1] + 0.16, k[2] - 0.2], [0, k[1] + 0.42, k[2] - 0.55], [0, k[1] + 0.72, k[2] - 0.5], [0, k[1] + 0.74, k[2] - 0.26], [0, k[1] + 0.58, k[2] - 0.24]], [0.16, 0.17, 0.13, 0.1, 0.075, 0.05], 7, 3);
-    medallion(m, 0, 1.42, -2.56, v, 1, st); porthole(m, 0, 2.52, -2.5, 0.27); patch(m, h, 0.42, 0.45, 1); rope(m.to('furn'), h.at(0.02, 0.02, -1, 0.12), h.at(0.5, 0.02, -1, 0.12), 0.28, 0.03); for (let i = 0; i < 3; i++) { const p = h.at(0.1 + i * 0.14, 0, 1, 0.1); float(m.to('fine'), p[0] + 0.02, p[1] - 0.3 - (i % 2) * 0.12, p[2], 1.25, [0xe05a3c, 0xf0b84a, 0x3f8f92][i]); m.mat('bark').color(C.rope).tube([[p[0] + 0.02, p[1], p[2]], [p[0] + 0.02, p[1] - 0.16, p[2]]], 0.012, 3); } m.pop();
+    medallion(m, 0, 1.46, -2.58, v, 1); porthole(m, 0, 2.52, -2.5, 0.27); patch(m, h, 0.42, 0.45, 1); rope(m.to('furn'), h.at(0.02, 0.02, -1, 0.12), h.at(0.5, 0.02, -1, 0.12), 0.28, 0.03); for (let i = 0; i < 3; i++) { const p = h.at(0.1 + i * 0.14, 0, 1, 0.1); float(m.to('fine'), p[0] + 0.02, p[1] - 0.3 - (i % 2) * 0.12, p[2], 1.25, [0xe05a3c, 0xf0b84a, 0x3f8f92][i]); m.mat('bark').color(C.rope).tube([[p[0] + 0.02, p[1], p[2]], [p[0] + 0.02, p[1] - 0.16, p[2]]], 0.012, 3); } m.pop();
   } else {
     const y = tav ? 5.45 : 3.14, L = tav ? 5.5 : 5.0, B = tav ? 4.45 : 4.1, H = tav ? 3.15 : 2.95, turn = v % 2 ? -1 : 1; m.to('shell').push(0, y, 0.6, (turn * Math.PI) / 2);
     const h = hull(m, { z0: -L, z1: L, B, H, start: tav || v > 2 ? 'transom' : 'bow', N: tav ? 10 : 9, st: 18, sheer: 0.5, rake: 0.9, wear: 0.4, moss: 0.7, ribs: 3, ...look }); m.to('trim'); h.moss(10, 0.38); patch(m, h, 0.36, 0.5, turn * -1); patch(m, h, 0.7, 0.62, turn);
@@ -133,7 +133,7 @@ function roof(m: Mesher, st: Style, v: number, tav: boolean, across: boolean) {
     if (!tav) { // dormer under its own little boat
       m.to('shell').mat('plaster').color(st.wall).box(0, 4.2, -2.35, 1.9, 2, 2.2, 0, 1, 1, 'tb').mat('wood').color(st.frame); for (const s of [-1, 1]) m.box(s * 0.93, 4.2, -3.43, 0.16, 2, 0.16, 0.03); m.box(0, 3.3, -3.45, 2.1, 0.18, 0.2, 0.03).box(0, 5.16, -3.45, 2.1, 0.16, 0.18, 0.03);
       m.push(0, 5.16, 0); const d = hull(m, { z0: -3.85, z1: -0.2, B: 1.32, H: 1.02, start: 'cut', N: 5, st: 8, sheer: 0.1, rake: 0.4, wear: 0.4, moss: 0.5, ...look }), P: V3[] = [], F: V3[] = []; for (let i = -5; i <= 5; i++) { const q = d.at(0.1, 1 - Math.abs(i / 5), i < 0 ? -1 : 1, -0.05), p = d.at(0, 1 - Math.abs(i / 5), i < 0 ? -1 : 1, 0.01); P.push([i ? q[0] : 0, q[1], -3.45]); F.push([i ? p[0] : 0, p[1], p[2] - 0.01]); } gable(m, P, [0, 0, -1], mixHex(st.wall, st.paint, 0.3)); m.mat('wood').color(st.trim).tube(F, 0.075, 6, 3); m.pop();
-      medallion(m, 0, 4.24, -3.56, v, 0.98, st); chimney(m, v < 2 ? 2.1 : -2.1, 1.3, 4.4, 7.1, 0.72);
+      medallion(m, 0, 4.24, -3.58, v, 0.98); chimney(m, v < 2 ? 2.1 : -2.1, 1.3, 4.4, 7.1, 0.72);
     }
   }
   void r;
@@ -149,7 +149,7 @@ function tavern(m: Mesher, st: Style) {
   m.to('shell').mat('wood').color(0xa88258); for (let i = 0; i < 12; i++) m.box(-3.03 + i * 0.551, 3.3, -3.2, 0.53, 0.1, 1.5, 0.015); m.color(st.frame).box(0, 3.2, -3.9, 6.7, 0.2, 0.14, 0.03); for (const x of [-3.05, -1.75, 1.75, 3.05]) { m.beam([x, 2.3, -2.55], [x, 3.12, -3.75], 0.14, 0.16, 0.03); m.box(x, 3.16, -3.2, 0.16, 0.16, 1.4, 0.02); }
   m.to('furn').color(st.trim); for (const x of [-3.28, -1.1, 1.1, 3.28]) m.box(x, 3.82, -3.88, 0.13, 1.1, 0.13, 0.025).ball(x, 4.43, -3.88, 0.1, 0.1, 0.1, 1); m.box(0, 4.24, -3.88, 6.5, 0.09, 0.13, 0.025).color(st.paint); for (let i = 0; i < 24; i++) { const x = -3.06 + i * 0.266; if (Math.abs(x) > 1.05) m.lathe2(x, 3.35, -3.88, [[0.03, 0], [0.05, 0.14], [0.055, 0.3], [0.03, 0.5], [0.045, 0.7], [0.03, 0.86]], 5); } for (const s of [-1, 1]) { m.color(st.trim).box(s * 3.28, 4.24, -3.2, 0.1, 0.08, 1.3, 0.02).color(st.paint); for (let i = 0; i < 4; i++) m.lathe2(s * 3.28, 3.35, -3.6 + i * 0.28, [[0.03, 0], [0.05, 0.14], [0.055, 0.3], [0.03, 0.5], [0.045, 0.7], [0.03, 0.86]], 5); }
   for (const x of [-2.2, 2.2]) { m.color(C.oak).box(x, 3.98, -4.06, 1.9, 0.2, 0.26, 0.02); planting(m, x, 4.06, -4.07, 1.8, 0.24, 90, 0.32, [0xff6f61, 0xffc4d6, 0xfff3e0]); }
-  medallion(m, 0, 3.72, -4.02, 5, 1.08, st);
+  medallion(m, 0, 3.72, -4.04, 5, 1.04);
   // scalloped cloth under the balcony edge
   m.to('cloth').mat('cloth'); for (let i = 0; i < 15; i++) { if (Math.abs(i - 7) < 2) continue; const x0 = -3.3 + i * 0.44, b = m.room(5, 3); m.color(i % 2 ? 0xfdf0d8 : TRADE[5]); const F = (x: number, d: number, s: number) => { m.alpha(s); m.v(x, 3.12 - d, -3.99, 0, 0.2, -1, x, d, 1 - d * 0.4); }; F(x0, 0, 0); F(x0 + 0.44, 0, 0); F(x0 + 0.42, 0.24, 0.3); F(x0 + 0.22, 0.4, 0.5); F(x0 + 0.02, 0.24, 0.3); m.tri(b, b + 1, b + 2); m.tri(b, b + 2, b + 3); m.tri(b, b + 3, b + 4); } m.alpha(0);
   chimney(m, 3.68, 1.5, 0, 8.9, 1.12); m.to('furn'); for (let i = 0; i < 7; i++) block(m, 3.72 + (r.next() - 0.5) * 0.2, 0.2 + i * 0.12, 1.5 + (r.next() - 0.5), 0.5, 0.3, 0.45, r.next(), 0.07, 0x9a8a7c);

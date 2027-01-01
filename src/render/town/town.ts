@@ -33,19 +33,21 @@ function thin(g: THREE.BufferGeometry, min: number) {
 }
 /** Everything people built, on every island. Geometry is made when it is first needed, a few milliseconds per frame. */
 export class Town implements Scenery {
-  group = new THREE.Group(); private places: Place[] = []; private T!: Tier; private tier = 2; private mats: TownMats = townMats(); private fresh: Place | null = null;
-  constructor() {
+  group = new THREE.Group(); private places: Place[] = []; private T!: Tier; private tier = 2; private mats: TownMats = townMats(); private fresh: Place | null = null; private lite = false;
+  constructor(tier: number) { this.lite = tier === 0; this.plan(); }
+  /** Which places there are. Nothing is built yet, apart from a first bit of the harbour where everyone starts. */
+  private plan() {
     for (const i of islands) { if (i.type === 'haven') this.haven(i); else if (i.type === 'fort') this.fort(i); else if (i.landmarks.length || i.stashes.length) this.wild(i); }
-    // begin with the harbour where everyone starts; what does not fit into this short time follows in the first frames
+    // what does not fit into this short time follows in the first frames
     const t0 = performance.now(), p = this.places.find((q) => q.isl.id === 0); while (p && !p.done && performance.now() - t0 < 35) this.work(p);
   }
-  private place(isl: Island, x: number, z: number, r: number, far: number, n: number, jobs: Place['jobs']) { const p: Place = { isl, x, z, r, far, blocks: Array.from({ length: n }, (_, k) => ({ m: new Mesher(isl.id * 31 + k * 7 + 3), group: new THREE.Group(), mesh: {}, x, z, r, fire: null, cast: [], bits: [], lods: [], cuts: [0] })), boats: [], live: [], done: false, jobs: [] }; p.jobs = [...jobs, () => { const all: Lamp[] = p.blocks.flatMap((b) => b.m!.lamps); p.jobs = p.blocks.map((b) => () => this.finish(p, b, all)); }]; this.places.push(p); return p; }
+  private place(isl: Island, x: number, z: number, r: number, far: number, n: number, jobs: Place['jobs']) { const p: Place = { isl, x, z, r, far, blocks: Array.from({ length: n }, (_, k) => ({ m: new Mesher(isl.id * 31 + k * 7 + 3, this.lite), group: new THREE.Group(), mesh: {}, x, z, r, fire: null, cast: [], bits: [], lods: [], cuts: [0] })), boats: [], live: [], done: false, jobs: [] }; p.jobs = [...jobs, () => { const all: Lamp[] = p.blocks.flatMap((b) => b.m!.lamps); p.jobs = p.blocks.map((b) => () => this.finish(p, b, all)); }]; this.places.push(p); return p; }
   /** A village in five blocks: its middle, three quarters with two houses each, and the pier. */
   private haven(i: Island) {
     const P = i.plaza, H = i.buildings.filter((b) => b.kind !== 'dock'), pierKinds = new Set(['pierlamp', 'dbarrel', 'dcrate', 'dpots', 'coil', 'crane', 'cargo', 'netpile', 'pbench', 'dinghy']);
     const parts: Decor[][] = [[], [], []]; for (const d of i.decor) if (d.k !== 'heart' && !pierKinds.has(d.k)) { let best = 0, b = 1e9; H.forEach((h, k) => { const q = hyp(h.x - d.x, h.z - d.z); if (q < b) { b = q; best = k; } }); parts[best >> 1].push(d); }
     const p = this.place(i, P.x, P.z, 42, 0, 5, [(b) => middle(b[0].m!, i), ...H.map((h, k) => (b: Block[]) => house(b[1 + (k >> 1)].m!, h, i.id % 3)), ...parts.map((l, k) => (b: Block[]) => furnish(b[1 + k].m!, i, l)), (b) => pier(b[4].m!, i)]);
-    for (const d of i.decor) if (d.k === 'tower') p.jobs.splice(-1, 0, () => this.towerParts(p, d)); else if (d.k === 'dinghy') p.jobs.splice(-1, 0, () => { const m = new Mesher(d.v + 5); dinghy(m, d.v); const o = new THREE.Mesh(m.geo('furn')!, this.mats.solid); o.castShadow = true; o.visible = false; p.boats.push({ o, d }); this.group.add(o); });
+    for (const d of i.decor) if (d.k === 'tower') p.jobs.splice(-1, 0, () => this.towerParts(p, d)); else if (d.k === 'dinghy') p.jobs.splice(-1, 0, () => { const m = new Mesher(d.v + 5, this.lite); dinghy(m, d.v); const o = new THREE.Mesh(m.geo('furn')!, this.mats.solid); o.castShadow = true; o.visible = false; p.boats.push({ o, d }); this.group.add(o); });
   }
   /** A fort in three blocks: gate side, the other walls, keep and yard. */
   private fort(i: Island) {
@@ -55,7 +57,7 @@ export class Town implements Scenery {
   /** Landmarks and hidden barrels of an island without people. */
   private wild(i: Island) { this.place(i, i.x, i.z, i.r, 0, 1, [...i.landmarks.map((l) => (b: Block[]) => landmark(b[0].m!, l)), (b) => i.stashes.forEach((s, n) => stash(b[0].m!, s, n))]); }
   private towerParts(p: Place, d: Decor) {
-    if (d.v === 0) { const m = new Mesher(9); millSails(m); const o = new THREE.Mesh(m.geo('furn')!, this.mats.solid), s = Math.sin(d.yaw), k = Math.cos(d.yaw); o.castShadow = true; o.position.set(d.x + MILL_AXLE[2] * s, d.y + MILL_AXLE[1], d.z + MILL_AXLE[2] * k); let a = 0.4; p.live.push({ o, far: 500, move: (c) => { a += c.dt * (0.16 + 0.22 * G.uWind.value.y); o.rotation.set(0, d.yaw, a, 'YXZ'); return !c.under; } }); this.group.add(o); }
+    if (d.v === 0) { const m = new Mesher(9, this.lite); millSails(m); const o = new THREE.Mesh(m.geo('furn')!, this.mats.solid), s = Math.sin(d.yaw), k = Math.cos(d.yaw); o.castShadow = true; o.position.set(d.x + MILL_AXLE[2] * s, d.y + MILL_AXLE[1], d.z + MILL_AXLE[2] * k); let a = 0.4; p.live.push({ o, far: 500, move: (c) => { a += c.dt * (0.16 + 0.22 * G.uWind.value.y); o.rotation.set(0, d.yaw, a, 'YXZ'); return !c.under; } }); this.group.add(o); }
     if (d.v === 2) { const o = lightBeam(); o.position.set(d.x, d.y + 11.5, d.z); p.live.push({ o, far: 900, move: (c) => { o.rotation.set(0, c.t * 0.32, 0); return c.night > 0.25 && !c.under; } }); this.group.add(o); }
   }
   private work(p: Place) { const j = p.jobs.shift(); if (j) { j(p.blocks); for (const b of p.blocks) if (b.m) { const n = b.m.bufs[LAYER.fine].ni; if (n - b.cuts[b.cuts.length - 1] > 3000) b.cuts.push(n); } } if (!p.jobs.length) p.done = true; }
@@ -66,7 +68,7 @@ export class Town implements Scenery {
       if (l === 'shell' || l === 'cloth') b.lods.push({ o, near: g, far: thin(g, l === 'shell' ? 0.16 : 0.22) });
       if (l === 'cloth') o.castShadow = true; else if (l === 'shell' || l === 'furn') { const s = new THREE.Mesh(thin(g, 0.05), M.solid); s.matrixAutoUpdate = false; s.castShadow = true; s.layers.set(1); b.cast.push(s); b.group.add(s); } // layer 1: only the sun sees it (post.ts)
     }
-    box.getCenter(c); b.x = c.x; b.z = c.z; b.r = hyp(box.max.x - c.x, box.max.z - c.z); b.fire = hearthMesh(m.hearths, false); if (b.fire) b.group.add(b.fire); this.group.add(b.group);
+    box.getCenter(c); b.x = c.x; b.z = c.z; b.r = hyp(box.max.x - c.x, box.max.z - c.z); b.fire = hearthMesh(m.hearths, this.lite); if (b.fire) b.group.add(b.fire); this.group.add(b.group);
   }
   /** Cut the small goods of a block into the handfuls that were made together; they share their corners. */
   private scatter(b: Block, g: THREE.BufferGeometry) {
@@ -77,6 +79,8 @@ export class Town implements Scenery {
     }
   }
   setTier(tier: number, T: Tier) {
+    if (this.lite !== (tier === 0)) { // plain and full versions are different meshes: build again
+      this.lite = tier === 0; this.fresh = null; this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); this.group.clear(); this.places = []; this.plan(); }
     this.T = T; this.tier = tier; const M = this.mats, F = [[46, 60], [80, 105], [140, 180], [220, 260]][tier], f = [[0, 1], [14, 20], [18, 25], [44, 58]][tier]; M.furnFade.value.set(F[0], F[1]); M.fineFade.value.set(f[0], f[1]);
   }
   update(c: Ctx) {

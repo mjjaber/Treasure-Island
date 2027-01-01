@@ -13,7 +13,7 @@ import { cobble } from './square';
  */
 const IVY = [0x3f6a3c, 0x4c7c42, 0x5f8f4a, 0x36603c];
 const W = 22, GH = 0x7affb4, CLOTH = 0x2f5f5c;
-const stoneAt = (x: number, y: number, z: number) => { const n = noise2(x * 0.55 + z * 0.4, y * 0.8 + z * 0.3, 7), g = clamp(0.55 - y * 0.34, 0, 0.7) * noise2(x * 0.9, z * 0.9 + y, 3) + clamp(noise2(x * 0.35 + z * 0.3, y * 0.12, 11) - 0.58, 0, 1) * 1.1; return mixHex(mixHex(0xa39c96, 0x7f7b7e, n), 0x66794a, clamp(g, 0, 0.8)); };
+const stoneAt = (x: number, y: number, z: number) => { const n = noise2(x * 0.55 + z * 0.4, y * 0.8 + z * 0.3, 7), g = clamp(0.55 - y * 0.34, 0, 0.7) * noise2(x * 0.9, z * 0.9 + y, 3) + clamp(noise2(x * 0.35 + z * 0.3, y * 0.12, 11) - 0.58, 0, 1) * 1.1; return mixHex(mixHex(0x968f8a, 0x706d72, n), 0x5c7044, clamp(g, 0, 0.8)); };
 
 /** Raised stones here and there, in courses, on a wall of width L and from y0 to y1 that looks to -z at z(y). */
 function courses(m: Mesher, L: number, y0: number, y1: number, z: (y: number) => number, share: number) {
