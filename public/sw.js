@@ -1,10 +1,20 @@
-// Keeps the game playable offline. The page itself is always fetched fresh when there is a network.
-const CACHE = 'saltlight-2';
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('saltlight-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
+// Keeps the game playable offline. The build fills in both of these (vite.config.ts): a mark that changes with every version, and the files of this one.
+const V = 'dev', FILES = [];
+const CACHE = 'saltlight-' + V, PAGE = './';
+// Install: store the page together with all it needs, or nothing at all. If that fails, the version before stays and the browser tries again at the next visit.
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const page = await fetch(PAGE, { cache: 'no-cache' }); if (!page.ok) throw new Error('no page');
+  for (const m of (await page.clone().text()).matchAll(/assets\/[\w.-]+/g)) if (!FILES.includes(m[0])) throw new Error('the page is from another version');
+  const c = await caches.open(CACHE); await c.addAll(FILES); await c.put(PAGE, page); await self.skipWaiting();
+})()));
+// Activate: this version is stored by now, so the ones before it can go.
+self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const n of await caches.keys()) if (n.startsWith('saltlight-') && n !== CACHE) await caches.delete(n); await self.clients.claim(); })()));
+// The page comes fresh from the network, past the browser's own cache. Without a network, or with one that takes too long, the stored one opens.
+async function page(url) {
+  const kept = await caches.open(CACHE).then((c) => c.match(PAGE)).catch(() => null), net = fetch(url, { cache: 'no-cache' }); if (!kept) return net;
+  return Promise.race([net.then((r) => (r.ok ? r : kept), () => kept), new Promise((r) => setTimeout(r, 4000, kept))]);
+}
 self.addEventListener('fetch', (e) => {
-  const q = e.request, u = new URL(q.url); if (q.method !== 'GET' || u.origin !== location.origin) return;
-  const keep = (r) => { if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(CACHE).then((k) => k.put(q, c))); } return r; };
-  if (u.pathname.includes('/assets/')) e.respondWith(caches.match(q).then((h) => h || fetch(q).then(keep)));
-  else e.respondWith(fetch(q).then(keep).catch(() => caches.match(q, { ignoreSearch: true }).then((h) => h || caches.match('./'))));
+  const q = e.request; if (q.method !== 'GET' || new URL(q.url).origin !== location.origin) return;
+  e.respondWith(q.mode === 'navigate' ? page(q.url) : caches.match(q).catch(() => null).then((h) => h || fetch(q)));
 });
