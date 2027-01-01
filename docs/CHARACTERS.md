@@ -103,10 +103,11 @@ Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain
 | black or white shards between two garments | the upper one is too close, or `under` is too generous: shrink it, add `lift` |
 | a web under a raised arm, a rip at the elbow | jump in `bind`, or not using `armBind` |
 | sky-coloured spots at the hairline | the scalp is hidden too close to the edge of the hair |
+| a lock stabs through a hat | its roots are dropped by `under`, its end is not: lower `stab` of the hair (cm) |
 | dark triangles | corners in a hole: make the hull calmer, or `focus` there |
 | bluish shine in a crease | `o.gloss` too high: wet-looking holes mirror the sky |
 | torn edges | a detail thinner than two `cell`s |
 | dark patches on a collar or cuff | its two sides have crossed on the light mesh: drop the unseen one with `keep` |
 | square holes | an early `return` in the sculpture that forgets a shape further out (`if (far from the shirt) return` cut off the collar), or distances that grow too fast |
 
-Talking: `character.say(seconds)` moves the mouth. Smile and brows follow the action (`expression()` in `character.ts`), on top of `mood` in the recipe.
+Talking: `character.say(seconds)` moves the mouth. Surprise: `character.startle()` for one, `view.startle(x, z, metres)` for everybody near an explosion, a find or the kraken; lightning and long falls do it by themselves. Smile and brows follow the action (`expression()` in `character.ts`), on top of `mood` in the recipe.
