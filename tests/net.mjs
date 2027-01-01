@@ -7,6 +7,8 @@ const side = () => { const q = { heard: [], opened: 0, closed: [], resync: 0 }; 
 const knock = async (code) => { const g = side(); await g.net.join(code); return [g, await until(() => g.heard.includes('ok'))]; };
 const door = () => br.lines().find((w) => w.topic?.endsWith('/h')); // the host's line
 const host = side(); await host.net.host('ABCDEF'); ok(await until(() => host.heard.includes('.open')), 'the host is open'); const [a, in1] = await knock('ABCDEF'); ok(in1, 'a friend comes aboard'); const mine = br.lines().find((w) => w !== door());
+// knocking before the door is there: the host's page is still loading
+const early = side(), late = side(); void early.net.join('LATEST'); await wait(1200); await late.net.host('LATEST'); ok(await until(() => early.heard.includes('ok'), 7000), 'a friend who knocks too early is heard a little later'); early.net.stop(); late.net.stop(); await until(() => br.lines().length === 2);
 // the host looks at another app: the phone cuts the line
 door().terminate(); ok(await until(() => !door()), 'the line is cut'); await wait(40); host.net.wake(); ok(await until(door), 'back on screen, the host has a new line'); await wait(200);
 host.heard.length = 0; a.net.links[0].send(['p', 1]); ok(await until(() => host.heard.includes('p')), 'the friend aboard is still heard'); a.heard.length = 0; host.net.all(['e', []]); ok(await until(() => a.heard.includes('e')), 'and still hears the host'); ok(!host.closed.length && !a.closed.length, 'nobody was thrown out'); ok(host.resync === 1, 'the host tells everything again');
