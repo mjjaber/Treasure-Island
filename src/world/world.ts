@@ -11,9 +11,10 @@ export interface Solid { x: number; z: number; y0: number; y1: number; hw: numbe
 export const box = (x: number, z: number, y0: number, y1: number, hw: number, hd: number, yaw = 0): Solid => ({ x, z, y0, y1, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), r: Math.hypot(hw, hd) });
 export const cyl = (x: number, z: number, y0: number, y1: number, r: number): Solid => ({ x, z, y0, y1, hw: 0, hd: r, c: 1, s: 0, r });
 
-export const PROP_TYPES = ['palm', 'palmB', 'tree', 'pine', 'bloom', 'bush', 'fern', 'grass', 'rockS', 'rockM', 'rockL', 'flower', 'stump', 'crate', 'barrel', 'post'] as const;
+export const PROP_TYPES = ['palm', 'palmB', 'tree', 'treeB', 'pine', 'cypress', 'bloom', 'bush', 'bushF', 'fern', 'banana', 'monst', 'creeper', 'log', 'drift', 'mush', 'shells', 'rockS', 'rockM', 'rockL', 'pebble', 'stump', 'crate', 'barrel', 'post'] as const;
 export type PropType = (typeof PROP_TYPES)[number];
-export interface Prop { t: PropType; x: number; y: number; z: number; yaw: number; s: number; tint: number; }
+/** `tilt`: leans this far (radians) towards its own +z side, for things that lie on a slope. */
+export interface Prop { t: PropType; x: number; y: number; z: number; yaw: number; s: number; tint: number; tilt?: number; }
 
 export interface Landmark { kind: string; label: string; x: number; z: number; y: number; yaw: number; }
 export interface Npc { id: number; role: 'mapwright' | 'lamplighter' | 'tidekeeper' | 'shipwright' | 'outfitter' | 'keeper' | 'harbour'; name: string; x: number; y: number; z: number; yaw: number; }
@@ -21,16 +22,29 @@ export interface Building { kind: 'hut' | 'tavern' | 'dock' | 'stall' | 'fort' |
 
 export interface Palette { sand: number; sandWet: number; grass: number; grass2: number; rock: number; rock2: number; }
 const PAL: Record<string, Palette> = {
-  haven: { sand: 0xf0d6a0, sandWet: 0xc9a673, grass: 0x8fb84e, grass2: 0x5f9a4a, rock: 0x9a8a80, rock2: 0x6f6468 },
-  jungle: { sand: 0xf5deac, sandWet: 0xcfae7c, grass: 0x6fae48, grass2: 0x3a8448, rock: 0x8d8078, rock2: 0x5f585e },
-  atoll: { sand: 0xfbe6c4, sandWet: 0xdcbc90, grass: 0xa6c65a, grass2: 0x74a84e, rock: 0xb8a596, rock2: 0x8c7a78 },
-  spires: { sand: 0xd9c2a4, sandWet: 0xa98d74, grass: 0x8c9f5a, grass2: 0x66804e, rock: 0x77708a, rock2: 0x4c4862 },
-  mesa: { sand: 0xf2c992, sandWet: 0xc4966a, grass: 0xc0b050, grass2: 0x8f9a48, rock: 0xcd7a52, rock2: 0x94483e },
-  volcano: { sand: 0x6a6068, sandWet: 0x443e48, grass: 0x6c8c48, grass2: 0x476a42, rock: 0x554a54, rock2: 0x342e3a },
+  haven: { sand: 0xe2c48f, sandWet: 0xb99668, grass: 0x84a958, grass2: 0x629350, rock: 0x9a8a80, rock2: 0x6f6468 },
+  jungle: { sand: 0xe6cb98, sandWet: 0xbd9c6e, grass: 0x78a552, grass2: 0x46804e, rock: 0x8d8078, rock2: 0x5f585e },
+  atoll: { sand: 0xeed9b6, sandWet: 0xcbab82, grass: 0x8aa76c, grass2: 0x6c9a58, rock: 0xb8a596, rock2: 0x8c7a78 },
+  spires: { sand: 0xd9c2a4, sandWet: 0xa98d74, grass: 0x769468, grass2: 0x5f7c54, rock: 0x77708a, rock2: 0x4c4862 },
+  mesa: { sand: 0xe3b884, sandWet: 0xc4966a, grass: 0xa0a36a, grass2: 0x7b8f52, rock: 0xbf8a6a, rock2: 0x8e5c50 },
+  volcano: { sand: 0x736870, sandWet: 0x443e48, grass: 0x6c8c48, grass2: 0x476a42, rock: 0x554a54, rock2: 0x342e3a },
   fort: { sand: 0xd6c09c, sandWet: 0xa58a6a, grass: 0x7d9a52, grass2: 0x5a7c48, rock: 0x7f7c80, rock2: 0x56545e },
-  bar: { sand: 0xfbe6bc, sandWet: 0xd8b98a, grass: 0x9cc25a, grass2: 0x78aa50, rock: 0xa89a8c, rock2: 0x7c7070 },
-  bloomA: { sand: 0xf7dcc4, sandWet: 0xcfa48e, grass: 0x7aa86a, grass2: 0x4f8468, rock: 0x8c7c92, rock2: 0x5f5470 },
-  bloomB: { sand: 0xf3d79c, sandWet: 0xc8a068, grass: 0xd7a840, grass2: 0xb0803a, rock: 0x94806e, rock2: 0x665650 },
+  bar: { sand: 0xeed7ac, sandWet: 0xc8a97c, grass: 0x80a46c, grass2: 0x78aa50, rock: 0xa89a8c, rock2: 0x7c7070 },
+  bloomA: { sand: 0xe9ccb4, sandWet: 0xbf9682, grass: 0x7aa86a, grass2: 0x4f8468, rock: 0x8c7c92, rock2: 0x5f5470 },
+  bloomB: { sand: 0xe5c68e, sandWet: 0xba945f, grass: 0xc8a050, grass2: 0xa67c42, rock: 0x94806e, rock2: 0x665650 },
+};
+
+const TREES = new Set<PropType>(['tree', 'treeB', 'bloom', 'pine', 'cypress', 'palm', 'palmB']);
+/** What grows on each kind of island: palms, trees and giant trees per hectare-and-a-bit, which trees, how lush and how tropical; above `high` metres only pines. */
+const WOODS: Record<Exclude<IslandDef['type'], 'bar'>, { palms: number; trees: number; giants: number; kinds: [PropType, number][]; lush: number; tropic: number; high: number }> = {
+  jungle: { palms: 48, trees: 165, giants: 9, kinds: [['tree', 6], ['palm', 1], ['palmB', 1]], lush: 1.7, tropic: 1, high: 99 },
+  bloom: { palms: 24, trees: 140, giants: 0, kinds: [['bloom', 9], ['cypress', 1], ['tree', 0.8]], lush: 1.25, tropic: 0.25, high: 99 },
+  atoll: { palms: 95, trees: 46, giants: 0, kinds: [['palm', 2], ['palmB', 2], ['tree', 1]], lush: 0.95, tropic: 0.8, high: 99 },
+  haven: { palms: 42, trees: 66, giants: 2.5, kinds: [['tree', 5], ['bloom', 1], ['palm', 1]], lush: 0.95, tropic: 0.5, high: 24 },
+  spires: { palms: 30, trees: 90, giants: 0, kinds: [['pine', 4], ['cypress', 3]], lush: 0.8, tropic: 0, high: 4 },
+  mesa: { palms: 32, trees: 95, giants: 0, kinds: [['cypress', 2], ['pine', 3]], lush: 0.75, tropic: 0, high: 12 },
+  volcano: { palms: 42, trees: 95, giants: 2, kinds: [['tree', 4], ['palm', 1], ['pine', 1]], lush: 0.9, tropic: 0.5, high: 13 },
+  fort: { palms: 26, trees: 62, giants: 0, kinds: [['tree', 2], ['cypress', 2], ['pine', 1]], lush: 0.7, tropic: 0.2, high: 99 },
 };
 
 const LM: [string, string][] = [
@@ -62,8 +76,9 @@ export class Island {
     this.plan();
     for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) {
       const v = this.shape(i * CELL - this.half, j * CELL - this.half);
-      this.h[j * this.n + i] = v; if (v > this.peak) this.peak = v;
+      this.h[j * this.n + i] = v;
     }
+    if (def.type !== 'spires' && def.type !== 'volcano' && def.type !== 'mesa') this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
     this.populate();
     for (const s of this.solids) {
       const gx0 = Math.floor((s.x - s.r - 0.6) / 8), gx1 = Math.floor((s.x + s.r + 0.6) / 8), gz0 = Math.floor((s.z - s.r - 0.6) / 8), gz1 = Math.floor((s.z + s.r + 0.6) / 8);
@@ -114,7 +129,8 @@ export class Island {
       } else if (def.type === 'bloom') {
         h += inn * (2 + 20 * N(0.016, 3, 2)) + smooth(0.5, 0.95, e) * 9;
       } else if (def.type === 'mesa') {
-        const m = N(0.018, 3, 5) + e * 0.5; let t = smooth(0.52, 0.58, m) * 12 + smooth(0.72, 0.77, m) * 12 + smooth(0.92, 0.96, m) * 9;
+        // two flat tables above each other, each ending in a cliff with a few gaps to climb through
+        const m = N(0.016, 2, 5) * 0.55 + e * 0.85, gap = smooth(0.62, 0.76, noise2((this.x + x) * 0.03, (this.z + z) * 0.03, s + 44)) * 0.22, t = smooth(0.52, 0.58 + gap, m) * 20 + smooth(0.82, 0.87 + gap, m) * 15;
         h += inn * (1.5 + t) + N(0.06, 2, 8) * inn * 1.6;
       } else if (def.type === 'volcano') {
         const c = 1 - d0 / (r * 0.72); h += inn * 2 + Math.pow(sat(c), 1.35) * 66 * (0.75 + 0.5 * ridge(ca * 2.2 + 3, sa * 2.2 + 3, 3, s));
@@ -131,9 +147,17 @@ export class Island {
         h = lerp(h, lerp(9, 1.6, smooth(24, r * 0.78, d0)), ramp * smooth(r * 0.9, r * 0.7, d0));
       }
     }
+    // ledges: hillsides step up in beds of rock here and there, with plain slopes between them to walk up
+    const ledge = { jungle: 0.75, mesa: 0.3, bloom: 0.6, haven: 0.6, volcano: 0.35, atoll: 0, bar: 0, spires: 0, fort: 0 }[def.type];
+    if (ledge && h > 3.5) { const st = 5.5, q = (h + (noise2((this.x + x) * 0.05, (this.z + z) * 0.05, s + 33) - 0.5) * 4) / st, f = q - Math.floor(q); h += (smooth(0.3, 0.8, f) - f) * st * ledge * smooth(0.4, 0.62, noise2((this.x + x) * 0.027, (this.z + z) * 0.027, s + 21)) * smooth(3.5, 7, h); }
     h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h);
     const k = smooth(this.half - 2, this.half - 26, d0);
     return lerp(bed, Math.max(h, bed), k);
+  }
+
+  /** Soil has no sharp tips: round off humps that stick out from their surroundings. */
+  private soften() {
+    const { n, h } = this; for (let t = 0; t < 2; t++) { const o = h.slice(); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i, v = o[k]; if (v < 2.5) continue; const m = (o[k - 1] + o[k + 1] + o[k - n] + o[k + n]) / 4, e = v - m - 0.14; if (e > 0) h[k] = v - e * 0.75; } }
   }
 
   /** Exact height of the rendered triangle mesh. */
@@ -177,42 +201,74 @@ export class Island {
         if (kind === 'ribs') for (let i = -2; i <= 2; i++) for (const o of [-2.4, 2.4]) this.solids.push(cyl(x + Math.cos(yaw) * o + Math.sin(yaw) * i * 1.8, z - Math.sin(yaw) * o + Math.cos(yaw) * i * 1.8, y - 1, y + 3, 0.3));
       }
     }
-    // vegetation and rocks
-    const area = (r * r) / (100 * 100);
-    const scatter = (count: number, pad: number, ok: (x: number, z: number, y: number, sl: number, n: number) => false | [PropType, number], solid?: (p: Prop) => Solid | null) => {
-      let made = 0;
-      for (let t = 0; t < count * 14 && made < count; t++) {
-        const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * r * 1.35, x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, y = this.height(x, z);
-        const g = ok(x, z, y, this.slope(x, z), noise2(x * 0.045, z * 0.045, this.def.seed));
-        if (!g || !free(x, z, pad)) continue;
-        this.addProp(g[0], x, z, g[1], rng); made++;
-        const p = this.props[this.props.length - 1]; const s = solid?.(p); if (s) this.solids.push(s);
-        if (pad > 0.5) busy.push({ x, z, r: pad });
+    // vegetation and rocks. Whatever takes up room goes into a coarse grid, so that looking for free spots stays quick
+    const area = (r * r) / (100 * 100), room = new Map<number, { x: number; z: number; r: number }[]>(), cell = (v: number) => Math.floor(v / 10);
+    const claim = (x: number, z: number, q: number) => { const k = cell(x) * 4096 + cell(z), l = room.get(k); if (l) l.push({ x, z, r: q }); else room.set(k, [{ x, z, r: q }]); };
+    const open = (x: number, z: number, m: number) => { if (!free(x, z, m)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = room.get((cell(x) + a) * 4096 + cell(z) + b); if (l) for (const o of l) if (d2s(o.x - x, o.z - z) < (o.r + m) * (o.r + m)) return false; } return true; };
+    if (type !== 'haven' && type !== 'bar' && type !== 'fort') this.trails(); if (type !== 'haven') for (const p of this.path) claim(p.x, p.z, 0.9);
+    const woods: Prop[] = [], U = (x: number, z: number) => noise2(x * 0.045, z * 0.045, this.def.seed);
+    /** Sizes of trunks and stones that block the way, in step with the models in render/flora.ts. */
+    const block = (p: Prop) => {
+      const q = p.s, T = { palm: 0.3, palmB: 0.34, tree: 0.52, treeB: 1.15, bloom: 0.42, pine: 0.36, cypress: 0.42, stump: 0.5 }[p.t as string]; if (T) this.solids.push(cyl(p.x, p.z, p.y - 1, p.y + (p.t === 'stump' ? 0.58 : 7) * q, T * q));
+      const ball = (x: number, z: number, h: number, R: number) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); this.solids.push(cyl(p.x + (x * c + z * s) * q, p.z + (z * c - x * s) * q, p.y - 2, p.y + h * q, R * q)); };
+      if (p.t === 'rockM') { ball(0, 0, 1.5, 1.2); ball(1.15, 0.65, 0.66, 0.6); } if (p.t === 'rockL') { ball(0, 0, 3.95, 2.45); ball(2.2, 1.1, 2.1, 1.6); ball(-1.9, -1.1, 1.65, 1.45); } if (p.t === 'log') for (const x of [-1.3, -0.45, 0.4, 1.25]) ball(x, 0, 0.5, 0.4);
+    };
+    type Want = false | [PropType, number];
+    /** Try spots until `count` things stand. `near`: only within this distance of a tree. `pad`: room it needs. `lie`: follow the slope. */
+    const scatter = (count: number, pad: number, want: (y: number, sl: number, n: number) => Want, o: { near?: number; lie?: boolean; tries?: number } = {}) => {
+      if (o.near && !woods.length) return; count = Math.round(count);
+      for (let t = 0, made = 0; t < count * (o.tries ?? 14) && made < count; t++) {
+        let x: number, z: number; const a = rng.range(0, TAU);
+        if (o.near) { const w = woods[Math.floor(rng.next() * woods.length)], d = rng.range(1.3, o.near); x = w.x + Math.cos(a) * d; z = w.z + Math.sin(a) * d; } else { const d = Math.sqrt(rng.next()) * r * 1.35; x = this.x + Math.cos(a) * d; z = this.z + Math.sin(a) * d; }
+        if (type === 'volcano' && d2s(x - this.x, z - this.z) < (r * 0.25) ** 2) continue; // nothing grows in the crater
+        const y = this.height(x, z), g = want(y, this.slope(x, z), U(x, z)); if (!g || !open(x, z, pad)) continue;
+        this.addProp(g[0], x, z, g[1], rng); made++; const p = this.props[this.props.length - 1];
+        if (o.lie) { const e = 0.8, gx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e), gz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e), k = hyp(gx, gz); p.tilt = Math.atan(k); if (k > 0.06) p.yaw = Math.atan2(-gx, -gz); }
+        block(p); if (pad > 0.25) claim(x, z, pad); if (TREES.has(p.t)) woods.push(p);
       }
     };
-    const trunk = (p: Prop) => cyl(p.x, p.z, p.y - 1, p.y + 7 * p.s, 0.38 * p.s);
-    const rock = (k: number) => (p: Prop) => cyl(p.x, p.z, p.y - 2, p.y + k * 0.62 * p.s, k * 0.72 * p.s);
-    if (type === 'bar') { scatter(3, 2, (_x, _z, y) => y > 1.1 && ['palm', rng.range(0.9, 1.3)], trunk); scatter(10, 0, (_x, _z, y) => y > 1.2 && ['grass', rng.range(0.7, 1.2)]); scatter(5, 1, (_x, _z, y) => y > -2 && y < 1 && ['rockS', rng.range(0.7, 1.6)]); }
-    else {
-      const lush = type === 'jungle' ? 1.25 : type === 'bloom' ? 1.1 : type === 'volcano' ? 0.45 : type === 'spires' ? 0.4 : type === 'mesa' ? 0.5 : type === 'fort' ? 0.5 : type === 'haven' ? 0.55 : 0.5;
-      scatter(Math.round(34 * area * (type === 'volcano' ? 0.5 : 1)), 2.2, (_x, _z, y, sl) => y > 1.2 && y < 4.6 && sl < 0.5 && [rng.chance(0.5) ? 'palm' : 'palmB', rng.range(0.85, 1.35)], trunk);
-      scatter(Math.round(92 * area * lush), 2.6, (_x, _z, y, sl, n) => y > 4 && y < 34 && sl < 0.75 && n > 0.36 && [type === 'bloom' ? 'bloom' : type === 'mesa' || type === 'spires' ? 'pine' : type === 'volcano' ? 'pine' : rng.chance(0.75) ? 'tree' : 'palmB', rng.range(0.8, 1.5)], trunk);
-      scatter(Math.round(120 * area * lush), 0.6, (_x, _z, y, sl) => y > 2.8 && y < 34 && sl < 0.9 && [rng.chance(0.55) ? 'bush' : 'fern', rng.range(0.7, 1.5)]);
-      scatter(Math.round(420 * area * lush), 0, (_x, _z, y, sl, n) => y > 2.7 && y < 32 && sl < 0.6 && n > 0.25 && [rng.chance(0.86) ? 'grass' : 'flower', rng.range(0.7, 1.4)]);
-      scatter(Math.round(22 * area), 3, (_x, _z, y, sl) => y > -3 && y < 30 && (sl > 0.3 || rng.chance(0.25)) && ['rockM', rng.range(0.7, 1.7)], rock(2));
-      scatter(Math.round(8 * area * (type === 'spires' || type === 'fort' ? 2 : 1)), 5, (_x, _z, y, sl) => y > -5 && y < 14 && (sl > 0.25 || y < 0) && ['rockL', rng.range(0.7, 1.5)], rock(4.4));
-      scatter(Math.round(30 * area), 0.5, (_x, _z, y) => y > -1 && y < 12 && ['rockS', rng.range(0.6, 1.6)]);
+    const some = (...l: [PropType, number][]): PropType => { let q = rng.next() * l.reduce((a, b) => a + b[1], 0); for (const [t, w] of l) if ((q -= w) < 0) return t; return l[0][0]; }, R = (a: number, b: number) => rng.range(a, b);
+    if (type === 'bar') {
+      scatter(3, 2, (y) => y > 1.1 && [some(['palm', 1], ['palmB', 1]), R(0.8, 1.15)]); scatter(4, 0.9, (y) => y > 1.7 && [some(['bush', 1], ['bushF', 1]), R(0.6, 0.95)]); scatter(1, 1.5, (y) => y > 0.5 && y < 1.5 && ['drift', R(0.9, 1.3)], { lie: true }); scatter(1, 2, (y) => y > -1.5 && y < 0.6 && ['rockM', R(0.7, 1)]);
+      scatter(5, 0.6, (y) => y > -1.5 && y < 1.1 && ['rockS', R(0.7, 1.5)]); scatter(12, 0.3, (y) => y > 0.35 && y < 1.5 && [some(['shells', 2], ['pebble', 1]), R(0.8, 1.25)], { lie: true });
+    } else {
+      const L = WOODS[type], lush = L.lush;
+      // palms lean over the beach, denser behind it
+      scatter(L.palms * area, 2, (y, sl, n) => y > 1.5 && y < 5 && sl < 0.5 && (y > 2 || n > 0.55) && [some(['palm', 1], ['palmB', 1]), R(0.82, 1.28)]);
+      if (L.giants) scatter(L.giants * area, 5, (y, sl, n) => y > 5 && y < 26 && sl < 0.5 && n > 0.42 && ['treeB', R(0.82, 1.15)], { tries: 60 });
+      scatter(L.trees * area, 2.5, (y, sl, n) => y > 3.4 && y < 40 && sl < 0.78 && (n > 0.34 || rng.chance(0.12)) && [y > L.high ? some(['pine', 3], ['cypress', 1]) : some(...L.kinds), R(0.74, 1.3)], { tries: 24 });
+      scatter(7 * area * lush, 1.6, (y, sl) => y > 3.2 && y < 26 && sl < 0.45 && [some(['log', 3], ['stump', 2]), R(0.8, 1.2)], { near: 7, lie: true });
+      // undergrowth: thick under the trees, looser in the open
+      scatter(95 * area * lush, 0.7, (y, sl) => y > 2.5 && y < 34 && sl < 0.95 && [some(['bush', 3], ['bushF', 1.3]), R(0.7, 1.45)]); scatter(120 * area * lush, 0.5, (y, sl) => y > 2.9 && y < 34 && sl < 0.95 && [some(['bush', 2], ['fern', 5], ['monst', L.tropic * 3], ['bushF', 0.5]), R(0.75, 1.4)], { near: 5 });
+      if (L.tropic) scatter(34 * area * L.tropic, 1, (y, sl) => y > 2.5 && y < 20 && sl < 0.6 && ['banana', R(0.8, 1.25)], { near: 8 });
+      scatter(16 * area * lush, 0.3, (y, sl) => y > 3.4 && y < 30 && sl < 0.6 && ['mush', R(0.8, 1.5)], { near: 3 });
+      // stones: boulders under the slopes and in the surf, small ones everywhere
+      const stony = type === 'spires' || type === 'fort' || type === 'mesa' ? 1.6 : 1;
+      scatter(9 * area * stony, 4.2, (y, sl) => y > -5 && y < 16 && sl < 1 && (sl > 0.28 || y < -0.4) && ['rockL', R(0.6, 1.35)]); scatter(26 * area * stony, 2, (y, sl) => y > -3 && y < 34 && sl < 0.95 && (sl > 0.3 || rng.chance(0.22)) && ['rockM', R(0.6, 1.5)]);
+      scatter(44 * area, 0.6, (y, sl) => y > -1.5 && y < 26 && sl < 1.05 && (sl > 0.2 || rng.chance(0.5)) && ['rockS', R(0.6, 1.5)]); scatter(70 * area, 0.25, (y, sl) => y > 0.3 && y < 20 && sl < 0.7 && ['pebble', R(0.7, 1.7)], { lie: true });
+      // leaves that creep over the edges of cliffs
+      scatter(85 * area * Math.max(0.6, lush), 0.6, (y, sl) => y > 2.5 && y < 40 && sl > 0.72 && sl < 2.4 && (type !== 'volcano' || y < 20) && ['creeper', R(0.9, 1.9)], { lie: true, tries: 30 });
+      // what the sea leaves behind
+      scatter(4.5 * area, 1.6, (y, sl) => y > 0.55 && y < 1.7 && sl < 0.35 && ['drift', R(0.8, 1.5)], { lie: true, tries: 40 }); scatter(58 * area, 0.25, (y, sl) => y > 0.3 && y < 1.6 && sl < 0.4 && ['shells', R(0.75, 1.3)], { lie: true, tries: 30 });
     }
     // dig sites, enemy spawns, barrels
     for (let t = 0; t < 1400 && (this.digs.length < 22 || this.spawns.length < 14 || this.stashes.length < 9); t++) {
       const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * r, x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, y = this.height(x, z), sl = this.slope(x, z);
-      if (y < 1.3 || y > 24 || sl > 0.42 || !free(x, z, 1.6)) continue;
+      if (y < 1.3 || y > 24 || sl > 0.42 || !open(x, z, 1.2)) continue;
       if (type === 'fort' && hyp(x - this.x, z - this.z) < 32) continue;
       const k = t % 3;
       if (k === 0 && this.digs.length < 22) this.digs.push({ x, z });
       else if (k === 1 && this.spawns.length < 14) this.spawns.push({ x, z });
       else if (k === 2 && this.stashes.length < 9 && type !== 'bar') { const yaw = rng.range(0, TAU); this.stashes.push({ x, y, z, yaw }); this.solids.push(cyl(x, z, y - 1, y + 1.05, 0.5)); busy.push({ x, z, r: 1.5 }); }
     }
+  }
+
+  /** Worn trails from the beach past the landmarks; they only colour the ground and keep plants away. */
+  private trails() {
+    const L = [...this.landmarks].sort((a, b) => Math.atan2(a.z - this.z, a.x - this.x) - Math.atan2(b.z - this.z, b.x - this.x)); if (!L.length) return;
+    const f = L[0], a = Math.atan2(f.z - this.z, f.x - this.x); let d = hyp(f.x - this.x, f.z - this.z); while (d < this.r * 1.3 && this.height(this.x + Math.cos(a) * d, this.z + Math.sin(a) * d) > 1.3) d += 2;
+    const way = [{ x: this.x + Math.cos(a) * d, z: this.z + Math.sin(a) * d }, ...L];
+    for (let i = 1; i < way.length; i++) { const p = way[i - 1], q = way[i], len = hyp(q.x - p.x, q.z - p.z), n = Math.max(2, Math.ceil(len / 1.7)), nx = -(q.z - p.z) / (len || 1), nz = (q.x - p.x) / (len || 1); for (let k = 0; k <= n; k++) { const t = k / n, o = (noise2(t * len * 0.035, i * 7.3, this.def.seed + 50) - 0.5) * Math.min(34, len * 0.5) * Math.sin(t * Math.PI), x = lerp(p.x, q.x, t) + nx * o, z = lerp(p.z, q.z, t) + nz * o; if (this.height(x, z) > 1 && this.slope(x, z) < 0.8) this.path.push({ x, z }); } }
   }
 
   private put(kind: Building['kind'], x: number, z: number, yaw: number, s = 1, v = 0, y = this.height(x, z)) { const b: Building = { kind, x, y, z, yaw, s, v }; this.buildings.push(b); return b; }
