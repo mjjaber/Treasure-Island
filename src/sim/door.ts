@@ -25,6 +25,8 @@ export function knock(S: Sim, pid: number, a: unknown) {
 }
 /** A name, or the one we had. */
 export const text = (v: unknown, n: number, was: string) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : was);
+/** Somebody knocks for the first time. Cleaned before it is read: a hello that breaks off half way would leave a pirate without a game behind. */
+export const hello = (a: any) => ({ ...a, v: typeof a.v === 'number' ? a.v : 0, name: text(a.name, 18, 'Sailor'), peer: text(a.peer, 99, ''), uid: text(a.uid, 99, ''), look: Array.isArray(a.look) ? sailorLook(a.look) : null });
 const word = (v: unknown, ok: RegExp) => (typeof v === 'string' && ok.test(v) ? v : '');
 /** Where a guest stands and what they are doing there. */
 export function pose(q: PlayerS, a: unknown, ships: { id: number }[]) {
