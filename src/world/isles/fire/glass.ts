@@ -12,6 +12,8 @@ export const gapAt = (h: number) => (h < 0 ? 2.9 : Math.max(0, 2.9 * (1 - Math.p
 export const LIGHT = 7.3;
 /** The old eye that catches the light, the four mirrors, and the heart at the back of the egg. */
 export const EYE: P2 = [50, 31], MIRRORS: P2[] = [[22, 45], [-22, 42], [-35, 9], [2, 20]], HEART: P2 = [2, -27.2];
+/** The colour between two colours. */
+const half = (a: number, b: number) => ((a >> 1) & 0x7f7f7f) + ((b >> 1) & 0x7f7f7f);
 const aim = (a: P2, b: P2) => Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]));
 /** How many positions a mirror has, which one is right, and how it stands at first. */
 export const SIDES = 8, RIGHT = [3, 6, 2, 5], START = [0, 1, 5, 3];
@@ -39,6 +41,8 @@ export const STILL = { x: -15, z: 26, y: 4.3, r: 6.4 };
 export const CAMP = { x: 17.5, z: 61, yaw: 0.5 };
 /** Where the sand itself turned to glass and grew up in crooked pipes [x, z, size]. */
 export const PIPES: P3[] = [[-7, 75, 1.1], [13.5, 75.5, 0.8], [-3.5, 57, 1.35], [10.5, 50, 0.9], [-44, 52, 1.2], [44, 57, 1.3], [68, 20, 1.0], [71, -18, 1.25], [-66, 16, 1.0], [-64, -36, 1.3], [-30, -66, 1.1], [33, -66, 0.95], [-38, 24, 0.8]];
+/** Where lightning fell into wet sand and the splash turned to glass before it came down [x, z, radius]. */
+export const CROWNS: P3[] = [[-12, 48, 1.3], [-47, 41, 1.0], [34, 23, 1.5], [60, 6, 1.1], [-24, -31, 1.45], [45, -29, 1.2], [-46, -53, 1.1], [22, -58, 0.95], [9, 62, 0.85], [-62, 20, 1.2]];
 export const SISTER = { x: 62, z: -50 };
 /** Pieces of the shell that lie where they fell [x, z, size, turn, tilt], and the fork that gives the choir its note. */
 export const PIECES: [number, number, number, number, number][] = [[10.5, 7.5, 2.5, 0.6, 0.34], [-9.5, 9, 1.9, 3.4, 0.24], [-17.5, 4.5, 2.9, 2.5, 0.42], [15.5, 13, 1.3, 1.2, 0.2], [-13.5, 15.5, 1.1, 5, 0.3]], FORK: P2 = [9, -62.5];
@@ -60,7 +64,7 @@ function shape(x: number, z: number, h: number): number {
 function build(i: Island, t: Tools) {
   const W = (x: number, z: number): P2 => [i.x + x, i.z + z], H = (x: number, z: number) => i.height(i.x + x, i.z + z);
   // ── great shards ──
-  for (const q of TALL) { const y = H(q.x, q.z); for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4, [a, b] = W(q.x + q.lx * u * u, q.z + q.lz * u * u); t.solid(cyl(a, b, k ? y + q.h * (u - 0.125) : y - 2, y + q.h * (u + 0.125), q.w * (k > 2 ? 0.55 : 0.92))); } const [a, b] = W(q.x, q.z); t.keep(a, b, q.w * 2.2); for (let k = 0; k < 3; k++) { const g = k * 2.1 + q.x, r = q.w * (1.5 + 0.35 * k), [e, f] = W(q.x + Math.cos(g) * r, q.z + Math.sin(g) * r); put(i, t, 'crystal', { x: e, z: f, h: q.h * 0.11 + 1.1 - k * 0.3, r: 1.5, n: 7, col: q.c, col2: q.c2, glow: 0.42, open: 0.7, seed: 11 + k + Math.round(q.h) }); } }
+  for (const q of TALL) { const y = H(q.x, q.z); for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4, [a, b] = W(q.x + q.lx * u * u, q.z + q.lz * u * u); t.solid(cyl(a, b, k ? y + q.h * (u - 0.125) : y - 2, y + q.h * (u + 0.125), q.w * (k > 2 ? 0.55 : 0.92))); } const [a, b] = W(q.x, q.z); t.keep(a, b, q.w * 2.2); for (let k = 0; k < 3; k++) { const g = k * 2.1 + q.x, r = q.w * (1.5 + 0.35 * k), [e, f] = W(q.x + Math.cos(g) * r, q.z + Math.sin(g) * r); put(i, t, 'crystal', { x: e, z: f, h: q.h * 0.11 + 1.1 - k * 0.3, r: 1.5, n: 7, col: q.c, col2: half(q.c, half(q.c, q.c2)), glow: 0.42, open: 0.7, seed: 11 + k + Math.round(q.h) }); } }
   { const q = TALL[0], [a, b] = W(q.x - 9, q.z + 6); t.sight('struck', 'Where It Strikes', 'The sand here has been hit ten thousand times. At night it still holds out its hand.', a, b, 9); t.noise('hum', i.x + q.x, 9, i.z + q.z, 34, 0.6); }
 
   // ── the egg ──
@@ -96,6 +100,7 @@ function build(i: Island, t: Tools) {
   t.trail([45, 24], [56, 4], [58, -20], [57, -42]);
 
   // ── pipes of melted sand, and the man who counted ──
+  for (const [a, b, r] of CROWNS) { const [x, z] = W(a, b), y = H(a, b); t.solid(cyl(x, z, y - 1, y + 0.4, r * 0.7)); t.keep(x, z, r + 0.8); }
   for (const [a, b, q] of PIPES) { const [x, z] = W(a, b), y = H(a, b); t.solid(cyl(x, z, y - 1, y + 1.5 * q, 0.3 + 0.22 * q)); t.keep(x, z, 1.9); }
   { const C = CAMP, at = (r: number, f: number) => { const q = from(C.x, C.z, C.yaw, r, f); return { p: W(q[0], q[1]), y: H(q[0], q[1]) }; }, a = at(0, 0), b = at(2.9, 0.4), c = at(1.5, 3.4); t.solid(cyl(a.p[0], a.p[1], a.y - 1, a.y + 8, 0.28)); t.solid(box(b.p[0], b.p[1], b.y - 0.5, b.y + 0.82, 1.05, 0.42, C.yaw)); for (const [r, f] of [[0, 0], [2.5, 0], [2, 3], [-1.5, 2.5]]) { const k = at(r, f); t.keep(k.p[0], k.p[1], 2.8); }
     put(i, t, 'junk', { k: 'chair', x: b.p[0] + 0.5, z: b.p[1] + 1.15, yaw: C.yaw + 0.5 }); { const k = at(4.6, 1.6); put(i, t, 'junk', { k: 'crates', x: k.p[0], z: k.p[1], yaw: 1.2 }); } t.sight('camp', 'The Patient Man', 'He wanted to know how often it strikes. His notes stop on a very good page.', c.p[0], c.p[1], 6); t.spot({ x: b.p[0], z: b.p[1], r: 2, label: 'Read the notebook', icon: 'read', deed: 'glassnotes' }); t.lamp(b.p[0], b.y + 1.2, b.p[1], { c: [0.4, 0.55, 0.75], r: 7, size: 0 }); t.noise('hum', a.p[0], a.y + 2, a.p[1], 12, 0.3); t.trail([5, 60], [11, 61], [16, 58]); }
@@ -104,7 +109,7 @@ function build(i: Island, t: Tools) {
 export const GLASS: Isle = {
   line: 'The ground crunches politely.',
   shape, build,
-  pal: { sand: 0xe9e1e4, sandWet: 0xaaa6ba, grass: 0xa2c4b0, grass2: 0x729c94, rock: 0x7f7894, rock2: 0x4c4a6c },
+  pal: { sand: 0xe9e1e4, sandWet: 0xaaa6ba, grass: 0x92b8a4, grass2: 0x66928c, rock: 0x7f7894, rock2: 0x4c4a6c },
   woods: { palms: 0, trees: 20, giants: 0, kinds: [['cypress', 3], ['pine', 1]], lush: 0.3, tropic: 0, high: 99 },
   mood: { haze: 0.75, fog: [0xc4ecec, 0.3], fogNight: [0x3c3a78, 0.42], sun: 0xfbfdff, sky: 0xe8f4ff, calls: [['glasschime', 7], ['gull', 1]], callsNight: [['glasschime', 5], ['glasshum', 2.5]] },
 };

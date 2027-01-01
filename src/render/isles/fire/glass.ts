@@ -3,7 +3,7 @@ import { Rng } from '../../../core/rng';
 import { clamp, lerp, sat, smooth, TAU } from '../../../core/math';
 import { sound } from '../../../core/audio';
 import { memo } from '../../../player/deeds';
-import { bass, CAMP, CHOIR, CUTS, EGG, EYE, FORK, gapAt, HEART, LIGHT, MIRRORS, NEEDLE, PIECES, PIPES, reach, RIGHT, SIDES, SISTER, START, STILL, TALL, thrown, WOOD } from '../../../world/isles/fire/glass';
+import { bass, CAMP, CHOIR, CUTS, EGG, EYE, FORK, gapAt, HEART, LIGHT, MIRRORS, NEEDLE, PIECES, CROWNS, PIPES, reach, RIGHT, SIDES, SISTER, START, STILL, TALL, thrown, WOOD } from '../../../world/isles/fire/glass';
 import { from } from '../../../world/isles/fire/ground';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
@@ -57,6 +57,12 @@ function pieces(s: Stuff) {
   // splinters that stick in the ground, in families
   for (let k = 0; k < (s.tier > 1 ? 46 : s.tier ? 18 : 8); k++) { const t = R.range(0, TAU), d = 8 + 52 * Math.sqrt(R.next()), a = Math.cos(t) * d, b = Math.sin(t) * d; if (Math.hypot(a - EGG.x, b - EGG.z) < 19 || Math.hypot(a - STILL.x, b - STILL.z) < STILL.r + 1 || MIRRORS.some((q) => Math.hypot(a - q[0], b - q[1]) < 3)) continue; const c = mixHex([0x62d2c4, 0x9a78e4, 0x6ab8e8][k % 3], 0xffffff, R.next() * 0.25), many = R.int(2, 4); for (let j = 0; j < many; j++) { const X = x + a + R.range(-0.5, 0.5), Z = z + b + R.range(-0.5, 0.5), y = s.ground(X, Z), h = R.range(0.14, 0.5) * (j ? 0.7 : 1); shard(G, R, [X, y - 0.1, Z], [X + R.range(-0.4, 0.4) * h * 2, y + h, Z + R.range(-0.4, 0.4) * h * 2], h * R.range(0.16, 0.3), c, { glow: 0.3, m: 4 }); } }
   s.stones(g, 0.2); s.geo('glass', G.build());
+}
+/** Splashes of sand that froze to glass in the air: a ring of thin tongues that lean outwards, and a shorter one inside. */
+function crowns(s: Stuff) {
+  const g = new Skin(), fine = s.tier > 1; CROWNS.forEach(([a, b, r], k) => { const R = new Rng(301 + k), X = s.k.isl.x + a, Z = s.k.isl.z + b, c = [0x4fc4b4, 0x8a6ae0, 0x58b0dc][k % 3], lean = R.range(0, TAU);
+    for (const [n, d, h, o] of fine ? [[13, 0.8, 1, 0.62], [8, 0.45, 0.6, 0.3]] : [[s.tier ? 9 : 6, 0.75, 1, 0.55]]) for (let j = 0; j < n; j++) { const q = ((j + R.range(-0.25, 0.25)) / n) * TAU, e = d * r * R.range(0.9, 1.08), x = X + Math.cos(q) * e, z = Z + Math.sin(q) * e, l = h * r * R.range(0.45, 0.95) * (1 + 0.4 * Math.cos(q - lean)), u = l * o * R.range(0.8, 1.2); shard(g, R, [x - Math.cos(q) * 0.2, s.ground(x, z) - 0.25, z - Math.sin(q) * 0.2], [x + Math.cos(q) * u, s.ground(x, z) + l, z + Math.sin(q) * u], r * R.range(0.13, 0.2), tone(c, R.range(0.85, 1.1)), { glow: 0.34, m: 5, flat: 0.5, cut: 0.35, foot: 1.5, rings: 2, col2: mixHex(c, 0xffffff, 0.4) }); } });
+  s.geo('glass', g.build());
 }
 /** The heart: crystal petals around a light, set into the back wall. They open when the beam arrives. */
 function heart(s: Stuff) {
@@ -135,7 +141,7 @@ const F = { ray: 0, flare: 5, end: 11, sing: 12, bolt: 20, strike: 18, n: 20 + 4
 
 export const GLASS_ART: IsleArt = {
   far(k) { const s = kit(k); for (const _ of s.all('far')); tall(s, false); egg(s, false); for (const _ of s.done()); },
-  *near(k) { const s = kit(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; ground(s); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; pipes(s); yield; camp(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
+  *near(k) { const s = kit(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; ground(s); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; pipes(s); yield; crowns(s); yield; camp(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
   live(k) {
     const go = lively(k), r = rays.get(k), i = k.isl, W = (p: [number, number], y = LIGHT): V3 => [i.x + p[0], y, i.z + p[1]], q = TALL[0], tip: V3 = [i.x + q.x + q.lx, i.height(i.x + q.x, i.z + q.z) + q.h, i.z + q.z + q.lz]; let state = '', strike = -1, lit = [0, 0, 0, 0, 0, 0], n = 0; const ease = new Float32Array(6);
     return (c) => {
