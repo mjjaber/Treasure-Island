@@ -1,6 +1,6 @@
 # How people are made
 
-Sailors are sculpted in code, far finer than a phone could draw (up to a million triangles), and then *baked*: the sculpture is measured once on your computer, and its folds, wrinkles and strands are stored as pictures on a light mesh. The game loads the result from `src/render/people/<set>.bin`. No model or picture comes from anywhere else.
+Sailors are sculpted in code, far finer than a phone could draw (up to a million triangles), and then *baked*: the sculpture is measured once on your computer, and its folds, wrinkles and strands are stored as pictures on a light mesh. The game loads the result from `src/render/people/<set>.bin`. No model or picture comes from anywhere else. The people of the reef have a page of their own: [MERFOLK.md](MERFOLK.md).
 
 ```
 tools/sculpt/parts/*.ts  ->  bake  ->  tools/sculpt/.cache/*.part  ->  pack  ->  src/render/people/sailor.bin  ->  the game

@@ -10,12 +10,13 @@ const sheets = (await import(pathToFileURL(file))).default, names = list ? list.
 const dir = path.join(here, '../.cache', `studio-${process.pid}`), mods = path.join(ROOT, 'node_modules'); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(out, { recursive: true }); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 // vite's "?url" imports, for esbuild
 const url = { name: 'url', setup(b) { b.onResolve({ filter: /\?url$/ }, (a) => ({ path: path.resolve(a.resolveDir, a.path.slice(0, -4)), namespace: 'url' })); b.onLoad({ filter: /.*/, namespace: 'url' }, (a) => ({ contents: fs.readFileSync(a.path), loader: 'file' })); } };
-await createRequire(path.join(ROOT, 'package.json'))('esbuild').build({ entryPoints: [path.join(here, 'studio.ts')], bundle: true, publicPath: '/', assetNames: '[name]', plugins: [url], format: 'esm', outfile: path.join(dir, 'studio.js'), alias: { 'three/examples': path.join(mods, 'three/examples'), three: path.join(mods, 'three/build/three.module.js') }, logLevel: 'error' });
 fs.writeFileSync(path.join(dir, 'index.html'), '<body style="margin:0;background:#000"><canvas id="c"></canvas><script type="module" src="studio.js"></script>');
 
 const slot = () => { for (const i of [0, 1]) { const f = path.join(os.tmpdir(), 'saltlight-shots-' + i); try { process.kill(+fs.readFileSync(f, 'utf8'), 0); continue; } catch (e) { if (e.code === 'ESRCH') fs.rmSync(f, { force: true }); } try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); process.on('exit', () => fs.rmSync(f, { force: true })); return true; } catch { /* somebody was faster */ } } return false; };
 if (!slot()) { console.log('two picture runs are busy; waiting'); while (!slot()) await new Promise((r) => setTimeout(r, 500)); }
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
+// built only now: what was baked while it waited is in the picture
+await createRequire(path.join(ROOT, 'package.json'))('esbuild').build({ entryPoints: [path.join(here, 'studio.ts')], bundle: true, publicPath: '/', assetNames: '[name]', plugins: [url], format: 'esm', outfile: path.join(dir, 'studio.js'), alias: { 'three/examples': path.join(mods, 'three/examples'), three: path.join(mods, 'three/build/three.module.js') }, logLevel: 'error' });
 
 const s = http.createServer((q, a) => { const f = path.join(dir, q.url === '/' ? 'index.html' : q.url); if (!fs.existsSync(f)) { a.writeHead(404); a.end(); return; } a.writeHead(200, { 'content-type': f.endsWith('js') ? 'text/javascript' : f.endsWith('html') ? 'text/html' : 'application/octet-stream' }); fs.createReadStream(f).pipe(a); }); await new Promise((r) => s.listen(0, r));
 const b = await launch(), p = await b.newPage(); let bad = 0; p.on('pageerror', (e) => { bad++; console.log('ERROR', e.stack ?? e.message); }); p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) { bad++; console.log('ERROR', m.text().slice(0, 1500)); } });
