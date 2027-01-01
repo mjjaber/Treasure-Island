@@ -19,6 +19,7 @@ const REPLIES = ['Dear sender, thank you for your letter. We have eaten it. Your
 /** Birds that somebody called with crumbs, and when. */
 export const GULL_DEEDS: Record<string, Deed> = {
   'gullsrest-vane': (g, s, i, mine) => {
+    if (memo['gullsrest true'] && now(g) - (memo['gullsrest cry'] ?? 0) > 1800) { memo['gullsrest true'] = 0; COTES.forEach((_q, k) => { if (k !== s.n) memo['gullsrest vane' + k] = 0; }); if (mine) g.hud.toast('The wind has been at the vanes. They look everywhere but where they should.'); }
     if (memo['gullsrest true']) { sound.play('coo', s.x, s.y + 2, s.z); if (mine) g.hud.toast('It sits exactly right. You keep your hands to yourself.'); return; }
     memo['gullsrest vane' + s.n] = ((memo['gullsrest vane' + s.n] ?? 0) + 1) % 4; memo['gullsrest turned' + s.n] = now(g); const c = COTES[s.n], at = looks(s.n), x = i.x + c.x, z = i.z + c.z, y = i.height(x, z) + c.h; sound.play('vane', x, y, z, 1.1); const ok = at === c.want;
     setTimeout(() => { sound.play(ok ? 'coo' : 'flutter', x, y - 1, z, ok ? 1.6 : 0.8); if (ok) for (let k = 0; k < 14; k++) g.view.parts.add(x + (Math.random() - 0.5) * c.r * 2, y - 1, z + (Math.random() - 0.5) * c.r * 2, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, 0.1, 2.6, 0.98, 0.97, 0.94, 0.95, 0.9, -0.6); }, 620);
