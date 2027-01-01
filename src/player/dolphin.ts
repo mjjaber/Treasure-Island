@@ -48,7 +48,7 @@ export class Dolphin {
     const g = this.g, p = g.player, b = p.b; this.t += dt; this.wet += dt; this.chirp -= dt;
     if (this.st === 'off') {
       // only for swimmers in deep, peaceful water; a storm does not bother a dolphin
-      if (p.swim && !p.space && p.dead <= 0 && ground(b.x, b.z) < -4.5 && !this.danger(b.x, b.z)) { this.wait -= dt; if (this.wait < 0) this.call(); } return;
+      if (p.swim && !p.space && p.dead <= 0 && ground(b.x, b.z) < -4.5 && !this.danger(b.x, b.z)) { this.wait -= dt * (g.friends.dolphins ? 6 : 1); if (this.wait < 0) this.call(); } return;
     }
     if (this.riding) { this.ride(Math.min(dt, 0.05)); return; }
     const d = Math.hypot(this.x - b.x, this.y - b.y - 1, this.z - b.z); if (this.st !== 'go' && (p.space || (!p.swim && this.t > 6) || p.dead > 0 || this.danger(this.x, this.z) || this.stay < 0 || d > 90)) { this.st = 'go'; this.t = 0; }
