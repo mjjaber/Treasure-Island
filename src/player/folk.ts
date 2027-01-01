@@ -59,7 +59,7 @@ export class Friends {
   on(e: Ev, mine: boolean) {
     const v = +e[2], g = this.g, F = FOLK[v]; if (!F) return; const m = g.mobs.find((q) => q.type === 'f' && q.v === v), at = () => [m?.x, m?.y, m?.z] as const;
     switch (e[3]) {
-      case 'hail': if (mine) this.line(v, F.hail); sound.play('mer', ...at()); break;
+      case 'hail': if (mine) { this.line(v, F.hail); if (!save.seen[`folk/${F.name}`]) { save.seen[`folk/${F.name}`] = 1; store(); g.hud.banner(F.name, F.title); } } sound.play('mer', ...at()); break;
       case 'shy': if (mine) { g.hud.toast(`${F.name} is shy. Put your weapon away and swim slowly.`); } sound.play('mershy', ...at()); break;
       case 'hurt': sound.play('mershy', ...at()); this.say(v, 'Ow! What was that for?'); break;
       case 'gift': if (mine) this.favour(v); sound.play('mer', ...at()); break;

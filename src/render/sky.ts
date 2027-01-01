@@ -130,7 +130,7 @@ export class Sky {
   private tier = 2; private last = { t: -1, day: 0, storm: 0, x: 0, z: 0 }; private drift = { x: 0, z: 0 }; private high = { x: 0, z: 0 }; private wet = 0;
   private mood = { cover: 1, lid: 0, light: G.uSunDir.value }; private at = { x: 0, z: 0, t: 0, dt: 0 };
   constructor() {
-    const g = new THREE.SphereGeometry(2300, 32, 16, 0, TAU, 0, Math.PI * 0.56);
+    const g = new THREE.SphereGeometry(2300, 32, 24);
     // drawn after the solid world, at the far plane: only sky that is really visible costs anything
     this.dome = new THREE.Mesh(g, rawMat({ uniforms: U, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: DOME_FRAG }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 90;

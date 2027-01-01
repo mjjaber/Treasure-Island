@@ -1,9 +1,11 @@
 import type { Game } from '../game';
-import { clamp, damp, fx, fz, hyp, sat, smooth, wrapPi, yawTo } from '../core/math';
+import { clamp, damp, dampAngle, fx, fz, hyp, sat, smooth, wrapPi, yawTo } from '../core/math';
 import { sound } from '../core/audio';
 import { save, store } from '../core/save';
 import { halfW } from '../world/shipspec';
 import { ground } from '../world/world';
+import { clearWay } from '../world/folk';
+import type { Deep } from '../world/deep';
 import { waveHeight } from '../world/waves';
 import { Body, stepBody } from './physics';
 import { spec } from '../sim/types';
@@ -41,8 +43,11 @@ export class Dolphin {
     const p = this.g.player, b = p.b, a = p.yaw + (Math.random() < 0.5 ? 1 : -1) * (close ? 0.5 : 0.9 + Math.random() * 0.8); let d = close ? 7 : 34; while (d > 6 && ground(b.x + fx(a) * d, b.z + fz(a) * d) > -3) d -= 3;
     this.x = b.x + fx(a) * d; this.z = b.z + fz(a) * d; this.y = Math.max(ground(this.x, this.z) + 1.2, waveHeight(this.x, this.z, this.g.env.t) - 2.5); this.yaw = yawTo(b.x - this.x, b.z - this.z); this.v = 8; this.s = 0; this.st = 'come'; this.t = 0; this.pitch = this.roll = this.vy = 0; this.air = false; this.side = Math.random() < 0.5 ? 1 : -1; this.stay = 70; sound.play('dolphin', this.x, this.y, this.z); this.g.hint('dolphin');
   }
-  take() { const g = this.g, p = g.player; if (p.carry) { g.hud.toast('You need a free hand to hold the fin.'); return; } this.st = 'ride'; this.t = 0; this.far = 0; this.leaps = 0; this.b.vx = this.b.vz = 0; this.yr = this.nose = this.up = 0; this.was = NaN; p.pad = {}; this.cs = 0; this.cd = 3.4; this.cy = this.g.view.cam.position.y; this.camY = p.yaw; g.hud.station('fin', [['up', 'jump', 'Climb'], ['dive', 'down', 'Dive'], ['view', 'eye', 'View'], ['leave', 'exit', 'Let go']]); p.playing = false; p.emote = ''; sound.play('dolphin', this.x, this.y, this.z); g.hint('tow'); save.stats.dolphins = (save.stats.dolphins ?? 0) + 1; store(); }
-  letGo() { if (!this.riding) return; this.g.hud.station(''); this.g.player.pad = {}; const p = this.g.player, b = p.b, rx = -fz(this.yaw), rz = fx(this.yaw); b.x = this.x + rx * 0.5; b.z = this.z + rz * 0.5; b.y = this.y - 1; b.vx = fx(this.yaw) * this.v * 0.6; b.vz = fz(this.yaw) * this.v * 0.6; b.vy = this.air ? this.vy : 0; p.yaw = this.yaw; this.st = 'play'; this.t = 0; this.stay = 60; sound.play('dolphin', this.x, this.y, this.z); save.stats.fin = Math.round((save.stats.fin ?? 0) + this.far); store(); }
+  take() { const g = this.g, p = g.player; if (p.carry) { g.hud.toast('You need a free hand to hold the fin.'); return; } this.st = 'ride'; this.t = 0; this.far = 0; this.leaps = 0; this.b.vx = this.b.vz = 0; this.yr = this.nose = this.up = 0; this.was = NaN; p.pad = {}; this.cs = 0; this.cd = 3.4; this.cy = this.g.view.cam.position.y; this.camY = p.yaw; g.hud.station('fin', [['up', 'jump', 'Climb'], ['dive', 'down', 'Dive'], ['seek', 'chest', 'Seek'], ['view', 'eye', 'View'], ['leave', 'exit', 'Let go']]); p.playing = false; p.emote = ''; sound.play('dolphin', this.x, this.y, this.z); g.hint('tow'); save.stats.dolphins = (save.stats.dolphins ?? 0) + 1; store(); }
+  /** Something on the sea floor the dolphin is taking you to. */ goal: Deep | null = null;
+  /** Dolphins hear what lies in the sand. Ask, and it swims there by itself; steer, and it does as you say again. */
+  seek() { const g = this.g; if (this.goal) { this.goal = null; return; } const q = g.salvage.closest(this.x, this.z, 420, (k) => hyp(k.x - this.x, k.z - this.z) > 8 && clearWay(this.x, this.z, k.x, k.z)); sound.play('dolphin', this.x, this.y, this.z); if (!q) { g.hud.toast('It clicks, listens, and shakes its head. Nothing near here.'); return; } this.goal = q; g.hud.toast('It has heard something. Hold on.'); }
+  letGo() { if (!this.riding) return; this.goal = null; this.g.hud.station(''); this.g.player.pad = {}; const p = this.g.player, b = p.b, rx = -fz(this.yaw), rz = fx(this.yaw); b.x = this.x + rx * 0.5; b.z = this.z + rz * 0.5; b.y = this.y - 1; b.vx = fx(this.yaw) * this.v * 0.6; b.vz = fz(this.yaw) * this.v * 0.6; b.vy = this.air ? this.vy : 0; p.yaw = this.yaw; this.st = 'play'; this.t = 0; this.stay = 60; sound.play('dolphin', this.x, this.y, this.z); save.stats.fin = Math.round((save.stats.fin ?? 0) + this.far); store(); }
 
   update(dt: number) {
     const g = this.g, p = g.player, b = p.b; this.t += dt; this.wet += dt; this.chirp -= dt;
@@ -89,6 +94,7 @@ export class Dolphin {
     // the stick turns your view, and the dolphin swims where you look
     const wh0 = waveHeight(this.x, this.z, t); p.yaw = wrapPi(p.yaw - I.mx * (1.55 - 0.35 * sat(this.v / V1)) * dt); const off = clamp(wrapPi(p.yaw - this.yaw), -1.25, 1.25); p.yaw = wrapPi(this.yaw + off); this.yr = damp(this.yr, clamp(off * 3.1, -2.1, 2.1), this.air ? 1 : 6, dt);
     let want = p.pitch + 0.12; want = Math.abs(want) < 0.17 ? 0 : want - Math.sign(want) * 0.17; want = clamp(want * 1.35, -1.15, 0.95); if (I.held.jump || p.pad.up) want = 0.85; if (I.held.down || p.pad.dive) want = -0.85;
+    const G = this.goal; if (G) { const d = hyp(G.x - this.x, G.z - this.z); if (Math.abs(I.mx) > 0.35) this.goal = null; else if (d < 5) { this.goal = null; p.yaw = yawTo(G.x - this.x, G.z - this.z); sound.play('dolphin', this.x, this.y, this.z, 1.3); g.hud.toast('It noses at the sand. Here.', 'gold'); this.letGo(); return; } else { p.yaw = dampAngle(p.yaw, yawTo(G.x - this.x, G.z - this.z), 2.2, dt); const y = d > 32 ? wh0 - 3.2 : G.y + 1.9; want = clamp((y - this.y) / Math.max(6, d > 32 ? 9 : d * 0.8), -0.9, 0.5); p.pitch = damp(p.pitch, want * 0.6 - 0.1, 2, dt); } }
     const deep = wh0 - this.y, flat = want === 0; this.v = damp(this.v, this.v < 1 && this.t < 0.6 ? 2 : I.my < -0.2 ? V0 + (V1 - V0) * sat(-I.my * 1.2) : I.my > 0.25 ? V2 : V0, this.air ? 0 : 0.9, dt);
     const ax = this.x + fx(this.yaw) * 4, az = this.z + fz(this.yaw) * 4, floor = Math.max(ground(this.x, this.z), ground(ax, az));
     if (this.air) { // a leap: nothing but gravity
@@ -111,6 +117,6 @@ export class Dolphin {
     for (const s of g.ships) { if (s.sink > 0.5 || hyp(s.x - b.x, s.z - b.z) > 22) continue; const sp = spec(s); toLocal(s, b.x, this.y, b.z, L); const lim = halfW(sp, clamp(L.z, -sp.L / 2, sp.L / 2)) + 0.9; if (Math.abs(L.z) < sp.L / 2 + 0.6 && Math.abs(L.x) < lim && L.y > -sp.draft - 0.7 && L.y < sp.deckY + 0.3) { const out = (lim - Math.abs(L.x)) * Math.sign(L.x || 1) * Math.min(1, dt * 8), c = Math.cos(s.yaw), n = Math.sin(s.yaw); b.x += c * out; b.z += -n * out; this.v = damp(this.v, Math.max(3, this.v * 0.8), 2, dt); } }
     this.far += hyp(b.x - this.x, b.z - this.z); this.x = b.x; this.z = b.z; this.yaw = wrapPi(this.yaw + this.yr * dt); this.swimming(dt); if (this.chirp < 0) { this.chirp = 7 + Math.random() * 9; sound.play('dolphin', this.x, this.y, this.z, 0.6); }
     const q = p.b; q.x = this.x; q.y = this.y - SEAT; q.z = this.z; q.vx = fx(this.yaw) * this.v; q.vz = fz(this.yaw) * this.v; q.vy = this.vy; q.ground = false; p.swim = true; p.speed = this.v; p.anim = 'tow';
-    if (I.take('use') || I.take('alt') || p.dead > 0 || p.space) { this.letGo(); if (p.dead > 0) this.st = 'go'; }
+    if (I.take('alt')) this.seek(); if (I.take('use') || p.dead > 0 || p.space) { this.letGo(); if (p.dead > 0) this.st = 'go'; }
   }
 }

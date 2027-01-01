@@ -67,3 +67,4 @@ input.t{width:100%;min-height:48px;border-radius:13px;border:2px solid var(--lin
 .isle canvas{width:84px;height:84px}.isle b{font-size:15px;line-height:1.15}.isle span{font-size:13px;opacity:.72}.isle.un canvas{filter:grayscale(1) contrast(.35);opacity:.5}.isle.un b{opacity:.6}.isle:not(.un):active{background:#0000001c}
 .sight{padding:9px 0;border-top:1px solid #0000001c}.sight b{display:block;font-size:17px}.sight span{font-size:15px;opacity:.85}.sight.un b{opacity:.5;font-weight:500}
 .wish{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:9px 12px;border-radius:12px;background:#dff0e6;color:#2f5a50;font-weight:700;font-size:15px;line-height:1.3}.wish svg{width:20px;height:20px;flex:none;color:#2f9a94}
+.under{margin:18px 0 8px;font-size:19px}

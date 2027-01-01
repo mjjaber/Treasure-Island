@@ -14,7 +14,7 @@ export class Salvage {
   reset() { got.clear(); this.sum = 0; }
   private empty(q: Deep) { return (this.g.env.deep ?? '').split(',').includes(String(q.id)); }
   /** The closest treasure that is still there. */
-  closest(x: number, z: number, R = 260): Deep | null { let b: Deep | null = null, bd = R; for (const q of deeps()) { if (q.k === 'hoard') continue; const d = hyp(q.x - x, q.z - z); if (d < bd && !this.empty(q)) { bd = d; b = q; } } return b; }
+  closest(x: number, z: number, R = 260, can: (q: Deep) => boolean = () => true): Deep | null { let b: Deep | null = null, bd = R; for (const q of deeps()) { if (q.k === 'hoard') continue; const d = hyp(q.x - x, q.z - z); if (d < bd && !this.empty(q) && can(q)) { bd = d; b = q; } } return b; }
   step(dt: number, x: number, y: number, z: number, swim: boolean) {
     const g = this.g; this.sumT -= dt; if (this.sum && this.sumT < 0) { g.hud.toast(`${this.sum} gold from the sea floor`, 'gold'); this.sum = 0; } if (!swim || y > -1.2) { this.near = null; return; }
     for (const c of coinsNear(x, z, g.env, 34)) if (hyp(c.x - x, c.z - z) < 1.9 && Math.abs(c.y + 0.5 - y) < 2.3) { got.add(c.id); save.gold += c.worth; save.stats.earned = (save.stats.earned ?? 0) + c.worth; store(); this.sum += c.worth; this.sumT = 1.6; sound.play('coin', c.x, c.y, c.z, 0.5); g.view.parts.spark(c.x, c.y + 0.5, c.z, 5, 1, 0.8, 0.35); g.hands.busy('hand'); break; }
