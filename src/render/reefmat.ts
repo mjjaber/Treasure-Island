@@ -16,6 +16,9 @@ export const CLS = { rock: 0, near: 1, far: 2, small: 3, tiny: 4 } as const;
 /** Relief patterns. */
 export const PAT = { none: 0, brain: 1, polyp: 2, fuzz: 3, spots: 4 } as const;
 
+/** Patterns of the sunken places: mosaic floor, fluted columns, bronze, iron. */
+export const SITE = { mosaic: 5, flute: 6, bronze: 7, iron: 8 } as const;
+
 // ---------------------------------------------------------------- colours
 const lin = (h: number) => new THREE.Vector3((((h >> 16) & 255) / 255) ** 2, (((h >> 8) & 255) / 255) ** 2, ((h & 255) / 255) ** 2);
 /** Six colour stories. A garden keeps to one or two of them. Slots: 1 branching and table, 2 fans and soft corals, 3 brain and leather, 4 sponges, 5 lips, whips and anemones, then the colour of the tips. */
@@ -63,7 +66,7 @@ vec3 relief(vec3 n,vec2 g,vec2 uv){ vec3 a=dFdx(vW),b=dFdy(vW); vec2 p=dFdx(uv),
 /** Things glow a little by themselves, more at night and in the deep, so that colours never drown in the blue. */
 const GLOW = /* glsl */ `em=alb*vC.a*(1.+2.3*uNight+.05*clamp(-vW.y-6.,0.,24.));`;
 
-export interface ReefMats { solid: THREE.ShaderMaterial; lace: THREE.ShaderMaterial; grass: THREE.ShaderMaterial; kelp: THREE.ShaderMaterial; rock: THREE.ShaderMaterial; /** the detailed sea floor by the camera, and the plain one beyond it */ floor: THREE.ShaderMaterial; coarse: THREE.ShaderMaterial; }
+export interface ReefMats { solid: THREE.ShaderMaterial; lace: THREE.ShaderMaterial; grass: THREE.ShaderMaterial; kelp: THREE.ShaderMaterial; rock: THREE.ShaderMaterial; /** wrecks and ruins */ site: THREE.ShaderMaterial; /** the detailed sea floor by the camera, and the plain one beyond it */ floor: THREE.ShaderMaterial; coarse: THREE.ShaderMaterial; }
 let mats: ReefMats | null = null;
 export function reefMats(): ReefMats {
   if (mats) return mats;
@@ -89,7 +92,7 @@ export function reefMats(): ReefMats {
     wvert: INST + /* glsl */ `
   vL=uv; wp=org+(wp-org)*sz; if(aux.y>0.){ vec2 s=surge(wp,t); float f=aux.y*length(M[1].xyz); wp.xz+=s*f*.34; wp.xz+=vec2(sin(t*1.9+wp.y*3.+org.x),cos(t*1.5+wp.y*2.6))*f*.03; }
   c4.a=max(c4.a,.15);`,
-    frag: `alb*=.45+.95*lc.r; ${GLOW}`,
+    frag: `alb*=.22+1.25*lc.r*lc.r; ${GLOW}`,
   });
   const grass = makeMat('base', {
     side: THREE.DoubleSide, uniforms: reefU, vhead: VHEAD, trans: 0.5, fhead: 'varying vec4 vAux; varying vec2 vDz;',
@@ -126,6 +129,21 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.6
     uniforms: reefU, vhead: VHEAD, fhead: FHEAD + CRUST, wvert: INST + 'wp=org+(wp-org)*sz; c4.a=0.;',
     frag: 'ao*=clamp(vAux.z*1.15,0.,1.); { float h; alb=crust(alb,gn,n,h); ao*=.6+.5*h; } em=alb*(.03+.05*uNight);',
   });
+  // wrecks and ruins: wood, stone and metal with what has grown over them. aux.z = how much may grow there
+  const site = makeMat('base', {
+    side: THREE.DoubleSide, uniforms: reefU, vhead: VHEAD, fhead: FHEAD + MOSAIC,
+    wvert: 'vAux=aux; vDz=vec2(0.); if(aux.y>0.){ vec2 s=surge(wp,t); wp.xz+=s*aux.y*1.2; wp.y+=sin(t*1.3+wp.x*2.)*aux.y*.12; }',
+    frag: /* glsl */ `
+  { float pid=floor(vAux.w*255.+.5),gr=vAux.z; vec2 q=vW.xz+vW.y*vec2(.63,.49); float a=texture2D(uNoise,q*.11).g,b=texture2D(uNoise,q.yx*.33+.3).g,c=texture2D(uNoise,q*1.2+.7).g;
+    if(pid>4.5){ if(pid<5.5) alb=mosaic(vT.xy,alb,n,gloss,a,b,c);
+      else if(pid<6.5){ float k=1.-smoothstep(.15,.5,fwidth(vT.x*2.55)); float h=abs(sin(vT.x*8.)); alb*=mix(.92,.62+.45*h,k); ao*=mix(1.,.6+.4*h,k); n=relief(n,vec2(-cos(vT.x*8.)*sign(sin(vT.x*8.))*.75*k,0.),vT.xy); }
+      else if(pid<7.5){ float v=smoothstep(.36,.62,texture2D(uNoise,vec2(q.x*.9,vW.y*.22)).g*.6+c*.45); alb=mix(alb*1.15,vec3(.10,.36,.29)*(.6+.8*c),v*.8); gloss=mix(.6,.12,v); }
+      else { float v=smoothstep(.4,.6,b*.55+c*.5); alb=mix(alb,vec3(.30,.115,.045)*(.5+c),v*.75); gloss=mix(.35,.05,v); } }
+    float up=gn.y*.5+.5; if(pid<4.5||pid>5.5){ float m=smoothstep(.50,.64,a*.42+b*.36+c*.28+(up-.55)*.3)*gr; alb=mix(alb,mix(vec3(.075,.125,.03),vec3(.21,.18,.055),c)*(.45+1.3*c),m*.82); gloss*=1.-m;
+      // crusts are small, lumpy islands, not paint
+      vec4 pt=texture2D(uPat,q*1.5); float p=smoothstep(.60,.64,b*.44+c*.50+pt.g*.10)*gr; alb=mix(alb,mix(vec3(.50,.15,.20),vec3(.34,.16,.36),smoothstep(.4,.6,a))*(.25+.9*pt.g),p*.85); float o=smoothstep(.69,.72,c*.60+a*.34+pt.b*.10)*gr; alb=mix(alb,vec3(.80,.34,.10)*(.35+.9*pt.b),o*.85); ao*=mix(1.,.7+.4*pt.g,max(p,o)); }
+    em=alb*vC.a*(1.3+2.6*uNight+.05*clamp(-vW.y-6.,0.,24.)); }`,
+  });
   const floorOpt: MatOpt = {
     uniforms: reefU, fhead: FHEAD + CRUST,
     vhead: 'attribute vec4 aux; uniform vec4 uReef; varying vec4 vAux; varying vec2 vDz;',
@@ -155,9 +173,23 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.6
     // melt into the coarse ground beyond
     alb=mix(alb,vC.rgb*(.84+.2*mac+.16*mid)*.95*mix(vec3(1.),vec3(.55,.5,.55),smoothstep(.4,.7,vAux.y)),vDz.x); n=normalize(mix(n,gn,vDz.x*.7)); em=alb*.02; }`,
   };
-  mats = { solid, lace, grass, kelp, rock, floor: makeMat('base', floorOpt), coarse: makeMat('base', { ...floorOpt, defs: { COARSE: '1' } }) };
+  mats = { solid, lace, grass, kelp, rock, site, floor: makeMat('base', floorOpt), coarse: makeMat('base', { ...floorOpt, defs: { COARSE: '1' } }) };
   return mats;
 }
+/** The floor of the bell temple, laid in rings of small stones: a sun, scales of the sea, waves and shells. */
+const MOSAIC = /* glsl */ `
+float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 mosaic(vec2 p,vec3 alb,inout vec3 n,inout float gloss,float a,float b,float c){
+  float r=length(p),A=atan(p.y,p.x)/6.28318+.5; float S=.125; float row=floor(r/S); float rc=(row+.5)*S; float N=floor(6.28318*rc/S+.5); float ac=floor(A*N); float at=(ac+.5)/N; vec2 f=vec2(fract(r/S),fract(A*N)); float h=h21(vec2(row,ac));
+  float fw=length(fwidth(p))/S; float k=1.-smoothstep(.35,1.1,fw); float line=min(min(f.x,1.-f.x),min(f.y,1.-f.y)); float gap=smoothstep(.02,.16,line);
+  const vec3 NAVY=vec3(.025,.06,.16),TEAL=vec3(.03,.30,.34),SEA=vec3(.10,.50,.52),CREAM=vec3(.74,.68,.52),RED=vec3(.56,.14,.07),GOLD=vec3(.86,.52,.12); vec3 m; float g=0.;
+  if(rc<4.1){ float q=abs(fract(at*16.)-.5)*2.; float e=(rc-1.7)/2.4; m=q>e*1.05?GOLD:(rc<3.1+.5*q?RED:CREAM); g=step(e*1.05,q); } else if(rc<4.35) m=NAVY;
+  else if(rc<6.9){ float R=(rc-4.35)/.64,i=floor(R); float s=fract(at*26.+i*.5)-.5; float d=length(vec2(s*1.15,fract(R)-.05)); m=d<.34?TEAL:d<.50?CREAM:SEA; if(d<.16){ m=GOLD; g=1.; } } else if(rc<7.15) m=CREAM; else if(rc<7.3) m=NAVY;
+  else if(rc<8.9){ float s=at*18.,x=fract(s)-.5; float w=8.05+.42*sin(6.283*s)+.16*sin(12.566*s+.9); m=rc<w-.1?TEAL:rc<w+.12?CREAM:NAVY; if(length(vec2(x*2.6-.3,rc-8.55))<.16){ m=GOLD; g=1.; } } else if(rc<9.1) m=GOLD;
+  else { float z=abs(fract(at*48.)-.5)*2.; m=z*.85>(rc-9.1)?RED:CREAM; }
+  m*=mix(.95,.68+.55*h,k); m*=mix(.9,.42+.58*gap,k); gloss=mix(.1,.3+.25*g,gap*k); n=normalize(n+vec3(h-.5,0.,h21(vec2(ac,row+9.))-.5)*.22*k);
+  // sand has drifted over it, and some of the stones are gone
+  float s=smoothstep(.50,.60,a*.5+b*.35+c*.2+smoothstep(8.6,10.1,r)*.05); vec3 sand=vec3(.60,.53,.41)*(.72+.5*c); gloss*=1.-s; float lost=step(.90,h21(vec2(row,ac)+3.7)*.45+b*.72)*k; m=mix(m,vec3(.20,.18,.15),lost*.8); return mix(m,sand,s*.93)*(.82+.3*b); }`;
 // ---------------------------------------------------------------- textures
 /** First: R the winding ridges of brain coral, G cups of coral polyps, B fine fuzz, A soft blots. Second: slopes of R (in RG) and of G (in BA). Both tile. */
 function patternTex() {
@@ -182,14 +214,14 @@ export const LACE = { fan: [0, 0, 0.5, 1], plume: [0.5, 0, 0.75, 1], weed: [0.75
 /** Cut-out drawings: a sea fan, a feather and a tuft of weed. Alpha is the shape, red the brightness. */
 function laceTex() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d')!, r = new Rng(88); x.lineCap = x.lineJoin = 'round'; const g = (v: number) => `rgb(${v | 0},${v | 0},${v | 0})`;
-  const edge = (a: number) => 470 * (0.9 + 0.055 * Math.sin(a * 6 + 0.4) + 0.045 * Math.sin(a * 13 + 2)); // outline of the fan by angle
+  const edge = (a: number) => 470 * (0.9 + 0.03 * Math.sin(a * 5 + 0.4) + 0.028 * Math.sin(a * 13 + 2) + 0.03 * Math.sin(a * 29 + 1)); // outline of the fan by angle
   const at = (a: number, d: number): [number, number] => [256 + Math.sin(a) * d * 0.56, 506 - Math.cos(a) * d];
   // the net: fine rays that meander and little bridges between them
-  const W = 1.28, rays = 36; x.strokeStyle = g(150); const jit: number[][] = []; for (let i = 0; i <= rays; i++) { jit.push([]); for (let k = 0; k < 60; k++) jit[i].push((r.next() - 0.5) * 0.03 * (22 / (k + 8))); }
+  const W = 1.28, rays = 32; x.strokeStyle = g(158); const jit: number[][] = []; for (let i = 0; i <= rays; i++) { jit.push([]); for (let k = 0; k < 60; k++) jit[i].push((r.next() - 0.5) * 0.03 * (22 / (k + 8))); }
   const ray = (i: number, k: number) => at(-W + (i / rays) * 2 * W + jit[i][k], 30 + k * 8);
-  for (let i = 0; i <= rays; i++) { const a = -W + (i / rays) * 2 * W, E = edge(a); x.lineWidth = 3.2; x.beginPath(); for (let k = 0; k < 59 && 30 + k * 8 < E; k++) { const [p, q] = ray(i, k); if (k) x.lineTo(p, q); else x.moveTo(p, q); } x.stroke(); if (i < rays) { x.lineWidth = 2.8; x.beginPath(); for (let k = (i % 2) + 1; k < 58 && 30 + k * 8 < Math.min(E, edge(a + 0.03)); k += 2) { const [p, q] = ray(i, k), [s, t] = ray(i + 1, Math.min(58, k + (r.chance(0.5) ? 1 : 0))); x.moveTo(p, q); x.lineTo(s, t); } x.stroke(); } }
+  for (let i = 0; i <= rays; i++) { const a = -W + (i / rays) * 2 * W, E = edge(a); x.lineWidth = 2.9; x.beginPath(); for (let k = 0; k < 59 && 30 + k * 8 < E; k++) { const [p, q] = ray(i, k); if (k) x.lineTo(p, q); else x.moveTo(p, q); } x.stroke(); if (i < rays) { x.lineWidth = 2.4; x.beginPath(); for (let k = (i % 2) + 1; k < 58 && 30 + k * 8 < Math.min(E, edge(a + 0.03)); k += 2) { const [p, q] = ray(i, k), [s, t] = ray(i + 1, Math.min(58, k + (r.chance(0.5) ? 1 : 0))); x.moveTo(p, q); x.lineTo(s, t); } x.stroke(); } }
   // branching ribs, bright and thick at the foot
-  const rib = (a: number, d: number, w: number, n: number) => { const L = (n ? 0.2 + r.next() * 0.16 : 0.42) * 452; let p = at(a, d); for (let k = 0; k < 7; k++) { if (d > edge(a) * 0.97) return; const a2 = a + (r.next() - 0.5) * 0.07, d2 = d + L / 7, q = at(a2, d2); x.strokeStyle = g(200 + n * 12); x.lineWidth = Math.max(2, w * (1 - k * 0.06)); x.beginPath(); x.moveTo(...p); x.lineTo(...q); x.stroke(); p = q; a = a2; d = d2; if (n < 3 && k > 0 && k % 2 === 0) rib(a + (r.chance(0.5) ? 1 : -1) * r.range(0.12, 0.34), d, w * 0.5, n + 1); } if (n < 3) { rib(a - r.range(0.05, 0.16), d, w * 0.72, n + 1); rib(a + r.range(0.05, 0.16), d, w * 0.72, n + 1); } };
+  const rib = (a: number, d: number, w: number, n: number) => { const L = (n ? 0.2 + r.next() * 0.16 : 0.42) * 452; let p = at(a, d); for (let k = 0; k < 7; k++) { if (d > edge(a) * 0.97) return; const a2 = a + (r.next() - 0.5) * 0.07, d2 = d + L / 7, q = at(a2, d2); x.strokeStyle = g(238 - n * 8); x.lineWidth = Math.max(2, w * (1 - k * 0.06)); x.beginPath(); x.moveTo(...p); x.lineTo(...q); x.stroke(); p = q; a = a2; d = d2; if (n < 3 && k > 0 && k % 2 === 0) rib(a + (r.chance(0.5) ? 1 : -1) * r.range(0.12, 0.34), d, w * 0.5, n + 1); } if (n < 3) { rib(a - r.range(0.05, 0.16), d, w * 0.72, n + 1); rib(a + r.range(0.05, 0.16), d, w * 0.72, n + 1); } };
   for (const a of [-0.9, -0.3, 0.22, 0.85]) rib(a, 0, 12, 0); x.fillStyle = g(215); x.beginPath(); x.ellipse(256, 508, 26, 16, 0, 0, TAU); x.fill();
   // a feather: a stem with close side arms
   { const X = (y: number) => 640 + Math.sin(y * 0.011) * 9; for (let y = 498; y > 12; y -= 10.5) { const f = (498 - y) / 486, l = 108 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + f * 0.9)), 0.62); for (const s of [-1, 1]) { x.strokeStyle = g(150 + 70 * f + r.range(-18, 18)); x.lineWidth = 4; x.beginPath(); x.moveTo(X(y), y); x.quadraticCurveTo(X(y) + s * l * 0.5, y - 10, X(y) + s * l, y - 34 - r.range(0, 10)); x.stroke(); } } x.strokeStyle = g(230); x.lineWidth = 7; x.beginPath(); x.moveTo(640, 511); for (let y = 500; y > 10; y -= 12) x.lineTo(X(y), y); x.stroke(); }

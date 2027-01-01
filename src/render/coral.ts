@@ -8,7 +8,7 @@ import { CLS, LACE, PAT } from './reefmat';
  * Models of everything that grows on the reef, in metres, standing on y = 0. Built once from fixed seeds.
  * Near models are rich; the five `far` models stand in for them beyond about 16 m (and everywhere at the lowest quality).
  */
-export type Species = 'stag' | 'table' | 'brain' | 'fan' | 'tube' | 'soft' | 'anemone' | 'leather' | 'lettuce' | 'clam' | 'whip' | 'plume' | 'button' | 'starry' | 'shelly';
+export type Species = 'stag' | 'table' | 'brain' | 'fan' | 'tube' | 'soft' | 'anemone' | 'leather' | 'lettuce' | 'clam' | 'whip' | 'plume' | 'button' | 'weed' | 'starry' | 'shelly';
 export type FarShape = 'fBush' | 'fPlate' | 'fDome' | 'fTube' | 'fFan';
 const R = (seed: number) => new Rng(seed);
 const POLYP = 12; // the `coral` surface texture
@@ -28,7 +28,7 @@ function stag(s: Shape, lod = 0) {
 function plate(s: Shape, x: number, y: number, z: number, rad: number, seed: number, na: number, fingers: number, r: Rng) {
   const ro = (a: number) => rad * (1 + 0.11 * Math.sin(a * 2 + seed) + 0.07 * Math.sin(a * 5 + seed * 2.3) + 0.035 * Math.sin(a * 11 + seed)), lift = (a: number, t: number) => 0.16 * rad * t * t + 0.05 * rad * Math.sin(a * 3 + seed) * t;
   const prof: [number, number, number, number][] = [[0.1, -0.34, 0.3, 0], [0.34, -0.13, 0.4, 0], [0.78, -0.045, 0.6, 0.1], [1, -0.012, 1, 0.9], [0.97, 0.03, 1, 1], [0.72, 0.022, 0.86, 0.25], [0.38, 0.015, 0.72, 0.05], [0, 0.0, 0.66, 0]];
-  s.paint(1, PAT.polyp, POLYP); s.sheet(na, prof.length - 1, (u, v) => { const p = prof[Math.round(v * (prof.length - 1))], a = u * TAU, q = ro(a) * p[0]; return [x + Math.cos(a) * q, y + p[1] * rad * (p[1] < -0.1 ? 1 : 1) + lift(a, p[0]), z + Math.sin(a) * q]; }, { wrap: true, flip: true, look: (_, v) => { const p = prof[Math.round(v * (prof.length - 1))]; return { k: p[2], tip: p[3], glow: p[3] * 0.16 }; } });
+  s.paint(1, PAT.polyp, POLYP); s.sheet(na, prof.length - 1, (u, v) => { const p = prof[Math.round(v * (prof.length - 1))], a = u * TAU, q = ro(a) * p[0]; return [x + Math.cos(a) * q, y + p[1] * rad * (p[1] < -0.1 ? 1 : 1) + lift(a, p[0]), z + Math.sin(a) * q]; }, { wrap: true, look: (_, v) => { const p = prof[Math.round(v * (prof.length - 1))]; return { k: p[2], tip: p[3], glow: p[3] * 0.16 }; } });
   s.paint(1); for (let i = 0; i < fingers; i++) { const a = i * 2.39996, t = Math.sqrt((i + 0.5) / fingers) * 0.93, q = ro(a) * t, h = rad * r.range(0.035, 0.07), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q, py = y + lift(a, t) + 0.008, w = rad * 0.034; s.tube([[px, py - 0.01, pz], [px + Math.cos(a) * h * 0.35, py + h, pz + Math.sin(a) * h * 0.35]], [w, w * 0.62], 3, { k: [0.6, 1], tip: [0, 0.4], glow: [0, 0.1] }); }
 }
 function table(s: Shape, lod = 0) {
@@ -50,7 +50,7 @@ function plume(s: Shape, n = 7) {
 function tube(s: Shape, lod = 0) {
   const r = R(41), N = lod ? 5 : 8, seg = lod ? 5 : 8; for (let i = 0; i < N; i++) { const a = i * 2.4, d = i ? 0.1 + 0.055 * i : 0, h = (i ? r.range(0.45, 0.95) : 1.15) * (1 - d * 0.3), w = r.range(0.085, 0.125), out = d * r.range(0.3, 0.7); const c = (t: number): V => [Math.cos(a) * (d + out * t * t), t * h - 0.06, Math.sin(a) * (d + out * t * t)];
     s.paint(4, PAT.polyp, POLYP); const prof: [number, number, number, number][] = lod ? [[0, 0.8, 0.35, 0], [0.55, 1, 0.75, 0], [1, 1.12, 1, 0.5], [0.98, 0.7, 0.3, 0.1]] : [[0, 0.78, 0.35, 0], [0.3, 0.95, 0.6, 0], [0.62, 1, 0.8, 0], [0.9, 1.08, 0.95, 0.1], [1, 1.16, 1, 0.7], [1.01, 0.96, 1, 0.6], [0.93, 0.78, 0.34, 0], [0.6, 0.66, 0.07, 0]];
-    const top = c(1), low = c(0.9), ax = norm([top[0] - low[0], top[1] - low[1], top[2] - low[2]]); s.sheet(seg, prof.length - 1, (u, v) => { const p = prof[Math.round(v * (prof.length - 1))], q = c(p[0]), t = u * TAU, e = w * p[1] * (1 + 0.07 * Math.sin(t * 5 + i)); const cx = Math.cos(t) * e, cz = Math.sin(t) * e; return [q[0] + cx, q[1] - (cx * ax[0] + cz * ax[2]) * 0.8, q[2] + cz]; }, { wrap: true, flip: true, uv: (u, v) => [u * 0.7, v * h], look: (_, v) => { const p = prof[Math.round(v * (prof.length - 1))]; return { k: p[2], tip: p[3], glow: p[3] * 0.1, sway: p[0] * 0.1 }; } }); }
+    const top = c(1), low = c(0.9), ax = norm([top[0] - low[0], top[1] - low[1], top[2] - low[2]]); s.sheet(seg, prof.length - 1, (u, v) => { const p = prof[Math.round(v * (prof.length - 1))], q = c(p[0]), t = u * TAU, e = w * p[1] * (1 + 0.07 * Math.sin(t * 5 + i)); const cx = Math.cos(t) * e, cz = Math.sin(t) * e; return [q[0] + cx, q[1] - (cx * ax[0] + cz * ax[2]) * 0.8, q[2] + cz]; }, { wrap: true, uv: (u, v) => [u * 0.7, v * h], look: (_, v) => { const p = prof[Math.round(v * (prof.length - 1))]; return { k: p[2], tip: p[3], glow: p[3] * 0.1, sway: p[0] * 0.1 }; } }); }
 }
 /** Soft coral: glassy trunks with clouds of pink buds. */
 function soft(s: Shape) {
@@ -62,13 +62,13 @@ function soft(s: Shape) {
 }
 /** Anemone: a crown of fingers, always moving. */
 function anemone(s: Shape) {
-  const r = R(61); s.paint(4, PAT.fuzz); s.sheet(14, 3, (u, v) => { const a = u * TAU, q = [0.2, 0.24, 0.33, 0.05][Math.round(v * 3)], y = [-0.05, 0.12, 0.2, 0.17][Math.round(v * 3)]; return [Math.cos(a) * q, y, Math.sin(a) * q]; }, { wrap: true, flip: true, look: (_, v) => ({ k: 0.45 + 0.35 * v }) }); s.paint(5);
+  const r = R(61); s.paint(4, PAT.fuzz); s.sheet(14, 3, (u, v) => { const a = u * TAU, q = [0.2, 0.24, 0.33, 0.05][Math.round(v * 3)], y = [-0.05, 0.12, 0.2, 0.17][Math.round(v * 3)]; return [Math.cos(a) * q, y, Math.sin(a) * q]; }, { wrap: true, look: (_, v) => ({ k: 0.45 + 0.35 * v }) }); s.paint(5);
   const N = 54; for (let i = 0; i < N; i++) { const a = i * 2.39996, t = Math.sqrt((i + 0.5) / N), q = t * 0.29, L = r.range(0.24, 0.36), o = 0.2 + t * 1.15, b: V = [Math.cos(a) * q, 0.17, Math.sin(a) * q], d: V = norm([Math.cos(a) * o + jitter(r, 0.3), 1, Math.sin(a) * o + jitter(r, 0.3)]), m = add(b, d, L * 0.5), e = add(m, norm(add(d, [jitter(r, 0.3), 0.5, jitter(r, 0.3)])), L * 0.45); s.tube([b, m, e], [0.02, 0.015, 0.0175], 4, { k: [0.35, 1], tip: [-0.9, 0.7], sway: [0, 0.95], glow: [0.02, 0.24] }); }
 }
 /** Mushroom leather: a folded velvet cap on a stalk. */
 function leather(s: Shape) {
   s.paint(3, PAT.fuzz); const prof: [number, number, number, number][] = [[0.17, -0.08, 0.3, 0], [0.12, 0.14, 0.45, 0], [0.16, 0.25, 0.35, 0], [0.42, 0.31, 0.42, 0], [0.56, 0.36, 0.7, 0.3], [0.58, 0.43, 1, 0.5], [0.5, 0.48, 0.95, 0.25], [0.3, 0.45, 0.78, 0.1], [0, 0.4, 0.62, 0]], n = prof.length - 1;
-  s.sheet(32, n, (u, v) => { const j = Math.round(v * n), p = prof[j], a = u * TAU, f = j >= 3 ? sat(p[0] / 0.5) : 0, w = Math.sin(a * 4 + 0.6) * 0.5 + Math.sin(a * 7 + 2) * 0.32, q = p[0] * (1 + f * 0.13 * w), y = p[1] + f * f * (0.055 * Math.sin(a * 4 + 2.1) + 0.05 * Math.sin(a * 7 + 3.4)); return [Math.cos(a) * q, y, Math.sin(a) * q]; }, { wrap: true, flip: true, look: (_, v) => { const p = prof[Math.round(v * n)]; return { k: p[2], tip: p[3], glow: p[3] * 0.1, sway: p[1] > 0.3 ? p[0] * 0.2 : 0 }; } });
+  s.sheet(32, n, (u, v) => { const j = Math.round(v * n), p = prof[j], a = u * TAU, f = j >= 3 ? sat(p[0] / 0.5) : 0, w = Math.sin(a * 4 + 0.6) * 0.5 + Math.sin(a * 7 + 2) * 0.32, q = p[0] * (1 + f * 0.13 * w), y = p[1] + f * f * (0.055 * Math.sin(a * 4 + 2.1) + 0.05 * Math.sin(a * 7 + 3.4)); return [Math.cos(a) * q, y, Math.sin(a) * q]; }, { wrap: true, look: (_, v) => { const p = prof[Math.round(v * n)]; return { k: p[2], tip: p[3], glow: p[3] * 0.1, sway: p[1] > 0.3 ? p[0] * 0.2 : 0 }; } });
 }
 /** Rose coral: ruffled petals with light edges. */
 function lettuce(s: Shape) {
@@ -78,16 +78,18 @@ function lettuce(s: Shape) {
 function clam(s: Shape) {
   const fold = (u: number) => Math.cos(u * TAU * 2.5); for (const a of [-1, 1]) {
     const P = (u: number, v: number, o = 0): V => { const x = (u - 0.5) * 1.02, e = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.4))), f = fold(u) * v * 0.085; return [x * (0.9 + 0.1 * v), (0.02 + 0.5 * v * (0.35 + 0.65 * e)) + f - 0.06, a * ((0.05 + 0.33 * Math.sin(v * 2.1) * (0.3 + 0.7 * e) - v * v * 0.05) + o + f * 0.5)]; };
-    s.paint(0, PAT.none, 0, 0xe6d8c6); s.sheet(20, 8, (u, v) => P(u, v, a * 0.018 * ((v * 8) % 2) * (v < 0.95 ? 1 : 0)), { flip: a < 0, look: (u, v) => ({ k: (0.3 + 0.55 * v) * (0.72 + 0.28 * fold(u)) * (Math.round(v * 8) % 2 ? 1 : 0.78) }) });
+    s.paint(0, PAT.none, 0, 0xe6d8c6); s.sheet(20, 8, (u, v) => P(u, v, a * 0.018 * ((v * 8) % 2) * (v < 0.95 ? 1 : 0)), { flip: a > 0, look: (u, v) => ({ k: (0.3 + 0.55 * v) * (0.72 + 0.28 * fold(u)) * (Math.round(v * 8) % 2 ? 1 : 0.78) }) });
     s.paint(5, PAT.spots); s.sheet(20, 4, (u, v) => { const b = P(u, 1, -0.02), m = Math.sin(v * Math.PI * 0.62), f = Math.sin(u * TAU * 5) * 0.012 * m; return [b[0] * (1 - 0.1 * v), b[1] + 0.045 * m - v * v * 0.12 + f, b[2] * (1 - v * 0.8)]; }, { flip: a > 0, uv: (u, v) => [u * 1.1, v * 0.35], look: (_, v) => ({ k: 1 - 0.55 * v * v, glow: 0.42 * (1 - v * 0.7), sway: 0.05, tip: v < 0.1 ? 0.5 : 0 }) });
   }
 }
+/** A tuft of curly algae on crossed cards. Stands on rocks, hangs from beams. */
+function weed(s: Shape) { const [u0, v0, u1, v1] = LACE.weed; for (let i = 0; i < 4; i++) { const a = i * 0.785 + 0.2, c = Math.cos(a), q = Math.sin(a), h = 0.95 - i * 0.12, w = 0.36, b = i % 2 ? 0.16 : -0.14; s.paint(0, 0, 0, i % 2 ? 0x8a9a3e : 0x6f8f46); s.sheet(1, 4, (u, v) => { const x = (u - 0.5) * 2 * w, z = b * v * v; return [x * c + z * q, v * h - 0.03, -x * q + z * c]; }, { uv: (u, v) => [u0 + (u1 - u0) * u, v0 + (v1 - v0) * v], look: (_, v) => ({ k: 0.4 + 0.6 * v, sway: v * v * 0.9, glow: 0.05 }) }); } }
 /** Button polyps: a low carpet of little suns with bright eyes. */
 function button(s: Shape) { const r = R(95); s.paint(3); for (let i = 0; i < 30; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.4) / 30) * 0.52, x = Math.cos(a) * d + jitter(r, 0.03), z = Math.sin(a) * d + jitter(r, 0.03), h = r.range(0.06, 0.13) * (1.2 - d), q = r.range(0.042, 0.06), lx = Math.cos(a) * d * 0.35, lz = Math.sin(a) * d * 0.35, c = s.vert([x + lx * h, h * 0.96, z + lz * h], [lx, 1, lz], 0, 0, { k: 1, tip: 0.9, glow: 0.3, sway: 0.1 }), v0 = s.count; for (let j = 0; j < 7; j++) { const t = (j / 7) * TAU, e: V = [x + lx * h + Math.cos(t) * q, h * (1 - Math.cos(t) * lx - Math.sin(t) * lz) + 0.012, z + lz * h + Math.sin(t) * q]; s.vert(e, norm([Math.cos(t) * 0.45 + lx, 1, Math.sin(t) * 0.45 + lz]), 0, 0, { k: 0.85, tip: 0.05, glow: 0.14, sway: 0.1 }); } const f = s.vert([x, -0.03, z], [0, -0.3, 0], 0, 0, { k: 0.25 }); for (let j = 0; j < 7; j++) { const e = v0 + j, g = v0 + ((j + 1) % 7); s.ix.push(c, g, e, f, e, g); } } }
 /** Sea whips: a spray of long rods. */
 function whip(s: Shape) { const r = R(81); s.paint(5, PAT.fuzz); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = 0.06 + i * 0.03, h = r.range(1, 1.9), b = r.range(0.1, 0.34), pts: V[] = [], rad: number[] = []; for (let k = 0; k <= 6; k++) { const t = k / 6, w = Math.sin(t * 5 + i) * 0.05; pts.push([Math.cos(a) * (o * 0.5 + b * t * t) + w * t, t * h - 0.05, Math.sin(a) * (o * 0.5 + b * t * t) + w * t * 0.6]); rad.push(0.026 * (1 - t * 0.45)); } s.tube(pts, rad, 4, { k: [0.45, 1], tip: [-0.2, 0.7], sway: [0, 0.85], glow: [0.02, 0.22] }); } }
 /** A sea star, an urchin and a few pebbles. */
-function star(s: Shape, x: number, z: number, q: number, yaw: number) { s.paint(4, PAT.fuzz); s.sheet(20, 4, (u, v) => { const a = u * TAU, c = Math.pow(0.5 + 0.5 * Math.cos(a * 5), 1.15), t = [1, 0.98, 0.72, 0.38, 0][Math.round(v * 4)], R0 = (0.36 + 0.64 * c) * q * t, y = [0, 0.09, 0.2, 0.27, 0.3][Math.round(v * 4)] * q * 1.05; return [x + Math.cos(a + yaw) * R0, y - 0.005, z + Math.sin(a + yaw) * R0]; }, { wrap: true, flip: true, look: (u, v) => ({ k: 0.55 + 0.45 * v, tip: 0.25 * (0.5 + 0.5 * Math.cos(u * TAU * 5)), glow: 0.04 }) }); }
+function star(s: Shape, x: number, z: number, q: number, yaw: number) { s.paint(4, PAT.fuzz); s.sheet(20, 4, (u, v) => { const a = u * TAU, c = Math.pow(0.5 + 0.5 * Math.cos(a * 5), 1.15), t = [1, 0.98, 0.72, 0.38, 0][Math.round(v * 4)], R0 = (0.36 + 0.64 * c) * q * t, y = [0, 0.09, 0.2, 0.27, 0.3][Math.round(v * 4)] * q * 1.05; return [x + Math.cos(a + yaw) * R0, y - 0.005, z + Math.sin(a + yaw) * R0]; }, { wrap: true, look: (u, v) => ({ k: 0.55 + 0.45 * v, tip: 0.25 * (0.5 + 0.5 * Math.cos(u * TAU * 5)), glow: 0.04 }) }); }
 function urchin(s: Shape, x: number, z: number, q: number) { s.paint(0, 0, 0, 0x3a2340); const c: V = [x, q * 0.75, z]; s.blob(c, [q, q * 0.8, q], 1, { look: (n) => ({ k: 0.5 + 0.4 * n[1] }) }); const n = 46; for (let i = 0; i < n; i++) { const y = 1 - ((i + 0.5) / n) * 1.6, h = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, d: V = [Math.cos(a) * h, y, Math.sin(a) * h]; if (y < -0.45) continue; s.paint(0, 0, 0, i % 4 ? 0x4a2858 : 0x8a5aa0); s.tube([add(c, d, q * 0.7), add(c, d, q * 2.35)], [q * 0.085, q * 0.012], 3, { k: [0.6, 1.1], cap: false, sway: [0, 0.03] }); } }
 function pebble(s: Shape, x: number, z: number, q: number, col: number, r: Rng) { s.paint(0, 0, 3, col); const a = r.range(0, 6); s.blob([x, q * 0.3, z], [q, q * 0.62, q * r.range(0.7, 1)], 1, { bump: (n) => 1 + 0.12 * Math.sin(n[0] * 4 + a) * Math.cos(n[2] * 3 + a), look: (n) => ({ k: 0.55 + 0.45 * sat(n[1] + 0.4) }) }); }
 /** A ribbed scallop, open side down. */
@@ -100,13 +102,13 @@ function shelly(s: Shape) { const r = R(92); scallop(s, 0.2, 0.1, 0.13, 0.4, 0xf
 // ---------------------------------------------------------------- far models: same size and silhouette, a tenth of the triangles
 function fBush(s: Shape) { stag(s, 1); }
 function fPlate(s: Shape) { table(s, 1); }
-function fDome(s: Shape) { s.paint(3, PAT.none, POLYP); s.sheet(11, 4, (u, v) => { const a = u * TAU, t = v * 1.85, h = Math.sin(t), q = 1 + 0.04 * Math.sin(a * 3); return [Math.cos(a) * h * 0.72 * q, 0.2 + Math.cos(t) * 0.58, Math.sin(a) * h * 0.68 * q]; }, { wrap: true, look: (_, v) => ({ k: 0.95 - 0.6 * v * v, glow: 0.03 }) }); }
+function fDome(s: Shape) { s.paint(3, PAT.none, POLYP); s.sheet(11, 4, (u, v) => { const a = u * TAU, t = v * 1.85, h = Math.sin(t), q = 1 + 0.04 * Math.sin(a * 3); return [Math.cos(a) * h * 0.72 * q, 0.2 + Math.cos(t) * 0.58, Math.sin(a) * h * 0.68 * q]; }, { wrap: true, flip: true, look: (_, v) => ({ k: 0.95 - 0.6 * v * v, glow: 0.03 }) }); }
 function fTube(s: Shape) { tube(s, 1); }
 function fFan(s: Shape) { fanWing(s, 0, 0.1, 1.5, 2, 2); fanWing(s, 0.75, -0.16, 1.05, 2, 2); }
 
 const MAKE: Record<Species | FarShape, [(s: Shape) => void, number]> = {
   stag: [stag, CLS.near], table: [table, CLS.near], brain: [brain, CLS.near], fan: [fan, CLS.near], tube: [tube, CLS.near], leather: [leather, CLS.small], lettuce: [lettuce, CLS.near], soft: [soft, CLS.near],
-  anemone: [anemone, CLS.small], clam: [clam, CLS.small], whip: [whip, CLS.small], plume: [plume, CLS.small], button: [button, CLS.small], starry: [starry, CLS.tiny], shelly: [shelly, CLS.tiny],
+  anemone: [anemone, CLS.small], clam: [clam, CLS.small], whip: [whip, CLS.small], plume: [plume, CLS.small], button: [button, CLS.small], weed: [weed, CLS.small], starry: [starry, CLS.tiny], shelly: [shelly, CLS.tiny],
   fBush: [fBush, CLS.far], fPlate: [fPlate, CLS.far], fDome: [fDome, CLS.far], fTube: [fTube, CLS.far], fFan: [fFan, CLS.far],
 };
 export const coralGeo = (k: Species | FarShape, cls = MAKE[k][1]) => { const s = new Shape(); MAKE[k][0](s); return s.build(cls); };

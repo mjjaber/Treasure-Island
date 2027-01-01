@@ -53,10 +53,10 @@ const GROUPS: Species[][] = [
 ];
 /** Patches are the cells of a jittered grid, so that their borders are crooked. */
 function patch(x: number, z: number) { const C = 5.2, a = Math.floor(x / C), b = Math.floor(z / C); let d = 1e9, id = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = a + i, v = b + j, h = seedOf(u, v, 5) >>> 0, px = (u + 0.15 + 0.7 * ((h & 1023) / 1023)) * C, pz = (v + 0.15 + 0.7 * (((h >>> 10) & 1023) / 1023)) * C, q = (px - x) ** 2 + (pz - z) ** 2; if (q < d) { d = q; id = h >>> 20; } } return id; }
-const SIZE: Record<Species, [number, number]> = { stag: [0.7, 1.5], table: [0.6, 1.45], brain: [0.45, 1.5], fan: [0.7, 1.35], tube: [0.6, 1.3], soft: [0.6, 1.3], anemone: [0.7, 1.35], leather: [0.55, 1.15], lettuce: [0.6, 1.5], clam: [0.6, 1.4], whip: [0.7, 1.2], plume: [0.6, 1.1], button: [0.7, 1.5], starry: [0.8, 1.2], shelly: [0.8, 1.2] };
+const SIZE: Record<Species, [number, number]> = { stag: [0.7, 1.5], table: [0.6, 1.45], brain: [0.45, 1.5], fan: [0.7, 1.35], tube: [0.6, 1.3], soft: [0.6, 1.3], anemone: [0.7, 1.35], leather: [0.55, 1.15], lettuce: [0.6, 1.5], clam: [0.6, 1.4], whip: [0.7, 1.2], plume: [0.6, 1.1], button: [0.7, 1.5], weed: [0.5, 1.1], starry: [0.8, 1.2], shelly: [0.8, 1.2] };
 const size = (k: Species, r: Rng) => { const [a, b] = SIZE[k], t = r.next(); return a + (b - a) * t * t; };
 /** Tops of rocks carry tables and thickets, walls carry fans and sponges, hollows soft corals. */
-const TOPS: Species[] = ['table', 'stag', 'brain', 'lettuce', 'leather', 'anemone', 'stag', 'table'], WALLS: Species[] = ['fan', 'lettuce', 'tube', 'soft', 'fan', 'plume', 'whip', 'table'], HOLLOW: Species[] = ['soft', 'tube', 'plume', 'fan'];
+const TOPS: Species[] = ['table', 'stag', 'brain', 'lettuce', 'leather', 'anemone', 'weed', 'table'], WALLS: Species[] = ['fan', 'lettuce', 'tube', 'soft', 'fan', 'plume', 'whip', 'table'], HOLLOW: Species[] = ['soft', 'tube', 'plume', 'fan'];
 
 /** Cover a rock with life. */
 export function dress(out: Plan, rock: Rock, m: RockModel, r: Rng, dens = 1) {

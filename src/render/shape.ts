@@ -31,12 +31,12 @@ export class Shape {
     const k = Math.sqrt(o.k ?? 1), c = this.rgb; this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c[0] * k, c[1] * k, c[2] * k, o.glow ?? 0); this.uv.push(u, v); this.aux.push(this.slot, o.sway ?? 0, o.tip ?? 0, this.pat); this.lay.push(this.surf); return this.pos.length / 3 - 1;
   }
   /** Rounded tube along `pts`. Pairs are start and end values. */
-  tube(pts: V[], r: number[], seg: number, o: { k?: Pair; sway?: Pair; tip?: Pair; glow?: Pair; cap?: boolean; flat?: number } = {}) {
+  tube(pts: V[], r: number[], seg: number, o: { k?: Pair; sway?: Pair; tip?: Pair; glow?: Pair; cap?: boolean; flat?: number; /** the texture runs along the tube (wood) */ grain?: boolean } = {}) {
     const n = pts.length, v0 = this.count; let side: V = [1, 0, 0], len = 0; const uo = (v0 * 0.37) % 5;
     for (let i = 0; i < n; i++) {
       const d = norm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])); if (i === 0) side = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : norm(cross([0, 1, 0], d)); side = norm(add(side, d, -dot(side, d))); const up = cross(d, side); if (i) len += Math.hypot(...sub(pts[i], pts[i - 1]));
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), sl = (r[b] - r[a]) / (Math.hypot(...sub(pts[b], pts[a])) || 1), t = i / (n - 1), q: Look = { k: o.k ? mix(o.k, t) : 1, sway: o.sway ? mix(o.sway, t) : 0, tip: o.tip ? Math.max(0, mix(o.tip, t)) : 0, glow: o.glow ? mix(o.glow, t) : 0 };
-      for (let j = 0; j <= seg; j++) { const w = (j / seg) * TAU, c = Math.cos(w), s = Math.sin(w) * (o.flat ?? 1), m: V = [side[0] * c + up[0] * s, side[1] * c + up[1] * s, side[2] * c + up[2] * s]; this.vert(add(pts[i], m, r[i]), norm(add(m, d, -sl)), (j / seg) * TAU * r[i] + uo, len + uo, q); }
+      for (let j = 0; j <= seg; j++) { const w = (j / seg) * TAU, c = Math.cos(w), s = Math.sin(w) * (o.flat ?? 1), m: V = [side[0] * c + up[0] * s, side[1] * c + up[1] * s, side[2] * c + up[2] * s]; const ua = (j / seg) * TAU * r[i] + uo, ul = len + uo; this.vert(add(pts[i], m, r[i]), norm(add(m, d, -sl)), o.grain ? ul : ua, o.grain ? ua : ul, q); }
       if (i) for (let j = 0; j < seg; j++) { const e = v0 + (i - 1) * (seg + 1) + j, f = e + seg + 1; this.ix.push(e, e + 1, f, e + 1, f + 1, f); }
     }
     if (o.cap !== false) { const d = norm(sub(pts[n - 1], pts[n - 2])), e = this.count - seg - 1, c = this.vert(add(pts[n - 1], d, r[n - 1] * 0.85), d, uo, len + uo, { k: o.k?.[1], sway: o.sway?.[1], tip: o.tip?.[1], glow: o.glow?.[1] }); for (let j = 0; j < seg; j++) this.ix.push(e + j, e + j + 1, c); }
@@ -53,6 +53,18 @@ export class Shape {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = v0 + j * W + i, b = a + 1, c = a + W, d = c + 1; if (o.flip) this.ix.push(a, b, c, b, d, c); else this.ix.push(a, c, b, b, c, d); }
     this.smooth(v0, i0); if (o.wrap) for (let j = 0; j <= nv; j++) { const a = (v0 + j * W) * 3, b = (v0 + j * W + nu) * 3, m = norm([this.nor[a] + this.nor[b], this.nor[a + 1] + this.nor[b + 1], this.nor[a + 2] + this.nor[b + 2]]); for (let q = 0; q < 3; q++) this.nor[a + q] = this.nor[b + q] = m[q]; } return this;
   }
+  /** One triangle, turned so that it faces the way its corners do. */
+  private face(a: number, b: number, c: number) { const { pos: p, nor: n } = this, x = p[b * 3] - p[a * 3], y = p[b * 3 + 1] - p[a * 3 + 1], z = p[b * 3 + 2] - p[a * 3 + 2], q = p[c * 3] - p[a * 3], r = p[c * 3 + 1] - p[a * 3 + 1], s = p[c * 3 + 2] - p[a * 3 + 2], k = (y * s - z * r) * (n[a * 3] + n[b * 3] + n[c * 3]) + (z * q - x * s) * (n[a * 3 + 1] + n[b * 3 + 1] + n[c * 3 + 1]) + (x * r - y * q) * (n[a * 3 + 2] + n[b * 3 + 2] + n[c * 3 + 2]); if (k >= 0) this.ix.push(a, b, c); else this.ix.push(a, c, b); }
+  /** A block with softened edges: middle, two of its directions, half sizes. 44 triangles on 24 corners, 12 triangles if the bevel is 0. */
+  block(o: V, X: V, Y: V, h: V, bevel = 0.03, look?: (p: V) => Look) {
+    const A: V[] = [norm(X), [0, 0, 0], [0, 0, 0]]; A[2] = norm(cross(A[0], Y)); A[1] = cross(A[2], A[0]); const v0 = this.count, b = Math.min(bevel, h[0] * 0.45, h[1] * 0.45, h[2] * 0.45), long = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[1] >= h[2] ? 1 : 2, uo = (v0 * 0.731) % 7, vo = (v0 * 0.377) % 5, id = (d: number, c: number) => v0 + d * 8 + c;
+    for (let d = 0; d < 3; d++) for (let c = 0; c < 8; c++) { const s = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1], q = [0, 1, 2].map((e) => s[e] * (h[e] - (e === d ? 0 : b))); const p = add(add(add(o, A[0], q[0]), A[1], q[1]), A[2], q[2]), m = d === long ? (d + 1) % 3 : 3 - d - long; this.vert(p, [A[d][0] * s[d], A[d][1] * s[d], A[d][2] * s[d]], uo + q[d === long ? (d + 2) % 3 : long], vo + q[m], look?.(p)); }
+    for (let d = 0; d < 3; d++) { const e = 1 << ((d + 1) % 3), f = 1 << ((d + 2) % 3), g = 1 << d; for (const s of [0, g]) { this.face(id(d, s), id(d, s | e), id(d, s | e | f)); this.face(id(d, s), id(d, s | e | f), id(d, s | f)); } if (b > 0) for (const s of [0, e]) for (const t of [0, f]) { const x = (d + 1) % 3, y = (d + 2) % 3, c = s | t; this.face(id(x, c), id(x, c | g), id(y, c | g)); this.face(id(x, c), id(y, c | g), id(y, c)); } } if (b > 0) for (let c = 0; c < 8; c++) this.face(id(0, c), id(1, c), id(2, c)); return this;
+  }
+  /** A beam or board from a to b, `w` wide and `t` thick along `up`. */
+  beam(a: V, b: V, w: number, t: number, up: V = [0, 1, 0], bevel = 0.025, look?: (p: V) => Look) { const d = sub(b, a); return this.block([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], d, Math.abs(dot(norm(d), up)) > 0.96 ? [1, 0, 0] : up, [Math.hypot(...d) / 2, t / 2, w / 2], bevel, look); }
+  /** Turned piece from [radius, height] pairs around the y axis. */
+  lathe(pts: Pair[], seg: number, look?: (p: V, j: number) => Look, bump?: (a: number, j: number) => number, around = Math.max(0.3, pts[0][0])) { const n = pts.length - 1; return this.sheet(seg, n, (u, v) => { const j = Math.round(v * n), a = u * TAU, q = pts[j][0] * (bump ? bump(a, j) : 1); return [Math.cos(a) * q, pts[j][1], Math.sin(a) * q]; }, { wrap: true, look: look && ((u, v) => { const j = Math.round(v * n), a = u * TAU; return look([Math.cos(a), pts[j][1], Math.sin(a)], j); }), uv: (u, v) => [u * TAU * around, pts[Math.round(v * n)][1]] }); }
   /** Normals from the triangles, for everything since vertex v0 / index i0. */
   smooth(v0: number, i0: number) {
     const { pos, nor, ix } = this; for (let i = v0 * 3; i < nor.length; i++) nor[i] = 0;

@@ -14,13 +14,13 @@ import { diveGrowth, diveVents, prepareDives } from './dives';
 /** How far things reach, per quality level: near models, small things, everything (metres), cross-fade, share of plants, floor cells per tile. */
 const REACH = [
   { near: -20, small: 12, far: 30, fade: 2, dens: 0.5, cells: 12 },
-  { near: 9, small: 14, far: 38, fade: 3, dens: 0.66, cells: 24 },
-  { near: 11, small: 19, far: 46, fade: 4, dens: 0.9, cells: 36 },
-  { near: 19, small: 30, far: 60, fade: 5, dens: 1, cells: 36 },
+  { near: 9, small: 14, far: 38, fade: 2, dens: 0.66, cells: 24 },
+  { near: 11, small: 19, far: 46, fade: 2.5, dens: 0.9, cells: 36 },
+  { near: 19, small: 30, far: 60, fade: 3, dens: 1, cells: 36 },
 ];
 type Key = Species | FarShape | RockKind | 'grass' | 'kelp' | 'fKelp';
 type Stand = FarShape | 'fKelp';
-const SPECIES: Species[] = ['stag', 'table', 'brain', 'fan', 'tube', 'soft', 'anemone', 'leather', 'lettuce', 'clam', 'whip', 'plume', 'button', 'starry', 'shelly'];
+const SPECIES: Species[] = ['stag', 'table', 'brain', 'fan', 'tube', 'soft', 'anemone', 'leather', 'lettuce', 'clam', 'whip', 'plume', 'button', 'weed', 'starry', 'shelly'];
 const ROCKS: RockKind[] = ['arch', 'head', 'mound', 'spire', 'boulders'], FARS: Stand[] = ['fBush', 'fPlate', 'fDome', 'fTube', 'fFan', 'fKelp'];
 /** Near corals do not cast shadows themselves: the far model of the same size does it for them, in the shadow pass only, at a tenth of the cost. */
 const CAST = new Set<Key>(ROCKS);
@@ -53,7 +53,7 @@ export class Reef implements Scenery {
   }
   private casts(k: Key) { return this.tier > 0 && CAST.has(k); }
   private make(k: Key) {
-    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? grassGeo(20) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'fFan' ? M.lace : M.solid;
+    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? grassGeo(20) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'weed' || k === 'fFan' ? M.lace : M.solid;
     const add = (g: THREE.BufferGeometry, cap: number): Batch => { const mesh = new THREE.InstancedMesh(g, mat, cap); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; this.group.add(mesh); return { mesh, m: mesh.instanceMatrix.array as Float32Array, c: mesh.instanceColor.array as Float32Array, n: 0, cap }; };
     const b = add(geo, ROOM[k] ?? (rock ? 70 : 220)); b.mesh.castShadow = this.casts(k); this.batch.set(k, b); if ((FARS as Key[]).includes(k)) { b.shade = add(k === 'fKelp' ? kelpGeo(true, CLS.rock) : coralGeo(k as FarShape, CLS.near), k === 'fKelp' ? 320 : 260); b.shade.mesh.castShadow = true; b.shade.mesh.layers.set(1); } this.dirty = true;
   }
@@ -80,7 +80,7 @@ export class Reef implements Scenery {
   private *build(t: TileT, tx: number, tz: number, dist: number): Generator<void, void> {
     let lo = 99, hi = -99; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const y = ground(t.x + (i / 4) * TILE, t.z + (j / 4) * TILE); lo = Math.min(lo, y); hi = Math.max(hi, y); } t.y0 = lo; t.y1 = hi; if (lo > -1) return; yield;
     const p: Plan = yield* plan(tx, tz, model, this.R.dens);
-    for (const [i, d] of DIVES.entries()) if (Math.abs(d.x - t.x - TILE / 2) < 40 && Math.abs(d.z - t.z - TILE / 2) < 40) for (const q of diveGrowth(i)) if (Math.floor(q.x / TILE) === tx && Math.floor(q.z / TILE) === tz) p.plants.push(q);
+    for (const [i, d] of DIVES.entries()) if (Math.abs(d.x - t.x - TILE / 2) < 40 && Math.abs(d.z - t.z - TILE / 2) < 40) { let g = diveGrowth(i); while (!g) { yield; g = diveGrowth(i); } for (const q of g) if (Math.floor(q.x / TILE) === tx && Math.floor(q.z / TILE) === tz) p.plants.push(q); }
     yield* this.floor(t); yield; this.pack(t, p); t.plan = p; t.grown = dist > this.R.far + TILE * 0.3;
   }
   /** Turn the plan into numbers for the graphics card. */

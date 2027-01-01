@@ -78,7 +78,7 @@ vec3 outc(vec3 c){
 vec3 skyAt(vec3 v){ float s=max(dot(v,uSunDir),0.); float up=clamp(v.y,0.,1.); float w=1.-up; w*=w; vec3 h=mix(uFogCol,uFogSun,s*s*(.35+.65*s*s)); return mix(uSkyTop,h,w*w*(.6+.4*w)); }
 /** Haze colour (linear) and amount between the camera and wp. */
 vec4 fogAt(vec3 wp){ vec3 d=wp-uCam; float L=length(d); vec3 v=d/max(L,.01); float s=max(dot(v,uSunDir),0.);
-  if(uFogP.z>.5){ float f=1.-exp(-L*uFogP.x); return vec4(mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.)),f); }
+  if(uFogP.z>.5){ float f=1.-exp(-L*L/(L+5.)*1.08*uFogP.x); return vec4(mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.)),f); }
   float x=L*uFogP.x; return vec4(mix(uFogCol,uFogSun,s*s*(.35+.65*s*s)),1.-exp(-x*sqrt(x))); }
 vec3 lampsAt(vec3 wp,vec3 n){ vec3 l=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d); float r=uLp[i].w; float at=clamp(1.-q/(r*r),0.,1.); if(at>0.) l+=uLc[i]*at*at*(.45+.55*max(dot(n,d)/sqrt(q+.01),0.)); } return l; }
 /** Cheap light for the no-GPU look: no shadows or textures. */
@@ -114,7 +114,7 @@ float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.085
 vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
   vec3 V=normalize(uCam-wp); float nl=dot(n,uSunDir); float sh=cloudLit(wp.xz); if(nl>-.2||trans>0.) sh*=sunLit(wp,trans>0.&&dot(gn,uSunDir)<0.?-gn:gn);
   vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.95+.05,0.,1.); vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84;
-  vec3 wa=vec3(1.); if(wp.y<0.){ float d=min(-wp.y,30.); wa=exp(-d*vec3(.068,.027,.021)); float cf=exp(-d*.06)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.80+cf*caustic(wp)*2.5); amb=amb*mix(wa,vec3(1.),.15)*vec3(.92,1.06,1.16); }
+  vec3 wa=vec3(1.); if(wp.y<0.){ float d=min(-wp.y,30.); wa=exp(-d*vec3(.068,.027,.021)); float cf=exp(-d*.06)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.80+cf*caustic(wp)*2.5); amb=amb*mix(wa,vec3(1.),.15)*vec3(.92,1.06,1.16)+uSunCol*wa*vec3(.10,.105,.10)*(1.-.5*n.y); }
   vec3 l=amb*ao+sun*w*mix(ao,1.,.55)+vec3(uFlash);
   l+=sun*trans*(pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),4.)*.9+clamp(-nl,0.,1.)*.55);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.45*ao; l+=lampsAt(wp,n)*mix(ao,1.,.5); vec3 c=alb*l;
@@ -123,7 +123,7 @@ vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
 /** Everything between the surface and the eye: haze, or water. */
 vec3 veil(vec3 c,vec3 wp){
   vec3 d=wp-uCam; float L=length(d);
-  if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(1.55,.95,.86)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
+  if(uFogP.z>.5){ vec3 T=exp(-L*L/(L+5.)*uFogP.x*vec3(1.6,1.06,.97)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
   if(wp.y<-.02){ float k=L*clamp(-wp.y/max(uCam.y-wp.y,.05),0.,1.); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.11))*(uAmbSky*.55+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.12,.11))); }
   vec4 f=fogAt(wp); return mix(c,f.rgb,f.a); }
 /** One surface texture with its own scale; d1,d2 are the screen derivatives of uv. */
