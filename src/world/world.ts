@@ -3,6 +3,7 @@ import { clamp, hyp, lerp, smooth, TAU, sat } from '../core/math';
 import { DIVES, IslandDef, ISLANDS } from './layout';
 import { setDepthFn, setOpen } from './waves';
 import { Isle, ISLES, loadIsles, Noise, Secret, Sight, Site, Spot, Tools, Woods, Zone } from './isle';
+import { Decor, planFort, planHaven } from './village';
 
 export const CELL = 2;
 export const SEA_FLOOR = -27;
@@ -58,8 +59,8 @@ export class Island {
   readonly def: IslandDef; readonly half: number; readonly n: number; readonly h: Float32Array; readonly pal: Palette;
   readonly id: number; readonly hidden: boolean;
   solids: Solid[] = []; props: Prop[] = []; landmarks: Landmark[] = []; npcs: Npc[] = []; buildings: Building[] = [];
-  /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight. */
-  lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number }[] = [];
+  /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight, `p` how strong (1 if left out). */
+  lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number; p?: number }[] = [];
   /** What makes this island its own, see isle.ts. */
   readonly isle: Isle; sites: Site[] = []; sights: Sight[] = []; spots: Spot[] = []; zones: Zone[] = []; secrets: Secret[] = []; noises: Noise[] = []; private ways: [number, number][][] = [];
   /** Good places to bury things, stash barrels and stand enemies. */
@@ -68,6 +69,8 @@ export class Island {
   plaza = { x: 0, z: 0 };
   path: { x: number; z: number }[] = [];
   flat: { x: number; z: number; r: number; y: number }[] = [];
+  /** Furniture of villages and forts, see village.ts. */
+  decor: Decor[] = [];
   grid = new Map<number, Solid[]>();
   peak = 0;
 
@@ -185,6 +188,7 @@ export class Island {
     const busy: { x: number; z: number; r: number }[] = [];
     for (const b of this.buildings) busy.push({ x: b.x, z: b.z, r: b.kind === 'fort' ? 30 : b.kind === 'dock' ? 10 : 7.5 * b.s });
     if (type === 'haven') busy.push({ x: this.plaza.x, z: this.plaza.z, r: 13 });
+    if (type === 'haven') for (const d of this.decor) if (d.y > 0) busy.push({ x: d.x, z: d.z, r: d.k === 'lamp' ? 0.8 : d.k === 'tower' ? 5 : 2 });
     const free = (x: number, z: number, m: number) => busy.every((b) => d2s(b.x - x, b.z - z) > (b.r + m) * (b.r + m));
     if (this.isle.build) this.isle.build(this, this.tools(rng, busy, free));
     // landmarks used by riddles
@@ -333,8 +337,7 @@ export class Island {
     const hb = { x: D.x + sx * 1.1 + dx * (D.len - 9), z: D.z + sz * 1.1 + dz * (D.len - 9) };
     this.npcs.push({ id: this.id * 10 + 9, role: 'harbour', name: 'Harbourmaster ' + rng.pick(['Crumb', 'Pike', 'Loomis', 'Dray']), x: hb.x, y: D.y, z: hb.z, yaw: Math.atan2(sx, sz) });
     for (let d = 0; d <= 1; d += 0.1) this.path.push({ x: lerp(P.x, D.x, d), z: lerp(P.z, D.z, d) });
-    for (let i = 0; i < 12; i++) { const a = rng.range(0, TAU), q = { x: P.x + Math.cos(a) * rng.range(9, 12), z: P.z + Math.sin(a) * rng.range(9, 12) }; const t = rng.chance(0.5) ? 'crate' : 'barrel'; if (Math.abs((q.x - P.x) * sx + (q.z - P.z) * sz) < 4) continue; this.addProp(t, q.x, q.z, 1, rng, 3.4); this.solids.push(cyl(q.x, q.z, 2, 4.4, 0.55)); }
-    for (let i = 0; i < 7; i++) { const u = rng.range(0.1, 0.8), sd = rng.chance(0.5) ? 1.45 : -1.45, q = { x: D.x + dx * D.len * u + sx * sd, z: D.z + dz * D.len * u + sz * sd }; this.addProp(rng.chance(0.5) ? 'crate' : 'barrel', q.x, q.z, 0.85, rng, D.y); this.solids.push(cyl(q.x, q.z, D.y, D.y + 0.9, 0.45)); }
+    planHaven(this, { box, cyl });
   }
 
   private buildFort(rng: Rng) {
@@ -347,6 +350,7 @@ export class Island {
     wall(-5, 8, 0.6, 6, 8); wall(5, 8, 0.6, 6, 8); wall(0, 14, 5.6, 0.6, 8); wall(-3.4, 2, 2, 0.6, 8); wall(3.4, 2, 2, 0.6, 8);
     for (let i = 0; i < 10; i++) { const a = rng.range(0, TAU), d = rng.range(9, 18), p = { x: this.x + Math.cos(a) * d, z: this.z + Math.sin(a) * d }; this.spawns.push(p); }
     for (const [lx, lz] of [[-17, 12], [16, 15], [-15, -14]] as const) { const p = this.local(this.x, this.z, gate, lx, lz); this.stashes.push({ x: p.x, y, z: p.z, yaw: 0 }); this.solids.push(cyl(p.x, p.z, y - 1, y + 1.05, 0.5)); }
+    planFort(this, { box, cyl }, gate, W, y);
   }
   /** Fort-local to world. */
   fortPoint(lx: number, lz: number) { const b = this.buildings[0]; return this.local(b.x, b.z, b.yaw, lx, lz); }

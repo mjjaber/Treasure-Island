@@ -38,17 +38,18 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   float m=max(c.r,max(c.g,c.b)); vec3 a=film(c), b=c*(film(vec3(m)).r/max(m,1e-4)); c=mix(a,b,.45);
   c=pow(c,vec3(.4545)); c=mix(c,c*c*(3.-2.*c),.16); c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.; gl_FragColor=vec4(c,1.); }`, { tB: { value: null }, tR: { value: null }, uGr: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector3() }, uFogP: G.uFogP, uNight: G.uNight });
   }
+  private size: [number, number] = [0, 0];
   configure(on: boolean, o: PostOpt) {
     this.on = on; const same = o.shadow === this.opt.shadow; this.opt = o; const d = this.mOut.defines; if (o.msaa) delete d.FXAA; else d.FXAA = '1'; if (o.rays) d.RAYS = '1'; else delete d.RAYS; this.mOut.needsUpdate = true;
     if (!on || !same || !o.shadow) { this.shadow?.depthTexture?.dispose(); this.shadow?.dispose(); this.shadow = null; G.uShP.value.y = 0; }
     if (on && o.shadow && !this.shadow) { const t = (this.shadow = new THREE.WebGLRenderTarget(o.shadow, o.shadow, { depthBuffer: true, generateMipmaps: false })); const z = new THREE.DepthTexture(o.shadow, o.shadow, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; t.depthTexture = z; G.uShadow.value = z; }
     if (!this.shadow && !G.uShadow.value) { const z = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; G.uShadow.value = z; }
-    this.frame = 0; if (!on) this.free();
+    this.frame = 0; if (!on) this.free(); else if (this.size[0] && !this.main) this.resize(...this.size);
   }
   private free() { this.main?.dispose(); this.down.forEach((d) => d.dispose()); this.rays?.dispose(); this.rays0?.dispose(); this.main = this.rays = this.rays0 = null; this.down = []; }
   /** w, h in device pixels. */
   resize(w: number, h: number) {
-    this.free(); if (!this.on) return; const H = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const; w = Math.max(8, Math.floor(w)); h = Math.max(8, Math.floor(h));
+    this.size = [w, h]; this.free(); if (!this.on) return; const H = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const; w = Math.max(8, Math.floor(w)); h = Math.max(8, Math.floor(h));
     this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
   }
   private pass(m: THREE.ShaderMaterial, src: THREE.Texture, w: number, h: number, to: THREE.WebGLRenderTarget | null, k = 1) { m.uniforms.tA.value = src; m.uniforms.uPx.value.set(k / w, k / h); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
