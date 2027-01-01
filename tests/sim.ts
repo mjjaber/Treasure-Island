@@ -10,6 +10,7 @@ import { waveHeight } from '../src/world/waves';
 import { Body, stepBody } from '../src/player/physics';
 import { fx, fz, hyp, wrapPi, yawTo } from '../src/core/math';
 import { LOOT } from '../src/render/items';
+import { fishTests } from './fishing';
 
 let pass = 0, fail = 0; const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m); } }; const test = (n: string, f: () => void) => { const a = pass, b = fail, t = performance.now(); try { f(); } catch (e) { fail++; console.log('  ERROR', n, (e as Error).stack); } console.log(`${fail > b ? 'FAIL' : 'ok  '} ${n} (${pass - a} checks, ${Math.round(performance.now() - t)} ms)`); };
 buildWorld(); const V = new THREE.Vector3(); const LV = { map: 1, lamp: 1, tide: 1 };
@@ -43,6 +44,7 @@ test('fort: four waves, warden, vault', () => { const { s, p } = mk(); const f =
 test('kegs explode', () => { const { s, p } = mk(); Object.assign(p, { x: islands[4].digs[0].x, z: islands[4].digs[0].z }); p.y = ground(p.x, p.z); s.dev(['dev', 'item', 'keg', p.x + 2, p.y + 1, p.z]); const k = s.items.find((i) => i.k === 'keg')!; s.act(1, ['light', k.id, 1]); const e = run(s, 1.5); ok(has(e, 'boom') && e.some((q) => q[0] === 'dmg'), 'boom hurts'); });
 test('a person can walk every shore, and swim', () => { let stuck = 0; for (const i of islands) for (let a = 0; a < 6; a++) { const t = (a / 6) * 6.283, b: Body = { x: i.x + Math.cos(t) * i.r * 0.9, y: 0, z: i.z + Math.sin(t) * i.r * 0.9, vx: 0, vy: 0, vz: 0, ground: false }; b.y = ground(b.x, b.z) + 2; for (let k = 0; k < 120; k++) { b.vx = -Math.cos(t) * 4; b.vz = -Math.sin(t) * 4; stepBody(b, 1 / 60, null); } if (!Number.isFinite(b.x + b.y + b.z) || b.y < ground(b.x, b.z) - 0.4) stuck++; } ok(stuck === 0, `${stuck} fell through`); });
 test('an hour at sea with nobody steering stays sane', () => { const { s, p } = mk('brig'); onDeck(s, p); const m = s.mine!; m.anchor = 0; m.anchorDown = false; m.sailT = 0.6; let worst = 0; for (let k = 0; k < 60 * 10 * 4; k++) { if (s.mine) { if (k % 900 === 0) s.mine.wheel = Math.sin(k); s.mine.planks = 9; if (k % 60 === 0) { s.mine.holes = 0; s.mine.water = 0; } } const t = performance.now(); s.step(1 / 10); worst = Math.max(worst, performance.now() - t); s.events.length = 0; } ok(s.ships.every((q) => Number.isFinite(q.x + q.y + q.z + q.yaw + q.v)), 'ships finite'); ok(s.mobs.length < 60 && s.items.length < 90, `mobs ${s.mobs.length} items ${s.items.length}`); ok(worst < 30, `worst step ${worst.toFixed(1)} ms`); });
+fishTests({ ok, test, mk, run, has, onDeck });
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);

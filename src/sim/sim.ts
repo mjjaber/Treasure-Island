@@ -10,6 +10,7 @@ import { BALL_G, BALL_V, bezier, lob, muzzle, tentacle, toLocal, toWorld } from 
 import { Body, restHeight, stepBody } from '../player/physics';
 import { offers, riddle } from './voyages';
 import { LOOT } from '../render/items';
+import { Fishery } from './fishing';
 
 interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; ship: number; team: number; life: number; }
 const V = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(), P4 = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -23,7 +24,8 @@ export class Sim {
   private ai = new Map<number, { wx: number; wz: number; cd: number[]; fix: number; side: number; hunt?: number; keen?: number; bored?: number; }>();
   private stormT = 90; private fogT = 260; private shipT = 150; private krakT = 300; private crabs = 0; private sharkT = 12; private ambushT = 30; private fortWave = 0; private fortT = 0; private stashT = new Map<string, number>(); private bottleT = 5; private flotT = 20; private lost = 0; private krak: { ship: number; t: number; headT: number; over: boolean } | null = null; private bite = new Map<number, number>(); private struck = new Map<number, number>(); private crash = 0; private voyT = 0;
   lastLook: ShipLook = [0, 0, 0, 0]; lastKind: ShipKind = 'cutter'; havenId = 0; crewName = '';
-  quiet = false;
+  quiet = false; fishery = new Fishery(this);
+  constructor() { this.env.almanac = this.r.int(1, 99999); }
   get mine() { return this.ships.find((s) => s.team === 0); }
   id() { return this.nid++; }
   ev(...e: Ev) { this.events.push(e); }
@@ -37,14 +39,14 @@ export class Sim {
   }
   private removeShip(s: ShipS) { for (const i of this.items) if (i.space === s.id && !i.holder) { toWorld(s, i.x, i.y, i.z, V); i.x = V.x; i.z = V.z; i.space = 0; i.fl = true; i.y = 0; } this.mobs = this.mobs.filter((m) => m.space !== s.id); this.ships.splice(this.ships.indexOf(s), 1); this.ai.delete(s.id); if (this.krak?.ship === s.id) this.endKraken(false); }
   join(p: PlayerS) { this.players.set(p.id, p); }
-  leave(id: number) { const p = this.players.get(id); if (!p) return; for (const i of this.items) if (i.holder === id) this.dropAt(i, p.x, p.y, p.z, p.space); this.players.delete(id); }
+  leave(id: number) { const p = this.players.get(id); if (!p) return; for (const i of this.items) if (i.holder === id) this.dropAt(i, p.x, p.y, p.z, p.space); this.players.delete(id); this.fishery.leave(id); }
   /** Player position in world space. */
   wpos(p: { x: number; y: number; z: number; space: number }, o: THREE.Vector3) { const s = p.space ? this.ships.find((q) => q.id === p.space) : undefined; return s ? toWorld(s, p.x, p.y, p.z, o) : o.set(p.x, p.y, p.z); }
   private alive() { return [...this.players.values()].filter((p) => !p.dead); }
 
   // ───────────────────────── actions from players ─────────────────────────
   act(pid: number, a: Act) {
-    const p = this.players.get(pid), s = this.mine; if (!p) return; const n = (i: number) => +a[i];
+    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a)) return; const n = (i: number) => +a[i];
     switch (a[0]) {
       case 'wheel': if (s) s.wheel = clamp(n(1), -1, 1); break;
       case 'sail': if (s) { s.sailT = clamp(n(1), 0, 1); } break;
@@ -64,7 +66,6 @@ export class Sim {
       case 'dig': this.dig(pid, n(1), n(2)); break;
       case 'stash': { const k = `${n(1)}:${n(2)}`, t = this.stashT.get(k) ?? 0; if (t > this.env.t) { this.ev('toast', pid, 'Already emptied. Try again later.'); break; } this.stashT.set(k, this.env.t + 420); const b = this.r.int(4, 9), pl = this.r.int(1, 4), f = this.r.int(1, 3); if (s) { s.balls += b; s.planks += pl; s.food += f; } this.ev('loot', pid, b, pl, f); if (this.r.chance(0.12)) this.spawnItem('crate', p.x, p.y, p.z, 0); break; }
       case 'eat': if (s && s.food > 0) { s.food--; this.ev('ate', pid); } else this.ev('toast', pid, 'No fruit left. Search the painted barrels ashore.'); break;
-      case 'catch': { if (s) s.food += 1; this.ev('rew', n(1), 'tide', 6, a[2] as string); break; }
       case 'voy': { const h = islands[n(1)], o = offers(h, Math.floor(this.env.t / 600), { map: n(3), lamp: n(4), tide: n(5) })[n(2)]; if (o) this.start(o, h); break; }
       case 'unvoy': if (this.voyage) { this.endVoyage(); this.ev('banner', 'Voyage set aside', 'The board has others'); } break;
       case 'ring': this.ring(n(1), n(2), pid); break;

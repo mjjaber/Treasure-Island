@@ -1,26 +1,27 @@
 import { I, ic } from './icons';
+import { el, esc } from './dom';
+import { FishHud } from './fishhud';
 import { Input } from '../core/input';
 import { wrapPi, TAU } from '../core/math';
 export const TOOLS: [string, string][] = [['sword', 'Cutlass'], ['pistol', 'Flintlock'], ['scatter', 'Scattergun'], ['shovel', 'Shovel'], ['spyglass', 'Spyglass'], ['box', 'Squeezebox'], ['rod', 'Fishing rod'], ['fruit', 'Fruit']];
-const el = (h: string) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild as HTMLElement; };
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export { el, esc };
 export class Hud {
-  root = document.getElementById('hud')!; private $: Record<string, HTMLElement> = {}; private cx: CanvasRenderingContext2D; private cache = new Map<string, string>(); onTool: (t: string) => void = () => {}; onBtn: (b: string) => void = () => {}; private hitT = 0; private banT = 0; private vig = document.getElementById('vig')!; private vigV = 0; private tipT = 0; private stMode = '';
+  root = document.getElementById('hud')!; private $: Record<string, HTMLElement> = {}; private cx: CanvasRenderingContext2D; private cache = new Map<string, string>(); onTool: (t: string) => void = () => {}; onBtn: (b: string) => void = () => {}; private hitT = 0; private banT = 0; private vig = document.getElementById('vig')!; private vigV = 0; private tipT = 0; private stMode = ''; /** line tension, bites and the catch card */ fish!: FishHud;
   constructor(private input: Input) {
     this.root.innerHTML = `<canvas id="compass"></canvas><div id="tl"><div class="row"><button class="sq" id="bm" aria-label="Menu">${I.menu}</button><button class="sq" id="bc" aria-label="Crew and invites">${I.crew}</button><button class="sq" id="bp" aria-label="Chart">${I.map}</button><button class="sq" id="bs" aria-label="Call out">${I.talk}</button></div><div class="mates" id="mates"></div><div id="shipst"></div></div>
 <div id="tr"><div id="gold"></div><button id="obj"></button><canvas id="mini" width="224" height="224"></canvas></div><div id="boss" hidden><span></span><div class="bar2"><b></b></div></div><div id="toasts" aria-live="polite"></div><div id="banner"><b></b><span></span></div><div id="chat"></div><div id="x"></div><div id="whl" hidden><i></i></div>
-<div id="vit"><div class="bar2 air" id="air" hidden><b></b></div><div class="bar2" id="hp"><b></b></div><div id="tools">${TOOLS.map(([k, n], i) => `<button data-t="${k}" aria-label="${n}">${I[k]}<s>${i + 1}</s></button>`).join('')}</div></div>
+<div id="vit"><div class="bar2 air" id="air" hidden><b></b></div><div class="bar2" id="hp"><b></b></div><div id="tools">${TOOLS.map(([k, n], i) => `<button data-t="${k}" aria-label="${n}">${I[k]}<s>${i + 1}</s></button>`).join('')}<button id="bk" aria-label="Creel">${I.creel}<s></s></button></div></div>
 <button id="alt" hidden></button><button id="use" hidden><span class="fill"></span><span class="ic"></span><span class="l"></span><kbd>E</kbd></button><div class="pad"><button class="rb" id="bf" aria-label="Use tool"></button><button class="rb" id="bj" aria-label="Jump">${I.jump}</button><button class="rb" id="bd" aria-label="Dive" hidden>${I.down}</button><button class="rb" id="bb" aria-label="Satchel">${I.bag}</button></div><div id="st" hidden></div><div id="say" hidden></div><div id="tip" hidden></div><div id="fps" hidden></div>`;
     for (const e of this.root.querySelectorAll<HTMLElement>('[id]')) this.$[e.id] = e; const c = this.$.compass as HTMLCanvasElement; this.cx = c.getContext('2d')!;
-    input.bind(this.$.bf, 'fire'); input.bind(this.$.bj, 'jump'); input.bind(this.$.bd, 'down'); input.bind(this.$.use, 'use'); input.bind(this.$.alt, 'alt'); for (const b of ['bm', 'bc', 'bp', 'bs', 'obj']) this.$[b].addEventListener('click', () => this.onBtn(b)); this.$.bb.addEventListener('click', () => { this.$.say.hidden = true; this.$.tools.classList.toggle('open'); this.picking(); }); this.$.tools.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest('button')?.dataset.t; if (t) { this.onTool(t); this.$.tools.classList.remove('open'); this.picking(); } });
+    this.fish = new FishHud(this.root); input.bind(this.$.bf, 'fire'); input.bind(this.$.bj, 'jump'); input.bind(this.$.bd, 'down'); input.bind(this.$.use, 'use'); input.bind(this.$.alt, 'alt'); this.$.bk.addEventListener('click', () => { this.$.tools.classList.remove('open'); this.picking(); this.onBtn('bk'); }); for (const b of ['bm', 'bc', 'bp', 'bs', 'obj']) this.$[b].addEventListener('click', () => this.onBtn(b)); this.$.bb.addEventListener('click', () => { this.$.say.hidden = true; this.$.tools.classList.toggle('open'); this.picking(); }); this.$.tools.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest('button')?.dataset.t; if (t) { this.onTool(t); this.$.tools.classList.remove('open'); this.picking(); } });
   }
   /** While a picker is open, tips and banners get out of its way. */
   private picking() { document.body.classList.toggle('pick', this.$.tools.classList.contains('open') || !this.$.say.hidden); }
   show(on: boolean) { this.root.hidden = !on; }
   private set(id: string, html: string) { if (this.cache.get(id) === html) return false; this.cache.set(id, html); this.$[id].innerHTML = html; return true; }
   private vis(id: string, on: boolean) { const e = this.$[id]; if (e.hidden === on) e.hidden = !on; }
-  tool(t: string, locked: Set<string>) { const k = t + [...locked].join(); if (this.cache.get('tool') === k) return; this.cache.set('tool', k); for (const b of this.$.tools.querySelectorAll<HTMLElement>('button')) { b.classList.toggle('sel', b.dataset.t === t); b.hidden = locked.has(b.dataset.t!); } this.$.bf.innerHTML = I[t] ?? I.hand; }
+  /** `icon` is what the big button shows, when that is not simply the tool. */
+  tool(t: string, locked: Set<string>, icon = t) { const k = t + icon + [...locked].join(); if (this.cache.get('tool') === k) return; this.cache.set('tool', k); for (const b of this.$.tools.querySelectorAll<HTMLElement>('button')) { if (!b.dataset.t) continue; b.classList.toggle('sel', b.dataset.t === t); b.hidden = locked.has(b.dataset.t); } this.$.bf.innerHTML = I[icon] ?? I.hand; }
   fireIcon(k: string) { if (this.cache.get('fi') !== k) { this.cache.set('fi', k); this.$.bf.innerHTML = I[k] ?? I.hand; this.cache.delete('tool'); } }
   gold(n: number) { this.set('gold', `${ic('coin')}${n.toLocaleString('en')}`); }
   vitals(hp: number, air: number, swim: boolean) { const h = Math.round(hp); if (this.cache.get('hp') !== '' + h) { this.cache.set('hp', '' + h); (this.$.hp.firstElementChild as HTMLElement).style.transform = `scaleX(${h / 100})`; this.$.hp.classList.toggle('low', h < 35); } this.vis('air', air < 0.995); if (air < 0.995) { (this.$.air.firstElementChild as HTMLElement).style.transform = `scaleX(${air.toFixed(2)})`; this.$.air.classList.toggle('low', air < 0.3); } this.vis('bd', swim); }
@@ -42,6 +43,8 @@ export class Hud {
   fps(t: string) { this.vis('fps', !!t); if (t) this.set('fps', t); }
   hurt(a: number) { this.vigV = Math.min(1, this.vigV + a); }
   sayMenu(items: [string, string, boolean][] | null, pick?: (id: string) => void) { const s = this.$.say; this.$.tools.classList.remove('open'); if (!items || !s.hidden) { s.hidden = true; this.picking(); return; } s.innerHTML = ''; for (const [id, l, em] of items) { const b = el(`<button class="${em ? 'em' : ''}">${esc(l)}</button>`); b.addEventListener('click', () => { s.hidden = true; this.picking(); pick?.(id); }); s.append(b); } s.hidden = false; this.picking(); }
+  /** How many fish are in the creel. */
+  creel(n: number) { const s = this.$.bk.querySelector('s')!, t = n ? String(n) : ''; if (s.textContent !== t) s.textContent = t; }
   live(on: boolean) { this.$.bc.classList.toggle('live', on); }
   update(dt: number, hp: number) { if (this.hitT > 0 && (this.hitT -= dt) <= 0) this.$.x.classList.remove('hit'); if (this.banT > 0 && (this.banT -= dt) <= 0) this.$.banner.classList.remove('on'); if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.$.tip.hidden = true; this.vigV = Math.max(0, this.vigV - dt * 1.3); const v = Math.max(this.vigV, hp < 30 ? 0.45 : 0); const s = v.toFixed(2); if (this.vig.dataset.v !== s) { this.vig.dataset.v = s; this.vig.style.opacity = s; } }
   /** Heading strip with markers for the ship, the voyage and the crew. */

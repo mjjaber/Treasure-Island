@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GB } from './geo';
 import { TAU } from '../core/math';
 import { lantern } from './shipModel';
+import { anyFish, rodGeo } from './rods';
 const cache = new Map<string, THREE.BufferGeometry>();
 function chest(g: GB, wood: number, band: number, glow = 0, gem = 0) {
   g.grad = { y0: -0.3, y1: 0.3, amt: 0.25 }; g.color(wood).box(0, -0.1, 0, 0.72, 0.36, 0.46, 1.06); for (let i = 0; i < 5; i++) { const a0 = (i / 5) * Math.PI, a1 = ((i + 1) / 5) * Math.PI, y = 0.08; const z0 = Math.cos(a0) * 0.25, y0 = y + Math.sin(a0) * 0.2, z1 = Math.cos(a1) * 0.25, y1 = y + Math.sin(a1) * 0.2; g.quad([-0.38, y0, z0], [0.38, y0, z0], [0.38, y1, z1], [-0.38, y1, z1]); g.tri([0.38, y, 0], [0.38, y1, z1], [0.38, y0, z0]); g.tri([-0.38, y, 0], [-0.38, y0, z0], [-0.38, y1, z1]); g.color(band); for (const x of [-0.3, 0.3]) g.quad([x - 0.045, y0 * 1.04 + 0.006, z0 * 1.06], [x + 0.045, y0 * 1.04 + 0.006, z0 * 1.06], [x + 0.045, y1 * 1.04 + 0.006, z1 * 1.06], [x - 0.045, y1 * 1.04 + 0.006, z1 * 1.06]); g.color(wood); }
@@ -13,9 +14,7 @@ const B: Record<string, (g: GB) => void> = {
   scatter: (g) => { g.color(0x6a4a34); g.push(0, -0.04, 0.16, 0, 0.3).box(0, -0.02, 0.06, 0.055, 0.11, 0.32, 0.8).pop(); g.box(0, 0.01, -0.12, 0.055, 0.07, 0.36); g.color(0xc08a48).cyl([0, 0.05, 0.05], [0, 0.05, -0.42], 0.036, 0.036, 8).cyl([0, 0.05, -0.42], [0, 0.05, -0.6], 0.036, 0.095, 9); g.color(0x1a181c).cyl([0, 0.05, -0.598], [0, 0.05, -0.602], 0.08, 0.08, 9); g.color(0x4c4a52).box(0.035, 0.07, 0.01, 0.03, 0.07, 0.06); },
   shovel: (g) => { g.color(0x9a6a40).cyl([0, 0, 0.5], [0, 0, -0.5], 0.022, 0.022, 6).cyl([-0.08, 0, 0.52], [0.08, 0, 0.52], 0.02, 0.02, 5); g.color(0xb8c0c4).box(0, 0, -0.63, 0.2, 0.025, 0.28, 1, 1); g.tri([-0.1, 0.012, -0.77], [0.1, 0.012, -0.77], [0, 0, -0.88]); g.tri([0.1, -0.012, -0.77], [-0.1, -0.012, -0.77], [0, 0, -0.88]); },
   spyglass: (g) => { g.color(0x7a3f34).cyl([0, 0, 0.1], [0, 0, -0.12], 0.034, 0.036, 8); g.color(0xe0b050).cyl([0, 0, -0.1], [0, 0, -0.28], 0.042, 0.046, 8).cyl([0, 0, 0.08], [0, 0, 0.17], 0.03, 0.036, 8); g.color(0x9fe0ea, 0.3).cyl([0, 0, -0.281], [0, 0, -0.283], 0.038, 0.038, 8); },
-  rod: (g) => { g.color(0x8a5c3c).cyl([0, 0, 0.25], [0, 0, -0.1], 0.024, 0.02, 6).cyl([0, 0, -0.1], [0, 0.18, -1.7], 0.016, 0.006, 5); g.color(0xe0b050).push(0, -0.05, -0.03).cyl([-0.03, 0, 0], [0.03, 0, 0], 0.05, 0.05, 8).pop(); },
   fruit: (g) => { g.color(0xff8a4c).ball(0, 0, -0.03, 0.075, 0.07, 0.075, 1); g.color(0xffd060).ball(0, 0.02, -0.05, 0.06, 0.06, 0.065, 1); g.color(0x5a9a48).tri([0, 0.07, -0.03], [0.09, 0.13, -0.03], [0.02, 0.13, 0.02]).tri([0.02, 0.13, 0.02], [0.09, 0.13, -0.03], [0, 0.07, -0.03]); },
-  fish: (g) => { g.color(0x6fb8c8).ball(0, 0, -0.1, 0.05, 0.09, 0.22, 1); g.color(0xf0c060); g.tri([0, 0, 0.09], [0, 0.1, 0.22], [0, -0.1, 0.22]).tri([0, -0.1, 0.22], [0, 0.1, 0.22], [0, 0, 0.09]); g.color(0x22242c); for (const a of [-1, 1]) g.ball(a * 0.04, 0.03, -0.24, 0.015, 0.015, 0.015, 0); },
   plank: (g) => { g.color(0xd8a868).box(0, 0, -0.2, 0.18, 0.04, 1); },
   bucket: (g) => { g.color(0xa87850).lathe([[0, -0.16], [0.12, -0.16], [0.17, 0.12], [0.15, 0.12], [0.1, -0.12], [0, -0.12]], 9); g.color(0x4c4a52).lathe([[0.155, 0.02], [0.17, 0.03], [0.17, 0.07], [0.16, 0.08]], 9); },
   squeezebox: (g) => { for (const a of [-1, 1]) { g.color(0xb8433c).push(a * 0.16, 0, 0, 0, 0, Math.PI / 2).cyl([0, -0.03, 0], [0, 0.03, 0], 0.15, 0.15, 6).pop(); g.color(0xe8c060).push(a * 0.195, 0, 0, 0, 0, Math.PI / 2).cyl([0, -0.01, 0], [0, 0.01, 0], 0.08, 0.08, 6).pop(); } for (let i = 0; i < 6; i++) { g.color(i % 2 ? 0xf3e6c8 : 0x3a3244).push(-0.11 + i * 0.044, 0, 0, 0, 0, Math.PI / 2).cyl([0, -0.021, 0], [0, 0.021, 0], i % 2 ? 0.14 : 0.11, i % 2 ? 0.11 : 0.14, 6).pop(); } },
@@ -36,7 +35,7 @@ const B: Record<string, (g: GB) => void> = {
   marker: (g) => { g.color(0xffc860, 1).cyl([0, 0, 0], [0, 0.5, 0], 0.02, 0.25, 4).cyl([0, 0.5, 0], [0, 0.75, 0], 0.25, 0.02, 4); },
   fuse: (g) => { g.color(0xffc040, 1).ball(0, 0, 0, 0.1, 0.1, 0.1, 0); },
 };
-export const itemGeo = (k: string) => { let g = cache.get(k); if (!g && B[k]) { const b = new GB(); b.jit = 0.03; B[k](b); g = b.build(); cache.set(k, g); } return g ?? null; };
+export const itemGeo = (k: string) => { let g = cache.get(k); if (!g && k === 'rod') cache.set(k, (g = rodGeo(0))); if (!g && k === 'fish') cache.set(k, (g = anyFish())); if (!g && B[k]) { const b = new GB(); b.jit = 0.03; B[k](b); g = b.build(); cache.set(k, g); } return g ?? null; };
 /** What loot is worth and which trader cares. */
 export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'lamp' | 'tide' | 'any' }> = {
   chest0: { name: "Castaway's chest", value: 90, rep: 'map' }, chest1: { name: "Mariner's chest", value: 180, rep: 'map' }, chest2: { name: "Admiral's chest", value: 340, rep: 'map' }, chest3: { name: 'Royal coffer', value: 620, rep: 'map' }, chest4: { name: 'Lightbearer coffer', value: 1300, rep: 'map' },
