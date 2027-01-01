@@ -23,8 +23,8 @@ const shirtFolds = (() => { const a = folds([0.25, 1, 0], 3.6, 15, 3.3), b = bot
 /** Opening at the throat: -: open. */
 const throat = (x: number, y: number, z: number) => Math.max(Math.abs(x + 0.35) - 0.5 - (y - 131.5) * 0.235, 131.5 - y, z + 1.5);
 const stand = (x: number, y: number, z: number) => smax(Math.abs(neckSkin(x, y, z) - 1.0) - 0.28, Math.abs(y - 148.2 - 0.12 * z) - 2.3, 0.2);
-/** The two leaves of the collar, folded down and a little crumpled. */
-const leaf = both((() => { const c = column([[139, 13.5, 11.2, 0, 1.0, 2.1], [143, 11.2, 9.6, 0, 1.2, 2.05], [147, 8.9, 8.6, 0, 1.6, 2], [151, 7.1, 7.6, 0, 1.7, 2]]); return (x, y, z) => { const a = Math.atan2(x, -(z - 1.5)), low = mix(146.2, 140.3, smooth(1.25, 0.5, a)) + 1.3 * bell(a - 0.2, 0.25), d = Math.abs(c(x, y, z) - 0.2 + 0.25 * (noise(x * 0.5, y * 0.4, z * 0.5) - 0.5)) - 0.27; return smax(smax(d, Math.max(low - y, y - 150.6 - 0.1 * z), 0.2), 0.26 + 0.06 * (150 - y) * 0.5 - a, 0.2); }; })());
+/** The collar, folded down and a little crumpled. It is solid from the neck outwards: two thin leaves with air between them would be torn apart when the mesh is made light. */
+const leaf = both((() => { const c = column([[139, 13.5, 11.2, 0, 1.0, 2.1], [143, 11.2, 9.6, 0, 1.2, 2.05], [147, 8.9, 8.6, 0, 1.6, 2], [151, 7.1, 7.6, 0, 1.7, 2]]); return (x, y, z) => { const a = Math.atan2(x, -(z - 1.5)), low = mix(146.2, 140.3, smooth(1.25, 0.5, a)) + 1.3 * bell(a - 0.2, 0.25), d = Math.max(c(x, y, z) - 0.47 + 0.25 * (noise(x * 0.5, y * 0.4, z * 0.5) - 0.5), 0.72 - neckSkin(x, y, z)); return smax(smax(smax(d, y - 150.4 - 0.1 * z, 0.5), low - y, 0.15), 0.26 + 0.06 * (150 - y) * 0.5 - a, 0.2); }; })());
 const shirtSeams = (() => { const f = body; return seam([onto(f, 'front', [[2.6, 133], [1.9, 122], [1.7, 112]], 20), onto(f, 'front', [[-2.0, 133], [-1.9, 122], [-1.7, 112]], 20), onto(f, 'back', [[-16, 140], [0, 138.4], [16, 140]], 26)], { deep: 0.08 }); })();
 export const shirtOuter: Sdf = (x, y, z) => smin(body(x, y, z), neckSkin(x, y, z) - 0.8 + 3 * smooth(147, 151, y), 1.5);
 /** With folds, but without openings or an inside. */

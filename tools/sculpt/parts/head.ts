@@ -25,7 +25,7 @@ const mass = (() => {
   return (x: number, y: number, z: number) => { let d = smin(cran(x, y, z), front(x, y, z), 3); d = smin(d, mid(x, y, z), 3.5); d = smin(d, temple(x, y, z), 2); d = smin(d, cheek(x, y, z), 2.2); d = smin(d, fill(x, y, z), 2); d = smin(d, smin(ramus(x, y, z), jaw(x, y, z), 1.5), 2.4); d = smin(d, floor(x, y, z), 2); return smin(d, chin(x, y, z), 2.2); };
 })();
 const neck = (() => { const c = rod(p(0, -5, -1.2), p(0, -19, -2.2), 4.7, 5.4), m = rod(p(5.4, -4.5, -1.6), p(1.3, -20.5, 3.0), 1.0, 1.0), nape = rod(p(2.0, -3, -5.4), p(3.2, -18, -5.2), 2.0, 2.8), trap = rod(p(3, -13, -5.5), p(12, -21.5, -3.2), 2.2, 2.4), chest = egg(p(0, -30, 0.6), [17, 11.5, 9.6]), clav = rod(p(1.6, -20.7, 4.8), p(10, -20.6, 0.2), 0.6, 0.35), apple = egg(p(0, -13.4, 2.7), [1.0, 1.6, 1.0]); return (x: number, y: number, z: number) => { let d = smin(c(x, y, z), nape(x, y, z), 2.5); d = smin(d, trap(x, y, z), 3); d = smin(d, chest(x, y, z), 3); d = smin(d, m(x, y, z), 2.4); d = smin(d, apple(x, y, z), 2); return smin(d, clav(x, y, z), 2.2); }; })();
-const nose = (() => { const br = rod(p(0, 1.5, 8.3), p(0, -2.4, 10.55), 0.5, 0.75), hump = egg(p(0, -0.95, 9.75), [0.62, 1.15, 0.6]), tip = egg(p(0, -2.95, 10.95), [1.05, 0.93, 1.02]), wing = egg(p(1.18, -3.35, 9.9), [0.7, 0.7, 1.15], turn(0.12, 0.42, 0)), root = egg(p(0, -2.7, 8.5), [1.62, 2.4, 1.6]), side = rod(p(0.42, 2.4, 7.9), p(0.92, -2.5, 9.85), 0.42, 0.8), hole = egg(p(0.6, -4.12, 10.2), [0.33, 0.42, 0.56], turn(0, 0.35, 0.25)); return { f: ((x, y, z) => { let d = smin(br(x, y, z), side(x, y, z), 1.1); d = smin(d, hump(x, y, z), 0.9); d = smin(d, root(x, y, z), 1.5); d = smin(d, tip(x, y, z), 0.85); return smin(d, wing(x, y, z), 0.42); }) as Sdf, hole }; })();
+const nose = (() => { const br = rod(p(0, 1.5, 8.3), p(0, -2.4, 10.55), 0.5, 0.75), hump = egg(p(0, -0.95, 9.75), [0.62, 1.15, 0.6]), tip = egg(p(0, -2.95, 10.95), [1.0, 0.9, 1.0]), wing = egg(p(1.24, -3.3, 9.85), [0.66, 0.74, 1.05], turn(0.12, 0.42, 0)), root = egg(p(0, -2.7, 8.5), [1.5, 2.4, 1.6]), side = rod(p(0.36, 2.4, 7.9), p(0.78, -2.5, 9.85), 0.4, 0.68), post = rod(p(0, -3.4, 11.05), p(0, -4.0, 9.8), 0.34, 0.36), hole = egg(p(0.62, -4.08, 10.15), [0.34, 0.42, 0.6], turn(0, 0.35, 0.25)); return { f: ((x, y, z) => { let d = smin(br(x, y, z), side(x, y, z), 1.1); d = smin(d, hump(x, y, z), 0.9); d = smin(d, root(x, y, z), 1.5); d = smin(d, tip(x, y, z), 0.85); d = smin(d, wing(x, y, z), 0.32); return smin(d, post(x, y, z), 0.4); }) as Sdf, hole }; })();
 const mouthY = (x: number) => -6.5 + 0.075 * x * x - 0.1 * bell(x, 0.6); // corners a little up: a resting smile
 const MOUTH = 3.0;
 /** The mouth is sculpted a little open, so that the lips are really two; the rest pose shuts it (`shut` of the joints in wardrobe.ts). Half the opening: */
@@ -46,8 +46,8 @@ const age = lines([
   { p: [p(0, -4.75, 10.2), p(0, -5.75, 10.2)], w: 0.42, h: 0.14, fade: [0.6, 1, 0.8] }, // above the lip
 ]);
 
-const socket = egg(p(3.15, 0.1, 9.75), [2.35, 1.5, 1.75], turn(0, 0.3, 0)), browBone = rod(p(0, 2.25, 8.75), p(5.0, 2.65, 6.95), 0.85, 0.95), muzzleEgg = egg(p(0, -6.5, 6.9), [3.3, 3.1, 2.7]), caruncle = egg(p(1.9, -0.2, 8.1), [0.45, 0.36, 0.55]), roomEgg = egg(p(0, -6.95, 6.9), [2.5, 1.5, 1.7]), dimple = egg(p(3.4, -4.4, 6.9), [1.9, 1.9, 1.6]);
-/** For the light mesh the nostrils are only dents: dark holes need paint, not triangles. */
+const socket = egg(p(3.15, 0.1, 9.75), [2.35, 1.5, 1.75], turn(0, 0.3, 0)), browBone = rod(p(0, 2.25, 8.75), p(5.0, 2.65, 6.95), 0.85, 0.95), muzzleEgg = egg(p(0, -6.5, 6.9), [3.3, 3.1, 2.7]), caruncle = egg(p(1.78, -0.24, 8.0), [0.4, 0.3, 0.5]), roomEgg = egg(p(0, -6.95, 6.9), [2.5, 1.5, 1.7]), dimple = egg(p(3.4, -4.4, 6.9), [1.9, 1.9, 1.6]);
+/** The light mesh has no nostrils at all: dark holes need paint, not triangles. */
 let shallow = false;
 /** Skin of head and neck for one side; `x` is never negative. */
 function face(x: number, y: number, z: number) {
@@ -56,10 +56,10 @@ function face(x: number, y: number, z: number) {
   d = smax(d, -socket(x, y, z), 1.5); // sockets
   d = smin(d, nose.f(x, y, z), 1.1);
   // lids wrap the eyeball
-  const ex = x - EYE[0], ey = y, ef = f - EYE[2], er = Math.sqrt(ex * ex + ey * ey + ef * ef); if (er < 5) { const a = Math.atan2(ex, ef), e = Math.asin(Math.max(-1, Math.min(1, ey / (er || 1)))), top = lidTop(a), low = lidLow(a), crease = bump(e - top - 0.34, 0.17) * 0.17 * smooth(1.3, 0.5, Math.abs(a)), lid = er - (EYE_R + 0.3 + 0.05 * bell(e - top - 0.1, 0.12) * (e > 0 ? 1 : 0) + 0.04 * bell(e - low + 0.08, 0.1)); d = smin(d, lid, 1.1) + crease; const open = Math.max(e - top, low - e, (a - A1) * 0.6, (A0 - a) * 0.6) * er; d = smax(d, -Math.max(open, er - EYE_R - 0.3 - 0.65 * smooth(A0, A0 + 0.5, a) * smooth(A1, A1 - 0.4, a), -(ef + 0.2)), 0.1); d = Math.max(d, -(er - EYE_R - 0.02)); d = smin(d, caruncle(x, y, z), 0.15); }
+  const ex = x - EYE[0], ey = y, ef = f - EYE[2], er = Math.sqrt(ex * ex + ey * ey + ef * ef); if (er < 5) { const a = Math.atan2(ex, ef), e = Math.asin(Math.max(-1, Math.min(1, ey / (er || 1)))), top = lidTop(a), low = lidLow(a), crease = bump(e - top - 0.34, 0.17) * 0.17 * smooth(1.3, 0.5, Math.abs(a)) * smooth(0.5, 1.5, x), lid = er - (EYE_R + 0.3 + 0.05 * bell(e - top - 0.1, 0.12) * (e > 0 ? 1 : 0) + 0.04 * bell(e - low + 0.08, 0.1)); d = smin(d, lid, 1.1) + crease; const open = Math.max(e - top, low - e, (a - A1) * 0.6, (A0 - a) * 0.6) * er; d = smax(d, -Math.max(open, er - EYE_R - 0.3 - 0.65 * smooth(A0, A0 + 0.5, a) * smooth(A1, A1 - 0.4, a), -(ef + 0.2)), 0.1); d = Math.max(d, -(er - EYE_R - 0.02)); d = smin(d, caruncle(x, y, z), 0.15); }
   // mouth: lips, the line between them, and the room behind it
   if (y < -4 && y > -11) { const ly = mouthY(x); d = smin(d, lips.up(x, y, z), 0.35); d = smin(d, lips.lo(x, y, z), 0.35); d += 0.2 * bump(y + 8.45, 0.75) * smooth(2.6, 0.6, x) * smooth(7.5, 9, f); const gap = Math.max(Math.abs(y - ly) - gapAt(x) - 0.02 - 0.15 * smooth(9.4, 8.4, f) * smooth(MOUTH, 2, x), x - MOUTH, 7.2 - f), room = roomEgg(x, y, z); d = smax(d, -Math.min(gap, room), 0.07); }
-  d = smax(d, -nose.hole(x, y, z) - (shallow ? 0.24 : 0), 0.22); d = smin(d, dimple(x, y, z), 2.0);
+  if (!shallow) d = smax(d, -nose.hole(x, y, z), 0.22); d = smin(d, dimple(x, y, z), 2.0);
   return d + age(x, y, z);
 }
 
@@ -91,7 +91,8 @@ export function headA(): Part {
   return {
     name: 'head.a', hull: headHull, lo: [-19, 128, -15], hi: [19, 181, 13], cell: 0.13, tris: [3000, 800, 280], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
     layers: [{ f: headSkin, paint: (o, X, Y, Z, n) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; paintSkin(o, x, y, f, n); } }, { f: scale(brows), paint: (o) => { o.c = 1; o.shade = 0.8; } }],
-    charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (x, y) => y > (Math.abs(x) < 8 ? 129.5 : 141), focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return f < 2 ? 0.5 : 1 + 2.0 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 1.5 * bell(Math.hypot(x - 2.9, y + 6.3), 0.9) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
+    charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (x, y) => y > (Math.abs(x) < 8 ? 129.5 : 141), under: { 'hair.short': (x, y, z) => Math.max(1 - inHair(x, y, z), Math.abs(x) > 8.4 && y < EYE_Y + 3.4 ? 1 : -9) },
+    focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return inHair(X, Y, Z) > 1 ? 0.15 : y < -13.5 ? 0.35 : f < 2 ? 0.5 : 1 + 2.0 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 1.5 * bell(Math.hypot(x - 2.9, y + 6.3), 0.9) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
   };
 }
 function paintSkin(o: { b: number; c: number; d: number; shade: number; gloss: number; deep: number }, x: number, y: number, f: number, _n: V3) {
@@ -100,15 +101,16 @@ function paintSkin(o: { b: number; c: number; d: number; shade: number; gloss: n
   let r = 0.14 * fl; r += 0.34 * bell(Math.hypot(x - 4.4, (y + 2.7) * 1.1), 2.0) * front; r += 0.42 * bell(Math.hypot(x, y + 3.3, f - 11.4), 1.6); r += 0.45 * smooth(6.9, 8.2, x) * smooth(-6, -3, y) * smooth(4, 2, Math.abs(y + 1)); r += 0.13 * bell(y + 10.2, 1.4) * bell(x, 2) * front; r += 0.08 * bell(Math.hypot(x - 3.3, y + 1.1), 1.3) * front;
   // freckles and sun spots over nose, cheeks and forehead
   { const m = bell(Math.hypot(x - 2.4, (y + 2.0) * 1.2), 2.5) + 0.35 * smooth(2, 5, y); if (m > 0.05) r += 0.5 * specks(x, y, f, 0.55, 0.55) * m * front; }
+  r = Math.max(r, 0.7 * smooth(0.12, -0.02, caruncle(x, y, -f))); /* the wet corner of the eye */
   const inside = f < 9.05 - 0.15 * x * x && y > -8.8 && y < -5.3 && x < 2.7 && f > 4 ? 1 : 0; r = Math.max(r, lip * 0.6, inside);
   // three days without a razor
   const beard = smooth(-4.2, -6.1, y) * smooth(-13.5, -12, y) * smooth(0.5, 2.5, f) * (1 - lip) * smooth(2.0, 3.6, x * 0.6 + Math.max(0, -7.6 - y) * 2), sides = smooth(-1, -4, y) * bell(x - 6.5, 1.0) * smooth(0, 1.5, f) * smooth(6, 4, f), up = bell(y + 5.35, 0.65) * smooth(3, 2.2, x) * front; o.c = sat(Math.max(beard, sides, up * 0.9) * (0.24 + 0.34 * (noise(x * 8, y * 8, f * 8) - 0.45)));
   // brows fade into the skin; lashes line the lids
-  if (f > 5) { const w = browW(x), e = w > 0.02 ? Math.abs(y - browY(x)) / w : 9; o.c = Math.max(o.c, smooth(1.25, 0.5, e) * 0.62); const ex = x - EYE[0], ef = f - EYE[2], er = Math.hypot(ex, y, ef); if (er < EYE_R + 0.6 && ef > 0) { const a = Math.atan2(ex, ef), q = Math.asin(Math.max(-1, Math.min(1, y / er))), t = q - lidTop(a), l = lidLow(a) - q, on = smooth(A0 - 0.02, A0 + 0.15, a) * smooth(A1 + 0.16, A1 - 0.02, a); o.c = Math.max(o.c, 0.9 * smooth(0.075, 0.02, t) * (t > -0.12 ? 1 : 0) * on, 0.3 * smooth(0.06, 0.01, l) * (l > -0.1 ? 1 : 0) * on); if (l > -0.1 && l < 0.1) r = Math.max(r, 0.5 * (1 - Math.abs(l) * 10)); } }
+  if (f > 5) { const w = browW(x), e = w > 0.02 ? Math.abs(y - browY(x)) / w : 9; o.c = Math.max(o.c, smooth(1.2, 0.6, e) * 0.9); const ex = x - EYE[0], ef = f - EYE[2], er = Math.hypot(ex, y, ef); if (er < EYE_R + 0.6 && ef > 0) { const a = Math.atan2(ex, ef), q = Math.asin(Math.max(-1, Math.min(1, y / er))), t = q - lidTop(a), l = lidLow(a) - q, on = smooth(A0 + 0.08, A0 + 0.3, a) * smooth(A1 + 0.16, A1 - 0.02, a); o.c = Math.max(o.c, 0.9 * smooth(0.075, 0.02, t) * (t > -0.12 ? 1 : 0) * on, 0.3 * smooth(0.06, 0.01, l) * (l > -0.1 ? 1 : 0) * on); if (l > -0.1 && l < 0.1) r = Math.max(r, 0.5 * (1 - Math.abs(l) * 10)); } }
   // the scalp is dark where hair grows, so a parting or a cropped head never looks like a wig
   { const h = inHair(x * HEAD_K, y * HEAD_K + EYE_Y, -f * HEAD_K) + 0.5 * (noise(x * 2.2, y * 2.2, f * 2.2) - 0.5); o.c = Math.max(o.c, 0.85 * smooth(-0.35, 0.5, h)); }
-  const nostril = smooth(0.16, -0.12, nose.hole(x, y, -f)); r = Math.max(r, 0.8 * nostril);
-  o.b = sat(r) * (1 - o.c); o.shade = (0.95 + 0.12 * fl - 0.1 * smooth(0.72, 0.85, spot) * front * smooth(-5, -2, y)) * (1 - 0.25 * o.deep); if (inside) o.shade = 0.35; o.shade *= 1 - 0.72 * nostril; o.shade *= 1 - 0.5 * smooth(gapAt(x) + 0.16, gapAt(x), Math.abs(y - mouthY(x))) * smooth(MOUTH + 0.25, MOUTH - 0.1, x) * smooth(7, 8, f); o.gloss = 0.34 + 0.34 * bell(x, 1.5) * front * (y > -4.5 ? 1 : 0) + 0.12 * bell(Math.hypot(x - 4.2, y + 2), 1.4) * front + lip * 0.3;
+  const nostril = smooth(0.24, 0.0, nose.hole(x, y, -f)); r = Math.max(r, 0.8 * nostril);
+  o.b = sat(r) * (1 - o.c); o.shade = (0.95 + 0.12 * fl - 0.1 * smooth(0.72, 0.85, spot) * front * smooth(-5, -2, y)) * (1 - 0.25 * o.deep); if (inside) o.shade = 0.35; o.shade *= 1 - 0.8 * nostril; o.shade *= 1 - 0.5 * smooth(gapAt(x) + 0.16, gapAt(x), Math.abs(y - mouthY(x))) * smooth(MOUTH + 0.25, MOUTH - 0.1, x) * smooth(7, 8, f); o.gloss = nostril > 0.3 ? 0 : 0.34 + 0.34 * bell(x, 1.5) * front * (y > -4.5 ? 1 : 0) + 0.12 * bell(Math.hypot(x - 4.2, y + 2), 1.4) * front + lip * 0.3; o.gloss *= 1 - 0.95 * o.c; /* hair drawn on the skin must not shine like skin */
 }
 /** Which bones a place on the head follows. Jaw and lids are cut apart at the mouth and at the eyes, and fade out softly elsewhere. */
 function bindHead(X: number, Y: number, Z: number): [number, number, number] {
