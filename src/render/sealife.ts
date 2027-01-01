@@ -46,6 +46,7 @@ export class SeaLife implements Scenery {
   roam = new Roamers(); bottom = new Bottom();
   constructor() { this.group.add(this.roam.group, this.bottom.group); }
 
+  /** Models still to be made. */ get busy() { return this.todo.length > 0; }
   setTier(tier: number, T: Tier) {
     this.todo = [...SCHOOLS.filter((s) => tier || s.k.n > 60).map((s) => () => School.model(s.k)), ...Roamers.kinds(tier).map((k) => () => beastGeo(k)), ...(tier ? [...LOCALS.map((i) => () => speciesMid(i)), ...BOTTOM.map((k) => () => beastGeo(k)), denGeo] : []), ...enemyModels]; this.warmT = 3;
     this.roam.setTier(tier); this.bottom.setTier(tier); this.tier = tier; this.dens = tier === 0 ? 0.14 : T.density; this.slots = [2, 4, 5, 6][tier]; this.maxLocal = [0, 14, 28, 40][tier];

@@ -1,4 +1,5 @@
 /** Headless checks of the whole simulation. Runs in Node in a few seconds. */
+import { drawTests } from './draw';
 import * as THREE from 'three';
 import { buildWorld, ground, islands, nearestIsland } from '../src/world/world';
 import { DIVES, INKWELL, MAWS, WORLD_R } from '../src/world/layout';
@@ -75,5 +76,6 @@ fishTests({ ok, test, mk, run, has, onDeck }); isleTests({ ok, test }); deepTest
 rulesTests({ ok, test, mk, run, onDeck });
 test('loot slides about in a storm but never leaves the ship', () => { const { s } = mk('brig'); const m = s.mine!; Object.assign(m, { x: -510, z: 870, anchor: 0, anchorDown: false, sailT: 0.6 }); s.dev(['dev', 'storm']); const sp = spec(m), L = [s.spawnItem('chest2', 1, sp.deckY + 0.3, 2, m.id), s.spawnItem('crate', -1, sp.holdY + 0.3, 0, m.id), s.spawnItem('keg', 0, sp.qdY + 0.3, sp.L / 2 - 2, m.id)]; const from = L.map((i) => [i.x, i.z]), low = L.map((i) => i.y); let most = 0, bad = 0, drop = 0; run(s, 60, () => { m.sink = 0; m.water = 0; for (const [k, i] of L.entries()) { most = Math.max(most, Math.hypot(i.x - from[k][0], i.z - from[k][1])); if (Math.abs(i.x) > sp.B / 2 || Math.abs(i.z) > sp.L / 2) bad++; drop = Math.max(drop, low[k] - i.y); } return false; }); ok(!bad, 'inside the rails'); ok(most > 0.6, `slid ${most.toFixed(1)} m`); ok(L.every((i) => s.items.includes(i) && i.space === m.id), 'still aboard'); void drop; });
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
+drawTests({ ok, test, mk, run });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);

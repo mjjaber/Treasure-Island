@@ -50,7 +50,7 @@ class Batch {
  */
 export class PropsView {
   group = new THREE.Group(); density = 1; lodD = 52; maxD = 600;
-  private batches: Batch[] = []; private by = new Map<PropType, Batch[]>(); private patches = new Map<Island, Map<PropType, Patch>>(); private far = new Map<Island, THREE.Mesh>(); private farBand = new THREE.Vector4(); private geo = new Map<string, THREE.InstancedBufferGeometry>(); private farM: THREE.ShaderMaterial;
+  private batches: Batch[] = []; private spent: THREE.Material[] = []; private by = new Map<PropType, Batch[]>(); private patches = new Map<Island, Map<PropType, Patch>>(); private far = new Map<Island, THREE.Mesh>(); private farBand = new THREE.Vector4(); private geo = new Map<string, THREE.InstancedBufferGeometry>(); private farM: THREE.ShaderMaterial;
   private grass = new Grass(); private air = new Ambience(); private lx = 1e9; private lz = 1e9; private lyaw = 99; private lfov = 0; private lt = 0; private shR = 0; private tier = ''; /** work still to be done: pictures are painted and models built over the first frames of the game, not all at once */ private todo: Iterator<void> | null = null; private late = false;
   constructor() {
     this.farM = farMat(this.farBand); this.group.add(this.grass.group, this.air.group);
@@ -65,7 +65,7 @@ export class PropsView {
     if (!FU.uLeaf.value || FU.uLeafN.value < size) { const t = yield* paintLeaves(size); FU.uLeaf.value?.dispose(); FU.uLeaf.value = t; FU.uLeafN.value = size; yield; } if (look.hi && (G.uTurf.value.image as { width: number }).width < 2) G.uTurf.value = yield* paintTurf(512);
     for (const t of TYPES) for (const lo of [true, false]) { const s = SPEC[t]; if (lo ? s.near : look.hi || !s.near || t.startsWith('bush')) { this.model(t, lo); yield; } }
     // from here on in one go, so that changing the level never shows a half-empty island
-    for (const b of this.batches) { b.mesh.removeFromParent(); Batch.free(b.mesh.geometry); const m = b.mesh.material as THREE.ShaderMaterial; (m.userData.depth as THREE.Material | undefined)?.dispose(); m.dispose(); } this.batches.length = 0; this.by.clear(); this.shR = look.hi ? (k < 0.8 ? 34 : k > 1.2 ? 62 : 46) : 0;
+    for (const m of this.spent) m.dispose(); this.spent = this.batches.map((b) => b.mesh.material as THREE.Material); /* kept until the next change: with the last material of a kind its shaders would go too, and the new ones have not been drawn yet */ for (const b of this.batches) { b.mesh.removeFromParent(); Batch.free(b.mesh.geometry); } this.batches.length = 0; this.by.clear(); this.shR = look.hi ? (k < 0.8 ? 34 : k > 1.2 ? 62 : 46) : 0;
     const add = (b: Batch, x: number, y: number, z: number, w: number) => { b.band.set(x, y, z, w); b.lo = Math.max(0, x); b.hi = w; };
     for (const t of TYPES) {
       const s = SPEC[t], near = look.hi ? s.near * k : t.startsWith('bush') ? 9 : 0, end = Math.min(s.end * far, this.maxD * 1.2);
@@ -119,4 +119,5 @@ export class PropsView {
     for (const b of this.batches) b.flush();
   }
   invalidate() { this.lx = 1e9; }
+  /** Models and pictures still to be made. */ get busy() { return !!this.todo || !FU.uFarA.value; }
 }

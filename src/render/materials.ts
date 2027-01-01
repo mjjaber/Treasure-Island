@@ -155,8 +155,16 @@ export type Kind = 'base' | 'sway' | 'rig' | 'sail' | 'fish' | 'tentacle' | 'ter
 const mats: THREE.ShaderMaterial[] = [];
 /** What the current quality level switches on in every shader. */
 export const look = { hi: false, soft: false, detail: true, nl: 4 };
-const flags = (d: Record<string, unknown>) => { const s = (k: string, on: boolean, v = '1') => { if (on) d[k] = v; else delete d[k]; }; s('HI', look.hi); s('SOFT', look.hi && look.soft); s('DETAIL', look.detail); s('NL', look.nl !== 4, String(look.nl)); };
+export type Look = typeof look;
+/** Always in the same order: three.js finds a finished program again by it. */
+const flags = (d: Record<string, unknown>) => { const s = (k: string, on: boolean, v = '1') => { delete d[k]; if (on) d[k] = v; }; s('HI', look.hi); s('SOFT', look.hi && look.soft); s('DETAIL', look.detail); s('NL', look.nl !== 4, String(look.nl)); };
 export function setLook(o: Partial<typeof look>) { Object.assign(look, o); for (const m of mats) for (const q of [m, m.userData.depth as THREE.ShaderMaterial | undefined]) if (q) { flags(q.defines); q.needsUpdate = true; } }
+/** Every material that follows the look, the ones for the shadow pass too. */
+export const followers = () => new Set(mats.flatMap((m) => (m.userData.depth ? [m, m.userData.depth as THREE.ShaderMaterial] : [m])));
+/** False once it has been thrown away. */
+export const follows = (m: THREE.ShaderMaterial) => mats.includes(m);
+/** Runs `f` while `m` wears another look, then gives it back its own. Programs made in `f` stay with the material, next to the ones in use (see ahead.ts). */
+export function tryOn(m: THREE.ShaderMaterial, o: Look, f: () => void) { const was = { ...look }; Object.assign(look, o); flags(m.defines); try { f(); } finally { Object.assign(look, was); flags(m.defines); m.needsUpdate = true; } }
 const keep = (m: THREE.ShaderMaterial) => { mats.push(m); m.addEventListener('dispose', () => { const i = mats.indexOf(m); if (i >= 0) mats.splice(i, 1); (m.userData.depth as THREE.Material | undefined)?.dispose(); }); };
 /** A hand-written material that follows the quality level (defines HI, SOFT, DETAIL) and shares the world uniforms. Begin both shaders with LIGHT_GLSL, and the fragment shader with SHADE_GLSL too if it lights surfaces. */
 export function rawMat(o: THREE.ShaderMaterialParameters) { const m = new THREE.ShaderMaterial({ ...o, uniforms: { ...G, ...(o.uniforms ?? {}) } as never, defines: { ...(o.defines ?? {}) } }); flags(m.defines); keep(m); return m; }

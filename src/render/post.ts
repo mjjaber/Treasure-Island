@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G } from './materials';
+import { Pin } from './pin';
 /** Turns the 3D scene into the finished picture: sun shadow map, HDR target, glow, sun rays, colour grading. */
 const QUAD = 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 export interface PostOpt { shadow: number; radius: number; msaa: number; rays: boolean; every: number; }
@@ -39,8 +40,11 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   c=pow(c,vec3(.4545)); c=mix(c,c*c*(3.-2.*c),.16); c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.; gl_FragColor=vec4(c,1.); }`, { tB: { value: null }, tR: { value: null }, uGr: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector3() }, uFogP: G.uFogP, uNight: G.uNight });
   }
   private size: [number, number] = [0, 0];
+  private finish(o: PostOpt) { const d = this.mOut.defines; if (o.msaa) delete d.FXAA; else d.FXAA = '1'; if (o.rays) d.RAYS = '1'; else delete d.RAYS; this.mOut.needsUpdate = true; }
+  /** Compile the finishing passes as they will be with other settings. */
+  ahead(o: PostOpt) { const was = this.quad.material; this.finish(o); for (const m of [this.mBright, this.mDown, this.mUp, this.mOut, ...(o.rays ? [this.mRays] : [])]) { this.quad.material = m; this.r.compile(this.scene, this.cam); } this.finish(this.opt); this.quad.material = was; }
   configure(on: boolean, o: PostOpt) {
-    this.on = on; const same = o.shadow === this.opt.shadow; this.opt = o; const d = this.mOut.defines; if (o.msaa) delete d.FXAA; else d.FXAA = '1'; if (o.rays) d.RAYS = '1'; else delete d.RAYS; this.mOut.needsUpdate = true;
+    this.on = on; const same = o.shadow === this.opt.shadow; this.opt = o; this.finish(o);
     if (!on || !same || !o.shadow) { this.shadow?.depthTexture?.dispose(); this.shadow?.dispose(); this.shadow = null; G.uShP.value.y = 0; }
     if (on && o.shadow && !this.shadow) { const t = (this.shadow = new THREE.WebGLRenderTarget(o.shadow, o.shadow, { depthBuffer: true, generateMipmaps: false })); const z = new THREE.DepthTexture(o.shadow, o.shadow, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; t.depthTexture = z; G.uShadow.value = z; }
     if (!this.shadow && !G.uShadow.value) { const z = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; G.uShadow.value = z; }
@@ -50,7 +54,7 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   /** w, h in device pixels. */
   resize(w: number, h: number) {
     this.size = [w, h]; this.free(); if (!this.on) return; const H = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const; w = Math.max(8, Math.floor(w)); h = Math.max(8, Math.floor(h));
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, resolveDepthBuffer: false, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
   }
   private pass(m: THREE.ShaderMaterial, src: THREE.Texture, w: number, h: number, to: THREE.WebGLRenderTarget | null, k = 1) { m.uniforms.tA.value = src; m.uniforms.uPx.value.set(k / w, k / h); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** Draw everything marked castShadow as seen from the sun. */
@@ -59,7 +63,7 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     this.R.set(sun.z, 0, -sun.x).normalize(); this.U.crossVectors(sun, this.R); const a = Math.round((fx * this.R.x + fy * this.R.y + fz * this.R.z) / tx) * tx, b = Math.round((fx * this.U.x + fy * this.U.y + fz * this.U.z) / tx) * tx, c = fx * sun.x + fy * sun.y + fz * sun.z + 190; L.position.set(0, 0, 0).addScaledVector(this.R, a).addScaledVector(this.U, b).addScaledVector(sun, c);
     L.up.copy(this.U); L.lookAt(this.v.copy(L.position).sub(sun)); L.left = -half; L.right = half; L.top = half; L.bottom = -half; L.near = 1; L.far = 380; L.updateProjectionMatrix(); L.updateMatrixWorld(); L.matrixWorldInverse.copy(L.matrixWorld).invert();
     const W = this.swap; W.length = 0; scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.castShadow && m.isMesh) { const d = (m.material as THREE.Material).userData.depth as THREE.Material | undefined; if (d) { W.push({ m, mat: m.material as THREE.Material }); m.material = d; m.layers.enable(1); } } });
-    this.r.setRenderTarget(S); this.r.clear(true, true, false); this.r.render(scene, L); for (const s of W) s.m.material = s.mat;
+    this.r.setRenderTarget(S); this.r.clear(true, true, false); this.r.render(scene, L); for (const s of W) { s.m.material = s.mat; s.m.layers.disable(1); } // off again: what casts no more on a plainer level must not be drawn into the map it reads from
     G.uShM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(L.projectionMatrix).multiply(L.matrixWorldInverse); G.uShP.value.set(tx, 1, 1 / n, 0);
   }
   /** Prepare every shader before play starts, so that nothing stutters the first time it comes into view. */
@@ -69,9 +73,11 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     if (this.shadow) { const W: [THREE.Mesh, THREE.Material][] = []; scene.traverse((o) => { const m = o as THREE.Mesh, d = m.castShadow && m.isMesh ? ((m.material as THREE.Material).userData.depth as THREE.Material | undefined) : undefined; if (d) { W.push([m, m.material as THREE.Material]); m.material = d; } }); r.setRenderTarget(this.shadow); const p = wait(scene, this.sc); for (const [m, q] of W) m.material = q; await p; } step(0.9);
     for (const m of [this.mBright, this.mDown, this.mUp, this.mOut, ...(this.rays ? [this.mRays] : [])]) { this.quad.material = m; r.compile(this.scene, this.cam); } r.setRenderTarget(null); step(1);
   }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, under: boolean) {
+  private pin = new Pin();
+  /** `deck`: where the ship we stand on is, if we stand on one. */
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, under: boolean, deck: THREE.Matrix4 | null = null) {
     const r = this.r; if (!this.on || !this.main) { r.setRenderTarget(null); r.render(scene, cam); return; }
-    if (this.shadow) { if (this.frame++ % this.opt.every === 0) this.castShadows(scene, cam); G.uShP.value.y = 1; } r.setRenderTarget(this.main); r.render(scene, cam); const M = this.main, D = this.down;
+    if (this.shadow) { if (this.frame++ % this.opt.every === 0) { this.castShadows(scene, cam); this.pin.cast(G.uShM.value, deck); } else this.pin.hold(G.uShM.value, deck); G.uShP.value.y = 1; } r.setRenderTarget(this.main); r.render(scene, cam); const M = this.main, D = this.down;
     this.pass(this.mBright, M.texture, M.width, M.height, D[0]); for (let i = 1; i < D.length; i++) this.pass(this.mDown, D[i - 1].texture, D[i - 1].width, D[i - 1].height, D[i]);
     let rk = 0;
     if (this.rays && this.rays0 && !under) {
