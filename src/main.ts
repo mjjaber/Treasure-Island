@@ -20,7 +20,7 @@ async function boot() {
   const view = new View(); let game: Game | undefined, shown = -1e9; document.addEventListener('visibilitychange', () => { shown = performance.now(); if (!document.hidden) void game?.freshen(); });
   // Phones take the graphics away when they need the room. In the background that happens to every page; in front of you it means that the picture was too much.
   $('c').addEventListener('webglcontextlost', (e) => {
-    e.preventDefault(); const L = !document.hidden && performance.now() - shown > 3000 ? lose(view.gov?.tier ?? tier) : null; try { if (L && L.n > 1) sessionStorage.removeItem('saltlight.back'); else if (game?.mode === 'play') sessionStorage.setItem('saltlight.back', game.sim ? 'sea' : 'crew'); } catch { /* blocked: then back to the title */ }
+    e.preventDefault(); const L = !document.hidden && performance.now() - shown > 3000 ? lose(view.gov?.tier ?? tier, undefined, save.set.tier) : null; try { if (L && L.n > 1) sessionStorage.removeItem('saltlight.back'); else if (game?.mode === 'play') sessionStorage.setItem('saltlight.back', game.sim ? 'sea' : 'crew'); } catch { /* blocked: then back to the title */ }
     if (!L || L.n < 4) { setTimeout(() => location.reload(), 800); return; } rest();
   });
   let ready = false; watch(() => (!isTouch ? -1 : !ready ? tier : game!.mode === 'play' ? view.gov.tier : -1));
