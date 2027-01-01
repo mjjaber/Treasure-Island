@@ -70,7 +70,7 @@ export const BISCUIT: Isle = {
 /** How long he stays awake, in seconds. */
 export const DIVER_UP = 70;
 /** The diver: middle, turn, lean; the hand that sticks out of the sand; where his button has rolled to. All of him is built at this size. */
-export const DIVER = { x: 0, z: -1, yaw: Math.PI + 0.25, r: 2.35, chest: 2.5, head: 4.55, R: 1.95 }, PALM = { x: -4.4, z: 5.2, y: 0.95, yaw: Math.PI + 0.9 }, LOST = { x: 17.5, z: 9.5 };
+export const DIVER = { x: 0, z: -1, yaw: Math.PI + 0.25, r: 2.35, chest: 2.5, head: 4.55, R: 1.95 }, PALM = { x: -4.4, z: 5.2, y: 0.95, yaw: Math.PI - 0.36 }, LOST = { x: 17.5, z: 9.5 };
 export const BUTTON: Isle = {
   line: 'A brass gentleman is stuck here. He has lost a button.', grassy: 4.4, shape: flat(9.5), pal: { sand: 0xeed9b4, grass: 0xa8bc7e }, woods: { palms: 2, trees: 0, giants: 0 }, mood: { haze: 0.85, calls: [['tick', 6], ['gull', 1.5]], callsNight: [['tick', 4], ['musicbox', 0.6]] },
   build(i, t) {
