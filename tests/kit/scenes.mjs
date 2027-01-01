@@ -1,0 +1,13 @@
+// Viewpoints on the kit's sample island: places in metres from its middle, looking along yaw (0 = north, pi/2 = west).
+const at = (x, z, yaw, o = {}) => `const i = saltlight.world.islands.find((q) => q.name === 'Hushwater'); return { bare: 1, at: [i.x + ${x}, 0, i.z + ${z}], yaw: ${yaw}, day: ${o.day ?? 0.4}, pitch: ${o.pitch ?? 0}, ${o.y !== undefined ? `y: ${o.y}, fly: 1,` : ''} run: ${JSON.stringify('const H = saltlight.hands; H.update = () => { H.root.visible = false; }; ' + (o.run ?? ''))} };`;
+const V = {
+  rocks: [-36, -27, 0, { pitch: 0.12 }], stackup: [-46, -34, 0.6, { pitch: 0.25 }], fall: [-3, -33, 0.05, { pitch: 0.1 }], fallup: [-4.5, -37.6, -0.05, { pitch: 0.12 }], cave: [17, -14, -1.57, { pitch: 0.06 }], incave: [36, -14, -1.65, { pitch: 0.05 }], pool: [4, 44, 0, { pitch: -0.2 }],
+  mason: [-36, -15, 0, { pitch: 0.06 }], wall: [-46, -22.4, 0.35, { pitch: 0 }], gate: [-35.5, -20.6, 0, { pitch: 0.1 }], stairs: [-25, -19, 0.35, { pitch: 0.08 }], column: [-19, -22.4, 0.1, { pitch: 0.02 }],
+  fire: [-43, -4.5, 0.05, { pitch: -0.12 }], candles: [-40, -7.8, 0, { pitch: -0.3 }], glass: [-28.6, -5, 0, { pitch: -0.04 }], glassup: [-31, -7.2, 0.35, { pitch: -0.1 }],
+  wood: [-10, 0.5, 0, { pitch: 0.1 }], deck: [-13.5, -3.6, 0.7, { pitch: 0.12 }], onbridge: [-15, -9, -1.57, { y: 4.9, pitch: -0.15 }], walk: [3, 1, -0.3, { pitch: 0 }], cloth: [6, -8, 0, { pitch: 0.2 }],
+  junk1: [-45, 9.4, 0.0, { pitch: -0.28 }], junk2: [-35.5, 9.4, 0, { pitch: -0.28 }], junk3: [-26, 9.4, 0, { pitch: -0.25 }], junk4: [-45, 13.6, 0, { pitch: -0.25 }], junk5: [-35.5, 13.8, 0, { pitch: -0.25 }], junk6: [-26.5, 13.8, 0, { pitch: -0.25 }],
+  riddle1: [-13.5, 9.6, 0, { pitch: -0.1 }], riddle2: [-3.4, 10, 0, { pitch: -0.12 }], riddle3: [5.5, 10.2, 0, { pitch: -0.06 }], lava: [-41, 31.5, 0, { pitch: -0.25 }], lavapool: [-33, 33.5, 0, { pitch: -0.3 }], geyser: [-22, 36, 0, { pitch: 0.16, run: 'saltlight.sim.env.t = Math.ceil(saltlight.sim.env.t / 14) * 14 + 2.5' }],
+  bugs: [-12.5, 27.4, 0, { pitch: -0.35 }], birds: [-10.6, 31.6, 0, { pitch: -0.2 }], frogs: [-3.2, 27.2, 0, { pitch: -0.45 }], crabs: [0.6, 27.2, 0, { pitch: -0.45 }], koi: [-4.4, -38.2, 0, { pitch: -0.5 }], all: [-20, 60, 0, { y: 26, pitch: -0.42 }], sea: [-60, -150, 2.7, { y: 3, pitch: 0.03 }],
+  open: [5.5, 10.2, 0, { pitch: -0.06, run: 'Object.assign(kitMemo, { "kit.door": 1, "kit.press": 1, "kit.lever": 1, "kit.dial": 1, "kit.bell": saltlight.sim.env.t })' }],
+};
+const out = {}; for (const [k, [x, z, yaw, o]] of Object.entries(V)) { out[k] = at(x, z, yaw, o); out[k + '_n'] = at(x, z, yaw, { ...o, day: 0.95 }); out[k + '_d'] = at(x, z, yaw, { ...o, day: 0.735 }); } export default out;

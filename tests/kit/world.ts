@@ -1,0 +1,39 @@
+import { carve, Isle, level, mound } from '../../src/world/isle';
+import { arch, blob, cave, cliff, JunkK, LifeK, P3, pile, put, stack } from '../../src/world/isles/stuff';
+/** The island kit on a beach: every block once, in rows, so that it can be judged. Places are metres from the middle. */
+const JUNK: JunkK[] = ['bedroll', 'crates', 'jars', 'books', 'skull', 'tankards', 'net', 'tools', 'boat', 'sign', 'grave', 'barrel', 'chest', 'basket', 'bones', 'chair', 'anchor', 'lantern'];
+const CAVE: P3[] = [[26, -14, 2.4], [40, -14, 2.5], [50, -6, 2.6]];
+export const SHALLOWS: Record<string, Isle> = {
+  Hushwater: {
+    line: 'Everything the island builders have in their box.', woods: { palms: 0, trees: 0, giants: 0, lush: 0, tropic: 0, high: 99 },
+    shape: (x, z, h) => { let y = level(x, z, h, 0, 0, 72, 2.4, 20); y = mound(x, z, y, 46, -12, 19, 7); y = level(x, z, y, 4, 36, 5.5, 0.9, 2.5); return carve(x, z, y, CAVE.map(([a, b, c]) => [a, b, c] as P3), 3.1, 1.6); },
+    build(i, t) {
+      const X = (x: number) => i.x + x, Z = (z: number) => i.z + z, y = 2.4, V = (x: number, h: number, z: number): P3 => [X(x), h, Z(z)]; t.keep(i.x, i.z, 74);
+      // stone
+      put(i, t, 'rock', stack({ x: X(-50), z: Z(-40), y, h: 12, r: 2.7, far: true })); put(i, t, 'rock', arch({ x: X(-36), z: Z(-44), y, w: 4.6, h: 4.4, yaw: 0.2, far: true })); put(i, t, 'rock', pile({ x: X(-24), z: Z(-42), y, r: 2.6, h: 2.6 }));
+      put(i, t, 'rock', { ...cliff({ path: [V(-16, y, -48), V(-4, y, -50), V(8, y, -47)], h: 8, far: true }), holes: [{ x: X(-4), y: 10.6, z: Z(-48.5), rx: 1.5, ry: 1.9, rz: 4, e: 0.6 }] });
+      put(i, t, 'rock', cave({ line: CAVE.map(([a, b, c]) => [X(a), Z(b), c] as P3), r: 2, h: 3.2, sky: 0.62 })); put(i, t, 'vines', { a: V(24.8, 6.5, -16.2), b: V(24.8, 6.5, -11.8), len: 1.6, k: 'root' }); put(i, t, 'vines', { a: V(24.6, 7, -12.6), b: V(24.8, 6.8, -10.4), len: 2.2 }); put(i, t, 'motes', { k: 'drips', x: X(33), z: Z(-14), y: 2.5, rx: 5, rz: 1.5, h: 3 }); put(i, t, 'beam', { x: X(44), z: Z(-12), y: 8, len: 7, w: 0.9, n: 4, r: 0.6 }); put(i, t, 'motes', { k: 'dust', x: X(44), z: Z(-12), y: 2.5, rx: 2, h: 4 }); put(i, t, 'crystal', { x: X(47), z: Z(-9.6), h: 1.5, n: 9, r: 0.7, col: 0x54c8e0, glow: 0.6 }); put(i, t, 'fire', { k: 'candles', x: X(42.5), z: Z(-14.6), n: 14, r: 0.5 });
+      // water
+      put(i, t, 'stream', { path: [V(-4.2, 9.05, -52), V(-4, 9.0, -49.5), V(-4, 8.95, -47.2)], w: 2.2, speed: 1.6 }); put(i, t, 'fall', { path: [V(-4, 8.97, -47.3), V(-4, 2.6, -44.6)], w: 2.3 }); put(i, t, 'pool', { x: X(-4), z: Z(-41.5), y: 2.56, edge: blob(4.4, 3.4, 3), depth: 1.1, splash: [X(-4), Z(-44.2), 1.3], rim: 0.3 }); put(i, t, 'stream', { path: [V(-1.5, 2.55, -39), V(1, 2.53, -36.5), V(4, 2.5, -35.5), V(8, 2.48, -36.5)], w: 1.3 }); put(i, t, 'life', { k: 'koi', x: X(-4.5), z: Z(-40.9), y: 2.5, r: 1.7, n: 5 });
+      for (const [a, b, h] of [[-8.6, -42, 0.9], [-7.4, -39, 0.7], [0.6, -41.8, 1], [-4.6, -37.9, 0.55]]) put(i, t, 'rock', pile({ x: X(a), z: Z(b), y: y - 0.1, r: h * 0.8, h, n: 4 })); put(i, t, 'pool', { x: X(4), z: Z(36), y: 1.9, r: 5.6, depth: 1.4, tint: 0x2f8a9a, glow: 0.35 });
+      // masonry
+      put(i, t, 'wall', { x: X(-50), z: Z(-26), len: 6, h: 2.8, worn: 0.5 }); put(i, t, 'wall', { x: X(-43), z: Z(-26), len: 5, h: 2.6, worn: 0.15, glyph: 0x66f0d8 }); put(i, t, 'ivy', { x: X(-51), z: Z(-26.3), w: 3, h: 2.3, yaw: Math.PI, flower: 0xf0e8ff }); put(i, t, 'ivy', { x: X(-51), z: Z(-25.7), w: 3.4, h: 2.3, yaw: Math.PI, flower: 0xf0e8ff });
+      put(i, t, 'gate', { x: X(-35.5), z: Z(-26), w: 2.6, h: 2.5, glyph: true }); put(i, t, 'floor', { x: X(-35.5), z: Z(-22.6), w: 5, d: 5, y: 2.5 }); put(i, t, 'stairs', { x: X(-28), z: Z(-23), n: 7, w: 2.4 }); put(i, t, 'floor', { x: X(-28), z: Z(-28.4), w: 5, d: 5, round: true, y: 4.36, glyph: 0xffc060 });
+      put(i, t, 'column', { x: X(-22), z: Z(-26), h: 4.4 }); put(i, t, 'column', { x: X(-18.5), z: Z(-26), h: 4.4, broken: 0.5, fallen: true, glyph: true });
+      // fire
+      put(i, t, 'fire', { k: 'torch', x: X(-50), z: Z(-10) }); put(i, t, 'fire', { k: 'brazier', x: X(-47), z: Z(-10) }); put(i, t, 'fire', { k: 'camp', x: X(-43.6), z: Z(-10) }); put(i, t, 'fire', { k: 'candles', x: X(-40), z: Z(-10), n: 90, r: 1.1 }); put(i, t, 'fire', { k: 'wall', x: X(-43), z: Z(-25.68), y: 4.0, yaw: Math.PI }); put(i, t, 'fire', { k: 'brazier', x: X(-36.6), z: Z(-10), col: 0x40d8a0 });
+      put(i, t, 'crystal', { x: X(-32), z: Z(-10), h: 2.4, n: 11, r: 0.9, col: 0x8a5ce0, col2: 0xd880f0, glow: 0.45 }); put(i, t, 'crystal', { x: X(-28.6), z: Z(-10), h: 1.3, n: 9, r: 0.6, col: 0x48d0c0, glow: 0.2, open: 0.9 }); put(i, t, 'crystal', { x: X(-25.6), z: Z(-10), h: 3.2, n: 3, r: 0.5, col: 0xf0a048, glow: 0.5, open: 0.3 });
+      // wood and cloth
+      put(i, t, 'deck', { x: X(-18), z: Z(-9), y: 4.8, w: 3, d: 3, rails: 'nw', roof: true }); put(i, t, 'ladder', { x: X(-18), z: Z(-7.1), h: 2.4 }); put(i, t, 'deck', { x: X(-3), z: Z(-9), y: 5, w: 2.6, d: 2.6, rails: 'ns' }); put(i, t, 'bridge', { a: V(-16.4, 4.8, -9), b: V(-4.4, 5, -9) }); put(i, t, 'ladder', { x: X(-3), z: Z(-10.6), h: 2.6, rope: true, yaw: Math.PI }); put(i, t, 'walk', { path: [V(1, 2.8, -6), V(5, 3.0, -8), V(10, 2.8, -8)], rail: true });
+      put(i, t, 'cloth', { k: 'banner', ...{ x: X(3), y: 5.4, z: Z(-14) } }); put(i, t, 'cloth', { k: 'banner', x: X(5), y: 5.4, z: Z(-14), col: 0x2f6a86, torn: 0.8 }); put(i, t, 'cloth', { k: 'flags', a: V(-16.6, 7, -10.4), b: V(3, 5.6, -14) }); put(i, t, 'cloth', { k: 'sail', corners: [V(8, 5, -16), V(12, 5.4, -16), V(12, 4.6, -12.4), V(8, 4.7, -12.4)], col: 0xd9c9a2, poles: true }); put(i, t, 'vines', { a: V(-19, 4.5, -10.6), b: V(-16.8, 4.5, -10.6), len: 1.7, flower: 0xe85a8a }); put(i, t, 'vines', { a: V(-4.2, 4.7, -10.3), b: V(-1.8, 4.7, -10.3), len: 1.8, k: 'moss' });
+      // what people leave
+      JUNK.forEach((k, n) => put(i, t, 'junk', { k, x: X(-50 + (n % 9) * 3.2), z: Z(6 + Math.floor(n / 9) * 4.4), yaw: 2.7 + (n % 3) * 0.25 }));
+      // riddles
+      put(i, t, 'plaque', { x: X(-18), z: Z(6), yaw: Math.PI, glow: 0x70e8ff }); put(i, t, 'plaque', { k: 'flat', x: X(-15), z: Z(6), yaw: Math.PI }); put(i, t, 'plaque', { k: 'wood', x: X(-12), z: Z(6), yaw: Math.PI }); put(i, t, 'lever', { key: 'kit.lever', x: X(-9), z: Z(6), yaw: Math.PI }); put(i, t, 'bell', { key: 'kit.bell', x: X(-5.6), z: Z(6), yaw: Math.PI }); put(i, t, 'press', { key: 'kit.press', x: X(-2), z: Z(6), yaw: Math.PI }); put(i, t, 'dial', { key: 'kit.dial', x: X(1), z: Z(6), yaw: Math.PI, glow: 0xffc050 }); put(i, t, 'dial', { key: 'kit.disc', k: 'disc', x: X(4), z: Z(6), yaw: Math.PI }); put(i, t, 'door', { key: 'kit.door', x: X(8), z: Z(6), w: 2.2, h: 2.6, yaw: Math.PI, glyph: 0x70e8ff }); for (const e of [-1, 1]) put(i, t, 'column', { x: X(8 + e * 1.6), z: Z(6), h: 2.9, r: 0.36 });
+      // hot things
+      put(i, t, 'lava', { path: [V(-50, 2.9, 24), V(-46, 2.65, 26), V(-41, 2.5, 25), V(-37, 2.48, 27)], w: 2.2 }); put(i, t, 'lava', { x: X(-33), y: 2.46, z: Z(28), r: 3 }); put(i, t, 'geyser', { x: X(-25), z: Z(26), h: 8, every: 14, lasts: 6 }); put(i, t, 'pool', { x: X(-25), z: Z(26), y: 2.47, r: 1.5, depth: 0.6, tint: 0x4fb0a8, rim: 0.34 }); put(i, t, 'steam', { x: X(-19), z: Z(26), h: 5 }); put(i, t, 'motes', { k: 'ash', x: X(-36), z: Z(26), rx: 6, h: 5 }); put(i, t, 'motes', { k: 'embers', x: X(-33), z: Z(28), rx: 2, h: 4 });
+      // life and air
+      (['butterfly', 'bird', 'lizard', 'frog', 'crab'] as LifeK[]).forEach((k, n) => put(i, t, 'life', { k, x: X(-14 + n * 3.6), z: Z(25), r: 1.1, n: 4 })); put(i, t, 'motes', { k: 'fireflies', x: X(-6), z: Z(28), rx: 9, h: 3, n: 50 }); put(i, t, 'motes', { k: 'moths', x: X(-50), z: Z(-10), y: 4, rx: 0.9, h: 1 }); put(i, t, 'motes', { k: 'spores', x: X(4), z: Z(36), rx: 5, h: 3 });
+    },
+  },
+};
