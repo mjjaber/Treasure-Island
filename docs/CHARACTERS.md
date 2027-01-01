@@ -34,7 +34,7 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 | `src/render/people/ownarms.ts` | your own arms and hands: the same sleeves and skin, on the bones of `src/render/arms.ts` |
 | `src/render/people/wardrobe.ts` | **`recipe()`: from the choices of a player to parts, colours and the shape of face and body** |
 | `src/render/people/skin.ts` | the material, the `PALETTE` and what each colour is made of (`FEEL`) |
-| `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... |
+| `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... It must be smooth everywhere: normals are worked out again from it, so a jump (from left leg to right leg, say) turns cloth inside out and it shines like a hole. `tests/outfits.ts` checks that |
 | `src/render/people/pages.ts` | loading, texture pages, quality levels. **Register a new set in `FILES`** |
 | `src/render/people/format.ts` | the file format, shared by tool and game |
 | `src/render/people/standin.ts` | who you see until the file has arrived |
