@@ -45,7 +45,7 @@ export const HUSHWATER: Isle = {
   line: 'Please be quiet. They are still listening for somebody.', shape,
   pal: { sand: 0xc2beb2, sandWet: 0x8b877d, grass: 0x8fa08a, grass2: 0x647c6c, rock: 0x9a9ca0, rock2: 0x666c74 },
   woods: { palms: 3, trees: 30, kinds: [['tree', 3], ['pine', 1]], lush: 0.85, tropic: 0 },
-  mood: { haze: 13, fog: [0xd3dbdf, 0.92], fogNight: [0x2c3b49, 0.7], sun: 0xe0e4ea, sky: 0xe6eef2, calls: [['loon', 0.7], ['drip', 6], ['plip', 3], ['creak', 1.5]], callsNight: [['loon', 1.1], ['drip', 5], ['farbell', 0.5], ['frog', 2]] },
+  mood: { haze: 13, fog: [0xd3dbdf, 0.92], fogNight: [0x2c3b49, 0.7], sun: 0x9da7b2, sky: 0xeef4fa, pale: 0.85, still: [67, 1], calls: [['loon', 0.7], ['drip', 6], ['plip', 3], ['creak', 1.5]], callsNight: [['loon', 1.1], ['drip', 5], ['farbell', 0.5], ['frog', 2]] },
   build(i, t) {
     const W = (x: number, z: number): [number, number] => [i.x + x, i.z + z], G = (x: number, z: number) => i.height(i.x + x, i.z + z), P = (x: number, y: number, z: number): [number, number, number] => [i.x + x, y, i.z + z];
     HOUSES.forEach((h, n) => {
