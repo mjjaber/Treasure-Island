@@ -10,7 +10,7 @@ import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { brick, hexa, leafCard, lively, plank, post, sign, Skin, Stuff, vary } from '../stuff';
 import { add, curve, sub, unit } from '../stuff/mesh';
-import { bird, board, climb, courses, fill, frame, frond, grain, hang, horn, line, HornLook, hornSkin, monkey, part, person, pillow, ring2, slabs, span, spiral, steps, stick, stone, stroke, toad, waves, wood } from './parts';
+import { bird, board, climb, courses, fill, frame, frond, grain, hang, horn, line, HornLook, hornSkin, monkey, part, person, pillow, punch, ring2, slabs, span, spiral, steps, stick, stone, stroke, toad, waves, wood } from './parts';
 import { Lean } from './light';
 
 const THORN: HornLook = { c: [0x4d4a4c, 0x716c76, 0xb9aa97], rings: 0.42, deep: 0.085, flutes: 5, flat: 0.84, seg: 16, rows: 24, rough: 0.2 };
@@ -180,8 +180,8 @@ function bridge(s: Stuff) {
 
 /** The hollow thorn: a door in its back, a hole high up, boards, a chair and a spyglass. */
 function hollow(s: Stuff) {
-  const q = hollowAt(s.k.isl), p = at(s.k, THORNS[HOLLOW]), R = new Rng(17), holes: { c: V3; r: V3 }[] = [{ c: [q.x - 4.2, q.y + 1.1, q.z], r: [2.4, 1.75, 1.15] }, { c: [q.cx + 2.4, q.e + 1.15, q.cz], r: [1.7, 1.45, 1.2] }, { c: [q.x + 2, q.y + 5.4, q.z + 2.6], r: [0.9, 0.7, 0.8] }], L = { ...THORN, seg: 24, rows: 28 }; horn(s, p, L, 0.7, 'rock', holes);
-  const g = new Sculpt(s.q), { R: I, K } = hornSkin({ ...p, cut: 0.32 }, { ...L, seg: 20, rows: 20 }, s.q, 0.62); g.grid(I, { closed: true, flip: false, col: (k, _j, p) => { const near = holes.reduce((m, h) => Math.max(m, Math.exp(-(((p[0] - h.c[0]) ** 2) / 5 + ((p[1] - h.c[1]) ** 2) / 3.4 + ((p[2] - h.c[2]) ** 2) / 3.4))), 0); return tone(mixHex(0x5d5450, 0xa8957c, near), 0.9 - 0.9 * K[k] * (1 - near)); } }); const geo = g.build(); s.geo('base', (() => { const m = geo; return punchIn(m, holes); })());
+  const q = hollowAt(s.k.isl), p = at(s.k, THORNS[HOLLOW]), R = new Rng(17), holes: { c: V3; r: V3; thru?: boolean }[] = [{ c: [q.x - 4.2, q.y + 1.1, q.z], r: [2.4, 1.75, 1.15], thru: true }, { c: [q.cx + 2.4, q.e + 1.15, q.cz], r: [1.7, 1.45, 1.2], thru: true }, { c: [q.x + 2, q.y + 5.4, q.z + 2.6], r: [0.9, 0.7, 0.8] }], L = { ...THORN, seg: 24, rows: 28 }; horn(s, p, L, 0.7, 'rock', holes);
+  const g = new Sculpt(s.q), { R: I, K } = hornSkin({ ...p, cut: 0.32 }, { ...L, seg: 20, rows: 20 }, s.q, 0.62); g.grid(I, { closed: true, flip: false, col: (k, _j, p) => { const near = holes.reduce((m, h) => Math.max(m, Math.exp(-(((p[0] - h.c[0]) ** 2) / 5 + ((p[1] - h.c[1]) ** 2) / 3.4 + ((p[2] - h.c[2]) ** 2) / 3.4))), 0); return tone(mixHex(0x5d5450, 0xa8957c, near), 0.9 - 0.9 * K[k] * (1 - near)); } }); s.geo('base', punch(g.build(), holes));
   const w = new Sculpt(s.q), bd = new Skin(); for (let k = 0; k < 8; k++) board(bd, R, [q.cx + 1.85, q.e - 0.025, q.cz - 1.12 + k * 0.32], 0, 2.5, 0.05, 0.31, wood(R)); for (let k = 0; k < 9; k++) board(bd, R, [q.cx + 4.1, q.e - 0.02, q.cz - 1.38 + k * 0.345], 0, 2.7, 0.05, 0.335, wood(R)); s.geo('base', grain(bd, SURF.wood)); for (const e of [-1, 1]) { stick(w, [q.cx + 1.6, q.e - 0.14, q.cz + e * 1.05], [q.cx + 5.4, q.e - 0.14, q.cz + e * 1.2], 0.085, 0x6f5238); stick(w, [q.cx + 1.9, q.e - 2.6, q.cz + e * 0.9], [q.cx + 5.1, q.e - 0.2, q.cz + e * 1.15], 0.09, 0x6f5238); }
   for (const [a, b] of [[5.3, -1.4], [5.3, 1.4], [3.2, 1.45], [3.2, -1.45], [5.3, 0]]) stick(w, [q.cx + a, q.e - 0.3, q.cz + b], [q.cx + a + 0.03, q.e + 1, q.cz + b], 0.055, 0x775a40); for (const h of [0.5, 0.92]) line(w, [[3.2, h, -1.45], [4.2, h - 0.08, -1.44], [5.3, h, -1.4], [5.32, h - 0.05, -0.7], [5.3, h, 0], [5.32, h - 0.05, 0.7], [5.3, h, 1.4], [4.2, h - 0.08, 1.44], [3.2, h, 1.45]].map(([a, b, c]): V3 => [q.cx + a, q.e + b, q.cz + c]), 0.021);
   // a worn lip around the two ways in and out, so that the wall has a thickness
@@ -190,7 +190,6 @@ function hollow(s: Stuff) {
   { const x = q.cx + 4.75, z = q.cz - 0.75, y = q.e; for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; w.mat('wood', 2).color(0x6a4a30).tube([[x, y + 1.05, z], [x + Math.cos(a) * 0.36, y, z + Math.sin(a) * 0.36]], [0.022, 0.018], 6); } w.push(x, y + 1.14, z, -Math.PI / 2 - 0.1, 0.02).mat('metal', 0.8).color(0xb98f46).push(0, 0, 0, 0, -Math.PI / 2).turn([[0, -0.34], [0.035, -0.34, 1], [0.035, -0.05, 1], [0.045, -0.05, 1], [0.045, 0.2, 1], [0.056, 0.2, 1], [0.056, 0.44, 1], [0.064, 0.44], [0.064, 0.48, 1], [0, 0.47]], 14).pop().pop(); } s.put(w);
   s.draw('junk', { k: 'lantern', x: q.cx + 5.3, y: q.e + 1.05, z: q.cz + 1.4 }); climb(s, { x: q.x + 0.9, y: q.y, z: q.z + 0.2, h: 8.8, yaw: -Math.PI / 2, rope: true }); s.draw('vines', { a: [q.cx + 1.5, q.e + 2.5, q.cz - 1.1], b: [q.cx + 1.7, q.e + 2.5, q.cz + 1.1], len: 1.1, n: 6 }); s.draw('vines', { a: [q.x - 3.6, q.y + 2.9, q.z - 1], b: [q.x - 3.6, q.y + 2.9, q.z + 1], len: 1.3, n: 5 });
 }
-const punchIn = (g: import('three').BufferGeometry, holes: { c: V3; r: V3 }[]) => { const P = g.getAttribute('position'), I = g.index!, out: number[] = [], ins = (i: number) => holes.some((h) => Math.hypot((P.getX(i) - h.c[0]) / h.r[0], (P.getY(i) - h.c[1]) / h.r[1], (P.getZ(i) - h.c[2]) / h.r[2]) < 1); for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (!(ins(a) && ins(b) && ins(c))) out.push(a, b, c); } g.setIndex(out); return g; };
 
 /** Eggs of stone in a nest of trunks; the open one is empty, and the moss in it is warm. */
 function clutch(s: Stuff) {

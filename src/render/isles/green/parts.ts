@@ -27,16 +27,16 @@ export function hornSkin(p: Horn, o: HornLook, q: number, inner = 0) {
 }
 const shade = (p: Horn, o: HornLook, u: number, A: number, y: number) => { const sd = p.seed ?? 1, v = u * p.h * (o.rings ?? 0.8) + 0.25 * Math.sin(sd), saw = v - Math.floor(v), c = u < 0.45 ? mixHex(o.c[0], o.c[1], smooth(0, 0.45, u)) : mixHex(o.c[1], o.c[2], smooth(0.45, 1, u)), g = Math.cos(A * (o.flutes ?? 7) + Math.sin(u * 5 + sd) * 0.7), n = noise2(A * 2 + sd, y * 0.5, 6); return tone(c, (0.8 + 0.2 * smooth(0, 0.35, saw)) * (0.9 + 0.1 * g) * (0.84 + 0.32 * n)); };
 /** A whole horn. */
-export function horn(s: Stuff, p: Horn, o: HornLook, moss: number, bag: 'rock' | 'base' = 'rock', holes: { c: V3; r: V3 }[] = []) {
+export function horn(s: Stuff, p: Horn, o: HornLook, moss: number, bag: 'rock' | 'base' = 'rock', holes: Parameters<typeof punch>[1] = []) {
   const g = new Sculpt(s.q), { R, K, M } = hornSkin(p, o, s.q), col = (i: number, j: number, q: V3) => shade(p, o, K[i], (j / M) * TAU, q[1]); g.grid(R, { closed: true, flip: true, along: true, col });
   if (p.cut) { const top = R[R.length - 1], m: V3 = [0, 0, 0]; for (let j = 0; j < M; j++) for (let k = 0; k < 3; k++) m[k] += top[j][k] / M; const in1 = top.map((q) => { const d = sub(m, q); return add(add(q, d, 0.3), [0, -1, 0], p.r * 0.22); }), in2 = top.map((): V3 => [m[0], m[1] - p.r * 0.5, m[2]]); g.grid([top, in1, in2], { closed: true, flip: true, col: (i) => tone(mixHex(o.c[1], o.c[2], 0.5), [0.95, 0.62, 0.4][i]) }); }
   if (bag === 'base') { s.put(g); return; } let geo = g.build(); if (holes.length) geo = punch(geo, holes); s.geo('rock', dress(geo, moss, s.green, false));
 }
-/** Cut round holes into a skin: triangles inside go, corners at the edge move onto it. */
-export function punch(g: THREE.BufferGeometry, holes: { c: V3; r: V3 }[]) {
-  const P = g.getAttribute('position') as THREE.BufferAttribute, I = g.index!, out: number[] = [], ins = new Uint8Array(P.count), at = (i: number, h: { c: V3; r: V3 }) => Math.hypot((P.getX(i) - h.c[0]) / h.r[0], (P.getY(i) - h.c[1]) / h.r[1], (P.getZ(i) - h.c[2]) / h.r[2]);
+/** Cut round holes into a skin: triangles inside go, corners at the edge move onto it. `thru`: a hole along x, as wide on the outside as on the inside. */
+export function punch(g: THREE.BufferGeometry, holes: { c: V3; r: V3; thru?: boolean }[]) {
+  const P = g.getAttribute('position') as THREE.BufferAttribute, I = g.index!, out: number[] = [], ins = new Uint8Array(P.count), at = (i: number, h: { c: V3; r: V3; thru?: boolean }) => Math.hypot(h.thru ? (Math.abs(P.getX(i) - h.c[0]) > h.r[0] ? 9 : 0) : (P.getX(i) - h.c[0]) / h.r[0], (P.getY(i) - h.c[1]) / h.r[1], (P.getZ(i) - h.c[2]) / h.r[2]);
   for (let i = 0; i < P.count; i++) for (const h of holes) if (at(i, h) < 1) ins[i] = 1; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (!(ins[a] && ins[b] && ins[c])) out.push(a, b, c); }
-  for (let i = 0; i < P.count; i++) if (ins[i]) for (const h of holes) { const d = at(i, h); if (d >= 1) continue; const k = 1 / Math.max(0.2, d); P.setXYZ(i, h.c[0] + (P.getX(i) - h.c[0]) * k, h.c[1] + (P.getY(i) - h.c[1]) * k, h.c[2] + (P.getZ(i) - h.c[2]) * k); } g.setIndex(out); return g;
+  for (let i = 0; i < P.count; i++) if (ins[i]) for (const h of holes) { const d = at(i, h); if (d >= 1) continue; const k = 1 / Math.max(0.2, d); if (h.thru) { const y = h.c[1] + (P.getY(i) - h.c[1]) * k, z = h.c[2] + (P.getZ(i) - h.c[2]) * k; let X = 0, W = 0; for (let n = 0; n < P.count; n++) if (!ins[n] && Math.abs(P.getX(n) - h.c[0]) < h.r[0]) { const w = 1 / (0.03 + (P.getY(n) - y) ** 2 + (P.getZ(n) - z) ** 2) ** 2; X += P.getX(n) * w; W += w; } P.setXYZ(i, W ? X / W : P.getX(i), y, z); continue; } P.setXYZ(i, h.c[0] + (P.getX(i) - h.c[0]) * k, h.c[1] + (P.getY(i) - h.c[1]) * k, h.c[2] + (P.getZ(i) - h.c[2]) * k); } g.setIndex(out); return g;
 }
 
 // ── masonry: only the sides of a stone that one can see ──
