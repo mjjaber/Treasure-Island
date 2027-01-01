@@ -200,7 +200,7 @@ export class Game implements Scene3 {
       case 'dug': sound.play('win'); P.chips(n(1), n(2) + 0.3, n(3), 22, 0.62, 0.48, 0.32, 1.3); v.mark(n(1), n(2), n(3), true); h.toast('You struck wood!', 'gold'); save.stats.chests = (save.stats.chests ?? 0) + 1; store(); break;
       case 'dirt': { const y = ground(n(2), n(3)); v.mark(n(2), y, n(3), false); if (mine) h.toast('Nothing but sand.'); break; }
       case 'emote': { const q = this.players.get(n(1)); if (e[2] === 'bang') { if (q && !mine) { v.at(q, this, V); const y = q.yaw + (this.ships.find((s) => s.id === q.space)?.yaw ?? 0); P.smoke(V.x + fx(y), V.y + 1.4, V.z + fz(y), fx(y), 0, fz(y), 0.4); sound.play('pistol', V.x, V.y + 1, V.z); v.chars.get(q.id)?.swing(); } } break; }
-      case 'say': { const q = this.players.get(n(1)); h.chat(q?.name ?? 'Crew', SAYS[n(2)] ?? ''); sound.play('ui'); break; }
+      case 'say': { const q = this.players.get(n(1)); this.view.chars.get(n(1))?.say(1.5); h.chat(q?.name ?? 'Crew', SAYS[n(2)] ?? ''); sound.play('ui'); break; }
       case 'flare': v.flare(n(1), n(2), n(3)); sound.play('pistol', n(1), n(2), n(3)); break;
       case 'ship': if (this.player.space && !this.ships.some((s) => s.id === this.player.space)) { this.player.space = 0; this.player.unstation(); this.player.toHaven(); } break;
       case 'sinking': { const s = this.ships.find((q) => q.id === e[1]); if (s) { P.boom(s.x, 2, s.z, 0.9); sound.play('crash', s.x, 0, s.z); } if (n(2) === 0) { h.banner('She is going down', 'Swim clear'); sound.play('lose'); save.stats.lost = (save.stats.lost ?? 0) + 1; } else { h.banner(`${e[3]} is sunk`, 'Gather what floats'); sound.play('win'); save.stats.sunk = (save.stats.sunk ?? 0) + 1; } store(); break; }
