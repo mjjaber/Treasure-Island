@@ -62,6 +62,8 @@ function build(i: Island, t: Tools) {
   for (let k = 0; k < 16; k++) { const a = ((k + 0.5) / 16) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); t.solid(box(C[0] + c * 7.7, C[1] + s * 7.3, 21.6, 24.5, 2.9, 1.65, -a)); t.solid(box(C[0] + c * 11.6, C[1] + s * 11, 17.6, 21.6, 2.0, 2.4, -a)); }
   t.keep(...C, 19); { const [x, z] = W(2, -15); put(i, t, 'pool', { x, z, y: EGG.floor + 0.14, r: 3.6, edge: blob(3.7, 3.4, 3), tint: 0x8a6ae0, depth: 0.5, glow: 0.7, rim: 0.3 }); t.zone({ k: 'heal', x, z, r: 3.4, y0: 3, y1: 7, p: 4 }); t.sight('egg', 'The Open Egg', 'Dull as a potato outside. Somebody cracked it, and the sky fell in love.', x, z, 9); t.lamp(x, EGG.floor + 5, z, { c: [0.5, 0.3, 0.85], r: 17, size: 0, day: 0.55 }); t.lamp(i.x + 2, EGG.floor + 3, i.z - 25, { c: [0.25, 0.6, 0.6], r: 12, size: 0, day: 0.4 }); put(i, t, 'motes', { k: 'glints', x, y: EGG.floor, z, rx: 10, h: 15, n: 60, col: 0xd8c0ff, size: 0.09 }); t.noise('hum', x, EGG.floor + 3, z, 30, 1.1); put(i, t, 'beam', { x, y: 24, z, len: 20, w: 2.6, n: 6, r: 2.4 }); }
   for (const [x, z, r] of PIECES) { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + 0.25 + r * 0.24, r * 0.86)); t.keep(a, b, r + 0.6); }
+  // nothing grows in there, and the way in from the beach stays open
+  for (let r = 1; r < 13; r += 1.9) t.trail(...Array.from({ length: 19 }, (_, k): P2 => [EGG.x + Math.cos(k / 2.9) * r, EGG.z + Math.sin(k / 2.9) * r * 0.94])); t.trail([4, 84], [3, 72], [5, 60], [2, 50], [3, 38], [2, 26]); for (let z = 30; z < 78; z += 6) t.keep(i.x + 3, i.z + z, 4.5);
   // the heart: a door of crystal in the back wall, and what it keeps
   { const [x, z] = W(HEART[0], HEART[1] + 1.2); t.secret('moonpearl', x, z, EGG.floor); t.keep(x, z, 2); }
   // ── the fallen needle and the rim ──
@@ -91,7 +93,7 @@ function build(i: Island, t: Tools) {
 export const GLASS: Isle = {
   line: 'The ground crunches politely.',
   shape, build,
-  pal: { sand: 0xe9e1e4, sandWet: 0xaaa6ba, grass: 0x8fbca8, grass2: 0x64948e, rock: 0x7f7894, rock2: 0x4c4a6c },
-  woods: { palms: 5, trees: 22, giants: 0, kinds: [['cypress', 3], ['pine', 1]], lush: 0.55, tropic: 0, high: 99 },
+  pal: { sand: 0xe9e1e4, sandWet: 0xaaa6ba, grass: 0xa2c4b0, grass2: 0x729c94, rock: 0x7f7894, rock2: 0x4c4a6c },
+  woods: { palms: 3, trees: 20, giants: 0, kinds: [['cypress', 3], ['pine', 1]], lush: 0.3, tropic: 0, high: 99 },
   mood: { haze: 0.75, fog: [0xc4ecec, 0.3], fogNight: [0x3c3a78, 0.42], sun: 0xfbfdff, sky: 0xe8f4ff, calls: [['glasschime', 7], ['gull', 1]], callsNight: [['glasschime', 5], ['glasshum', 2.5]] },
 };
