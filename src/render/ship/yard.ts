@@ -3,7 +3,7 @@ import { Forge, Shape, V } from './forge';
 import { Form } from './form';
 import type { Yard } from './kit';
 import { hull } from './hull';
-import { decks, gear } from './deck';
+import { decks, gear, spar } from './deck';
 import { movers } from './movers';
 import { flags, garland, jibs, rigging, sail } from './rig';
 import { holdShell, holdThings } from './hold';
@@ -20,7 +20,7 @@ export const planKey = (kind: ShipKind, prow: number, ghost: boolean, rich: bool
 /** Ships are built in steps, so that one appearing on the horizon never costs a long frame. */
 function job(kind: ShipKind, prow: number, ghost: boolean, rich: boolean): Job {
   const key = planKey(kind, prow, ghost, rich); let j = jobs.get(key); if (j) return j; const s = SHIPS[kind], F = new Form(s), y: Yard = { F, s, rich, ghost, prow, g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge() }; if (!rich) for (const k of PARTS) y[k].coarse = true;
-  const n: Job = { y, steps: [] }; j = n; jobs.set(key, n); n.steps = [() => hull(y), () => { decks(y); gear(y); }, () => rigging(y), () => { movers(y); if (!ghost && rich) garland(y); }, () => holdShell(y), () => holdThings(y), () => { n.plan = { h: y.h.done(), g: y.g.done(), r: y.r.done(), m: y.m.done(), i: y.i.done() }; }]; return n;
+  const n: Job = { y, steps: [] }; j = n; jobs.set(key, n); n.steps = [() => hull(y), () => rigging(y), () => { decks(y); spar(y); y.g.mark(); gear(y); }, () => { movers(y); if (!ghost) garland(y); }, () => holdShell(y), () => holdThings(y), () => { n.plan = { h: y.h.done(), g: y.g.done(), r: y.r.done(), m: y.m.done(), i: y.i.done() }; }]; return n;
 }
 const waiting: Job[] = []; let busy = false;
 const soon = (f: () => void) => { const w = window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => void }; if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 120 }); else setTimeout(f, 30); };
@@ -33,7 +33,7 @@ export function plan(kind: ShipKind, prow: number, ghost: boolean, rich: boolean
 
 /** Weathered, drained colours for ships that should no longer be afloat. */
 const GHOSTLY = (c: V): V => { const l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return [l * 0.62 + c[0] * 0.2, l * 0.74 + c[1] * 0.2, l * 0.68 + c[2] * 0.2]; };
-const slots = (p: Paint, ghost: boolean) => [0, p.hull, p.trim, p.deck, p.glow, ghost ? 0x6f9a86 : 0xd09a3a];
+const slots = (p: Paint, ghost: boolean) => [0, p.hull, p.trim, p.deck, p.glow, ghost ? 0x6f9a86 : 0xbf8c38];
 
 interface Kept { n: number; g: THREE.BufferGeometry[]; }
 const kept = new Map<string, Kept>();
@@ -43,7 +43,9 @@ export function giveBack(key: string) {
   const k = kept.get(key); if (!k || --k.n > 0) return; kept.delete(key); for (const g of k.g) { const keep = Object.keys(g.attributes).filter((a) => a !== 'color'); for (const a of keep) g.deleteAttribute(a); g.setIndex(null); g.dispose(); }
 }
 export const paintKey = (p: Paint) => [p.hull, p.trim, p.deck, p.glow].join();
-export const coloured = (pl: Plan, p: Paint, ghost: boolean) => PARTS.map((k) => pl[k].paint(slots(p, ghost), ghost ? GHOSTLY : undefined));
+/** The same mesh without the small things on deck, for ships far away. */
+export const farOf = (g: THREE.BufferGeometry, tris: number) => { const q = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); q.setDrawRange(0, tris * 3); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; return q; };
+export const coloured = (pl: Plan, p: Paint, ghost: boolean) => { const all = PARTS.map((k) => pl[k].paint(slots(p, ghost), ghost ? GHOSTLY : undefined)); return [...all, farOf(all[1], pl.g.far), farOf(all[3], pl.m.far)]; };
 
 /** Flags take the livelier sail colour, or coral red if the sails are plain. */
 const flagCol = (p: Paint) => { const sat = (h: number) => { const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255; return (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b, 1); }; const a = sat(p.sailA), b = sat(p.sailB); return Math.max(a, b) < 0.45 ? 0xd9523a : a > b ? p.sailA : p.sailB; };

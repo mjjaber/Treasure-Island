@@ -10,7 +10,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 
 /** A finished shape. Positions, normals and textures are shared; `paint` adds the colours. */
 export interface Shape {
-  tris: number;
+  tris: number; /** how many of them matter from far away */ far: number;
   paint(colors: readonly number[], fade?: (rgb: V) => V): THREE.BufferGeometry;
 }
 
@@ -52,6 +52,8 @@ export class Forge {
   private sd = 77; private tmp = new Float64Array(3 * 64); private tn = new Float64Array(3 * 64);
   /** Light version: joinery without bevels. */
   coarse = false;
+  /** Triangles that must be drawn even for a ship far away; later ones are small things (see `mark`). */
+  far = 0; mark() { this.far = this.ni / 3; return this; }
   constructor(extra = 0) { this.ext = extra > 0 ? new Float32Array(this.cap * 4) : null; this.ext2 = extra > 1 ? new Float32Array(this.cap * 4) : null; }
   /** Repeatable random number, 0..1. */
   rnd() { this.sd = (this.sd * 48271) % 2147483647; return this.sd / 2147483647; }
@@ -110,6 +112,7 @@ export class Forge {
   }
   /** Box with soft edges. tx, tz taper the top. Grain runs along the longest side and never shows a plank seam. */
   box(x: number, y: number, z: number, sx: number, sy: number, sz: number, bevel = 0.02, tx = 1, tz = tx, kk = 1) {
+    if (sx + sy + sz - Math.max(sx, sy, sz) - Math.min(sx, sy, sz) < 0.125) bevel = 0; // nobody sees the soft edge of a thin batten
     const h = [sx / 2, sy / 2, sz / 2], b = this.coarse ? 0 : Math.min(bevel, h[0] * 0.45, h[1] * 0.45, h[2] * 0.45), flat = bevel <= 0 || this.coarse; this.grow(24, BOX.idx.length); const base = this.n, c0 = [x, y, z], o = this.rnd() * 9, row = Math.floor(this.rnd() * 8) * 0.5 + 0.035, j = kk * (0.94 + this.rnd() * 0.1);
     for (let i = 0; i < 24; i++) {
       const c = BOX.corner[i], ax = c[3], p = [0, 0, 0]; for (let k = 0; k < 3; k++) p[k] = c[k] * (k === ax ? h[k] : h[k] - b); if (c[1] > 0) { p[0] *= tx; p[2] *= tz; }
@@ -119,6 +122,7 @@ export class Forge {
   }
   /** Round timber or rope through points, with a radius at each (or one for all). `oval` squashes it sideways to the up axis. */
   tube(pts: V[], r: number | number[], seg = 6, o: { caps?: boolean; oval?: number; gu?: number; k?: (t: number) => number; up?: V } = {}) {
+    if (this.coarse) { const m = Math.max(...(typeof r === 'number' ? [r] : r)); seg = Math.min(seg, m < 0.05 ? 3 : m < 0.13 ? 4 : 6); }
     const n = pts.length, R = (i: number) => (typeof r === 'number' ? r : r[i]), ov = o.oval ?? 1, gu = o.gu ?? 1, frames: V[][] = []; let len = 0; const ls: number[] = [0];
     for (let i = 1; i < n; i++) { len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); ls.push(len); }
     const u = _b.set(...(o.up ?? ([0, 1, 0] as V))); let first = true;
@@ -142,6 +146,7 @@ export class Forge {
   }
   /** Turned shape from [radius, height] pairs, bottom to top. Edges sharper than about 45 degrees stay crisp. */
   lathe(pts: [number, number][], seg = 10, o: { k?: (t: number) => number; stave?: boolean } = {}) {
+    if (this.coarse) { const m = Math.max(...pts.map((p) => p[0])); seg = Math.min(seg, m < 0.07 ? 4 : m < 0.2 ? 5 : 7); }
     // split the profile at its sharp corners, so that each piece shades smoothly by itself
     let from = 0; const n = pts.length; let run = 0; for (let i = 1; i < n; i++) {
       let cut = i === n - 1; if (!cut) { const ax = pts[i][0] - pts[i - 1][0], ay = pts[i][1] - pts[i - 1][1], bx = pts[i + 1][0] - pts[i][0], by = pts[i + 1][1] - pts[i][1]; cut = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) < 0.72; } if (!cut) continue;
@@ -171,7 +176,7 @@ export class Forge {
     const index = new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), 1), rgb = this.rgb.slice(0, n * 4), slot = this.slot.slice(0, n), shade = this.shade.slice(0, n); const tris = this.ni / 3;
     const probe = new THREE.BufferGeometry(); probe.setAttribute('position', pos); probe.computeBoundingSphere(); probe.computeBoundingBox();
     return {
-      tris, paint(colors, fade) {
+      tris, far: this.far || tris, paint(colors, fade) {
         const c = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const k = shade[i], s = slot[i], j = i * 4; let r = rgb[j], g = rgb[j + 1], b = rgb[j + 2]; if (s) { const h = colors[s]; r = (h >> 16) & 255; g = (h >> 8) & 255; b = h & 255; } else if (fade) [r, g, b] = fade([r, g, b]); c[j] = Math.min(255, r * k); c[j + 1] = Math.min(255, g * k); c[j + 2] = Math.min(255, b * k); c[j + 3] = rgb[j + 3]; }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setAttribute('lay', lay); g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); if (e1) g.setAttribute('ext', e1); if (e2) g.setAttribute('ext2', e2); g.setIndex(index); g.boundingSphere = probe.boundingSphere!.clone(); g.boundingBox = probe.boundingBox!.clone(); return g;
       },

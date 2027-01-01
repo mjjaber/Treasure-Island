@@ -47,10 +47,11 @@ export interface ShipPose {
   aim: { yaw: number; pitch: number; kick: number; manned?: boolean }[];
 }
 /** Beyond this many metres a ship is drawn from the light plan. */
-const FAR = 118, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+/** Beyond FAR metres the light version is drawn, beyond SMALL also without the small things on deck. */
+const FAR = 72, SMALL = 190, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 const rgb = (h: number) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
 /** One version (rich or light) of a ship: its fixed and moving parts, sails and flags. */
-interface Rig { group: THREE.Group; parts: THREE.Mesh[]; sails: THREE.Mesh[]; jib: THREE.Mesh; flags: THREE.Mesh; keys: string[]; }
+interface Rig { group: THREE.Group; parts: THREE.Mesh[]; sails: THREE.Mesh[]; jib: THREE.Mesh; flags: THREE.Mesh; keys: string[]; /** all fixed and moving parts, and the same without small things */ near: [THREE.BufferGeometry, THREE.BufferGeometry]; far: [THREE.BufferGeometry, THREE.BufferGeometry]; }
 
 export class ShipModel {
   root = new THREE.Group(); spec: ShipSpec; private F: Form; private ghost: boolean;
@@ -68,7 +69,7 @@ export class ShipModel {
     const pat = (h: number) => { const c = rgb(h); return c.multiply(c); }, a = pat(p.sailA), b = pat(p.sailB), uE = { uEmb: { value: emblemTex(p.emblem) }, uEmbC: { value: rgb(p.embCol) }, uPatA: { value: new THREE.Vector4(a.x, a.y, a.z, p.pattern) }, uPatB: { value: new THREE.Vector4(b.x, b.y, b.z, 0) } }, cut = ghost ? SAIL_TORN : '';
     this.mSail = s.masts.map((m, i) => { const size = Math.min(m.w * 0.6, (m.top - m.bot) * 0.56); return makeMat('sail', { side: THREE.DoubleSide, cut, uniforms: { ...uE, uSail: this.uSail, uSailC: { value: new THREE.Vector4(m.w, m.top - m.bot, i * 1.7, 1) }, uEmbP: { value: new THREE.Vector4(m.w * 0.06, lerp(m.bot, m.top, 0.55), size, 0) } } }); });
     this.mJib = makeMat('sail', { side: THREE.DoubleSide, cut, uniforms: { ...uE, uSail: this.uJib, uSailC: this.jibC, uEmbP: { value: new THREE.Vector4(0, 0, 0.1, 0) } } }); this.mMove = moverMat(kind, this.move as never); this.cloth.uEmb.value = emblemTex(p.emblem); this.mFlag = flagMat(this.cloth, ghost); this.mats.push(...this.mSail, this.mJib, this.mMove, this.mFlag);
-    this.light = this.build(false, true)!; this.show(this.light); if (look.hi) this.build(true, false);
+    this.light = this.build(false, true)!; this.show(this.light); if (look.hi) plan(kind, p.prow, ghost, true, false); // begin drawing the rich version in idle moments
     this.pose({ wheel: 0, sail: 1, trim: 0, anchor: 0, holes: 0, patched: 0, water: 0, belly: 1, aim: [] });
   }
   /** Put one version together, or return nothing while its plan is still being drawn. */
@@ -76,15 +77,20 @@ export class ShipModel {
     const { kind, paint: p, ghost, spec: s } = this, pl = plan(kind, p.prow, ghost, rich, now); if (!pl) return; const k1 = planKey(kind, p.prow, ghost, rich) + paintKey(p), k2 = sailKey(kind, p, rich, ghost), A = borrow(k1, () => coloured(pl, p, ghost)), C = borrow(k2, () => canvas(kind, p, rich, ghost)), group = new THREE.Group();
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true) => { const q = new THREE.Mesh(g, m); q.castShadow = shadow; q.frustumCulled = false; group.add(q); return q; };
     const M5 = { h: hullMat(), g: shipMat(kind), r: ropeMat(), m: this.mMove, i: shipMat(kind) }, parts = PARTS.map((k, i) => { const q = mesh(A[i], M5[k], k !== 'i' && k !== 'r'); q.frustumCulled = k !== 'm'; return q; });
-    const sails = s.masts.map((m, i) => { const q = mesh(C[i], this.mSail[i]); q.position.set(0, 0, m.z - 0.32); return q; }), jib = mesh(C[s.masts.length], this.mJib); jib.rotation.y = Math.PI / 2; const flags = mesh(C[s.masts.length + 1], this.mFlag); group.visible = false; this.root.add(group); return { group, parts, sails, jib, flags, keys: [k1, k2] };
+    const sails = s.masts.map((m, i) => { const q = mesh(C[i], this.mSail[i]); q.position.set(0, 0, m.z - 0.32); return q; }), jib = mesh(C[s.masts.length], this.mJib); jib.rotation.y = Math.PI / 2; const flags = mesh(C[s.masts.length + 1], this.mFlag); group.visible = false; this.root.add(group); return { group, parts, sails, jib, flags, keys: [k1, k2], near: [A[1], A[3]], far: [A[5], A[6]] };
   }
+  /** The rich version casts the shadow of the light one: it looks the same and costs a quarter. */
+  private shade(r: Rig, from: Rig) { for (const k of [0, 1, 3]) { const a = from.parts[k], q = new THREE.Mesh(k === 1 ? from.near[0] : k === 3 ? from.near[1] : a.geometry, a.material); q.layers.set(2); q.castShadow = true; q.frustumCulled = false; r.group.add(q); r.parts[k].castShadow = false; } }
   private show(r: Rig) { if (this.now === r) return; if (this.now) this.now.group.visible = false; r.group.visible = true; this.now = r; }
 
   pose(p: ShipPose) {
     const s = this.spec, t = G.uFogP.value.w as number, dt = this.clock < 0 ? 0 : clamp(t - this.clock, 0, 0.1), first = this.clock < 0; this.clock = t; const ease = (k: number) => (first ? 1 : 1 - Math.exp(-k * dt)), R = this.root.rotation;
     // which version to draw
-    const cam = _v.copy(G.uCam.value as THREE.Vector3).sub(this.root.position), d = cam.length(); if (look.hi && d < (this.now === this.rich ? FAR + 14 : FAR)) { if (!this.rich) this.rich = this.build(true, false); if (this.rich) this.show(this.rich); } else this.show(this.light!);
-    const r = this.now!, yaw = R.y; cam.applyAxisAngle(_y.set(0, 1, 0), -yaw); const aboard = Math.abs(cam.x) < s.B * 0.5 + 1.5 && Math.abs(cam.z) < s.L * 0.5 + 1 && cam.y < s.qdY + 2.6; r.parts[4].visible = aboard; r.parts[2].visible = d < 420; r.parts[3].visible = d < 300;
+    const cam = _v.copy(G.uCam.value as THREE.Vector3).sub(this.root.position), d = cam.length(); if (look.hi && d < (this.now === this.rich ? FAR + 14 : FAR)) { if (!this.rich && (this.rich = this.build(true, false))) this.shade(this.rich, this.light!); if (this.rich) this.show(this.rich); } else this.show(this.light!);
+    const r = this.now!, yaw = R.y; cam.applyAxisAngle(_y.set(0, 1, 0), -yaw); const inside = Math.abs(cam.x) < s.B * 0.5 && Math.abs(cam.z) < s.L * 0.5 && cam.y < (cam.z > s.zq ? s.qdY : s.deckY) + 0.1, hz = (s.hatch.z0 + s.hatch.z1) / 2; r.parts[4].visible = inside || Math.hypot(cam.x, cam.y - s.deckY, cam.z - hz) < 6.5;
+    // a few steps away from the ship nobody can tell the simpler wheel, guns and lamps from the fine ones
+    if (r === this.rich) { const gap = Math.hypot(Math.max(0, Math.abs(cam.x) - s.B / 2), Math.max(0, Math.abs(cam.z) - s.L / 2), Math.max(0, cam.y - s.qdY - 2)), near = gap < (r.parts[3].geometry === r.near[1] ? 14 : 12); r.parts[3].geometry = near ? r.near[1] : this.light!.near[1]; } else { const q = d > (r.parts[1].geometry === r.far[0] ? SMALL - 15 : SMALL) ? r.far : r.near; r.parts[1].geometry = q[0]; r.parts[3].geometry = q[1]; }
+    r.parts[2].visible = d < 420; r.parts[3].visible = d < 300;
     // helm, capstan, anchor
     this.wheelA += (p.wheel - this.wheelA) * ease(9); this.cap += (p.anchor - this.cap) * ease(5); const heave = Math.abs(p.anchor - this.cap); this.bars += ((heave > 0.012 ? 1 : 0) - this.bars) * ease(heave > 0.012 ? 5 : 1.6); this.move.uGear.value.set(-this.wheelA * 5, this.cap * 11, this.wheelA * 0.5, this.cap * 9); this.move.uGear2.value.set(this.bars, sat(this.cap * 4), -yaw, 0);
     // hanging things are little pendulums: they lag behind the roll and overshoot

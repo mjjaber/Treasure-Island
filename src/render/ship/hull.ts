@@ -59,7 +59,7 @@ function rails(y: Yard) {
   }
   void first;
   // posts at the openings, each with a turned knob
-  for (const q of F.gaps) for (const z of [q.z0 - 0.06, q.z1 + 0.06]) { const r = F.rail(z), p = F.side(z, r), tall = q.gate ? 0.3 : 0.06; g.paint('trim', 0.94).mat('wood').box(p.x - 0.07, (s.deckY + r + tall) / 2, p.z, 0.25, r + tall - s.deckY + 0.06, 0.15, 0.025); if (q.gate) { gold(g).push(p.x - 0.07, r + tall, p.z).lathe(rich ? [[0.1, 0], [0.11, 0.03], [0.05, 0.06], [0.085, 0.13], [0.07, 0.19], [0, 0.22]] : [[0.1, 0], [0.09, 0.13], [0, 0.2]], rich ? 10 : 5).pop(); } }
+  for (const q of F.gaps) for (const z of [q.z0 - 0.06, q.z1 + 0.06]) { const r = F.rail(z), p = F.side(z, r), tall = q.gate ? 0.3 : 0.06; g.paint('trim', 0.94).mat('wood').box(p.x - 0.07, (s.deckY + r + tall) / 2, p.z, 0.25, r + tall - s.deckY + 0.06, 0.15, 0.025); if (q.gate) { gold(g).push(p.x - 0.07, r + tall, p.z).lathe(rich ? [[0.1, 0], [0.11, 0.03], [0.05, 0.06], [0.085, 0.13], [0.07, 0.19], [0, 0.22]] : [[0.1, 0], [0.09, 0.13], [0, 0.2]], rich ? 14 : 5).pop(); } }
   // balustrade
   g.paint('trim', 1.12).mat('wood'); const z0 = s.zq + 0.35, st = rich ? 0.3 : 0.75; for (let z = z0, k = 0; z < H - 0.1; z += st, k++) { if (ghost && z > lerp(s.zq, H, 0.4) && z < lerp(s.zq, H, 0.68) && k % 4) continue; const p = F.side(z, s.qdY + 0.4), t = F.rail(z); baluster(y, g, p.x - 0.1, s.qdY + 0.09, p.z, t - s.qdY - 0.11, 0.055); }
   // newel where the quarterdeck rail begins, with a lantern on the cutter and a big finial on the brig

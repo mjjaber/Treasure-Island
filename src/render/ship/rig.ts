@@ -7,16 +7,18 @@ import { SAIL_PANELS as N } from './sailGlsl';
 import type { Paint } from '../shipModel';
 import type { ShipSpec } from '../../world/shipspec';
 
-const SPAR = 0xbd8f5a, top = (m: { h: number }) => m.h * 0.76;
+const STAFF = 2.35, SPAR = 0xbd8f5a, top = (m: { h: number }) => m.h * 0.76;
 /** Masts, tops (crow's nests), shrouds with ratlines, stays. */
 export function rigging(y: Yard) {
   const { F, s, g, rich, ghost } = y, n = rich ? 12 : 7, gold = () => g.paint('gold').mat('metal');
   s.masts.forEach((m, mi) => {
     const R = (yy: number) => lerp(0.25, 0.12, (yy - s.holdY) / (m.h - s.holdY)), T = top(m); g.color(SPAR).mat('wood').tube([[0, s.holdY, m.z], [0, s.deckY, m.z], [0, T, m.z], [0, m.h, m.z]], [0.25, R(s.deckY), R(T), 0.12], n, { gu: 0.3 });
     // collar at the deck, rope wooldings, iron bands
-    g.paint('hull', 0.8).mat('wood').push(0, s.deckY, m.z).lathe([[0.36, 0], [0.37, 0.05], [0.31, 0.1], [0.25, 0.11]], n).pop(); for (let yy = s.deckY + 1.25, i = 0; yy < T - 0.9; yy += rich ? 1.7 : 3.4, i++) { const r = R(yy); g.push(0, yy, m.z); if (i % 2) { g.color(IRON).mat('metal').lathe([[r, -0.05], [r + 0.022, -0.04], [r + 0.022, 0.04], [r, 0.05]], n); } else { g.color(ROPE).mat('cloth'); if (rich) for (let k = 0; k < 3; k++) g.ring(0, k * 0.055, 0, r + 0.004, 0.029, 10, 4); else g.lathe([[r, -0.02], [r + 0.025, 0.02], [r + 0.025, 0.18], [r, 0.2]], n); } g.pop(); }
+    g.paint('hull', 0.8).mat('wood').push(0, s.deckY, m.z).lathe([[0.36, 0], [0.37, 0.05], [0.31, 0.1], [0.25, 0.11]], n).pop(); for (let yy = s.deckY + 1.25, i = 0; yy < T - 0.9; yy += rich ? 1.7 : 3.4, i++) { const r = R(yy); g.push(0, yy, m.z); if (i % 2) { g.color(IRON).mat('metal').lathe([[r, -0.05], [r + 0.022, -0.04], [r + 0.022, 0.04], [r, 0.05]], n); } else { g.color(ROPE).mat('cloth'); if (rich) g.lathe([[r, -0.03], [r + 0.03, 0], [r + 0.008, 0.028], [r + 0.03, 0.056], [r + 0.008, 0.084], [r + 0.03, 0.112], [r, 0.14]], 10); else g.lathe([[r, -0.02], [r + 0.025, 0.02], [r + 0.025, 0.18], [r, 0.2]], n); } g.pop(); }
     // the crow's nest: a tub of staves on curved knees, with a rail
-    g.push(0, T, m.z); g.paint('deck', 0.86).mat('wood').lathe([[0.16, -0.5], [0.3, -0.34], [0.72, -0.07], [0.9, 0.0]], rich ? 14 : 8, { stave: true }); g.paint('deck', 0.92).lathe([[0.9, 0], [0.96, 0.03], [0.96, 0.09], [0.9, 0.1], [0.14, 0.1]], rich ? 14 : 8); const miss = ghost ? 3 : -1; for (let i = 0; i < (rich ? 14 : 8); i++) { if (i === miss || (ghost && i === 8)) continue; const a = (i / (rich ? 14 : 8)) * 6.283; g.paint('trim', 1.1).mat('wood'); baluster(y, g, Math.cos(a) * 0.86, 0.09, Math.sin(a) * 0.86, 0.5, 0.042); } g.paint('trim', 1).mat('wood').ring(0, 0.62, 0, 0.87, 0.055, rich ? 20 : 10, rich ? 6 : 4); if (rich) { g.paint('trim', 1).ring(0, 0.36, 0, 0.875, 0.025, 18, 4); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; g.paint('hull', 0.9).tube([[Math.cos(a) * 0.17, -0.72, Math.sin(a) * 0.17], [Math.cos(a) * 0.3, -0.4, Math.sin(a) * 0.3], [Math.cos(a) * 0.84, -0.05, Math.sin(a) * 0.84]], [0.05, 0.06, 0.045], 5); } } g.pop();
+    g.push(0, T, m.z); g.paint('deck', 0.86).mat('wood').lathe([[0.16, -0.5], [0.3, -0.34], [0.72, -0.07], [0.9, 0.0]], rich ? 14 : 8, { stave: true }); g.paint('deck', 0.92).lathe([[0.9, 0], [0.96, 0.03], [0.96, 0.09], [0.9, 0.1], [0.14, 0.1]], rich ? 14 : 8); const miss = ghost ? 3 : -1; for (let i = 0; i < (rich ? 12 : 6); i++) { if (i === miss || (ghost && i === 8)) continue; const a = (i / (rich ? 12 : 6)) * 6.283; g.paint('trim', 1.1).mat('wood'); baluster(y, g, Math.cos(a) * 0.86, 0.09, Math.sin(a) * 0.86, 0.5, 0.042); } g.paint('trim', 1).mat('wood').ring(0, 0.62, 0, 0.87, 0.055, rich ? 20 : 10, rich ? 6 : 4); if (rich) { g.paint('trim', 1).ring(0, 0.36, 0, 0.875, 0.025, 18, 4); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; g.paint('hull', 0.9).tube([[Math.cos(a) * 0.17, -0.72, Math.sin(a) * 0.17], [Math.cos(a) * 0.3, -0.4, Math.sin(a) * 0.3], [Math.cos(a) * 0.84, -0.05, Math.sin(a) * 0.84]], [0.05, 0.06, 0.045], 5); } } g.pop();
+    // flagstaff abaft the mast head, high enough for the flag to clear the sail
+    g.color(SPAR).mat('wood').tube([[0, m.h - 0.75, m.z + 0.13], [0, m.h + 0.2, m.z + 0.17], [0, m.h + STAFF, m.z + 0.17]], [0.05, 0.045, 0.028], rich ? 7 : 4); gold().ball(0, m.h + STAFF + 0.03, m.z + 0.17, 0.065, 0.065, 0.065, rich ? 8 : 5); g.color(IRON).mat('metal').box(0, m.h - 0.3, m.z + 0.09, 0.16, 0.08, 0.2, 0).box(0, m.h - 0.62, m.z + 0.09, 0.16, 0.08, 0.2, 0);
     // mast head: a gilded cap and a lamp
     g.push(0, m.h, m.z); gold().lathe([[0.12, -0.12], [0.16, -0.1], [0.16, -0.02], [0.09, 0.02], [0.07, 0.06]], rich ? 10 : 6); g.paint('glow', 1.1, 1).mat('plain').lathe([[0.06, 0.05], [0.13, 0.12], [0.14, 0.2], [0.1, 0.28]], rich ? 10 : 6); gold().lathe([[0.15, 0.27], [0.1, 0.31], [0.03, 0.36], [0.035, 0.42], [0, 0.46]], rich ? 10 : 6); g.pop();
     // shrouds from the channels to the top, tied across with ratlines
@@ -25,7 +27,7 @@ export function rigging(y: Yard) {
       const za = z0 - 0.35, zb = z0 + dz * (K - 1) + 0.35, yy = F.sheer(m.z) + 0.1, pa = F.side(za, yy), pb = F.side(zb, yy); g.paint('trim', 0.86).mat('wood'); g.sheet(3, 4, (i, j, o) => { const z = lerp(za, zb, j / 4), p = F.side(z, yy); o[0] = p.x + [-0.02, 0.44, 0.44, -0.02][i]; o[1] = yy + [-0.06, -0.05, 0.05, 0.05][i]; o[2] = p.z; o[3] = z; o[4] = 0.05 + i * 0.12; }); void pa; void pb;
       for (let k = 0; k < K; k++) {
         const f = foot(k), h = head(k), dy: V = [f[0], F.sheer(f[2]) + 0.14, f[2]], lo: V = [f[0], dy[1] + 0.16, f[2]], up: V = at(f, h, 0.035), chain = F.side(f[2], F.sheer(f[2]) - 0.62);
-        if (rich) { g.color(DARK).mat('wood'); for (const q of [lo, up]) { g.push(q[0], q[1], q[2], 0, 0, Math.PI / 2 - 0.25).lathe([[0, -0.055], [0.07, -0.05], [0.105, 0], [0.07, 0.05], [0, 0.055]], 9).pop(); } for (const t of [-0.05, 0, 0.05]) rope(y, [lo[0], lo[1], lo[2] + t], [up[0], up[1], up[2] + t], 0.012, 0, ROPE); g.color(IRON).mat('metal').tube([[lo[0], lo[1], lo[2]], [dy[0], dy[1] - 0.1, dy[2]], [chain.x + 0.03, F.sheer(f[2]) - 0.62, chain.z]], 0.022, 4); }
+        if (rich) { g.color(DARK).mat('wood'); for (const q of [lo, up]) { g.push(q[0], q[1], q[2], 0, 0, Math.PI / 2 - 0.25).lathe([[0, -0.055], [0.07, -0.05], [0.105, 0], [0.07, 0.05], [0, 0.055]], 7).pop(); } for (const t of [-0.05, 0, 0.05]) rope(y, [lo[0], lo[1], lo[2] + t], [up[0], up[1], up[2] + t], 0.012, 0, ROPE); g.color(IRON).mat('metal').tube([[lo[0], lo[1], lo[2]], [dy[0], dy[1] - 0.1, dy[2]], [chain.x + 0.03, F.sheer(f[2]) - 0.62, chain.z]], 0.022, 4); } else rope(y, [dy[0], dy[1] - 0.05, dy[2]], up, 0.03, 0, ROPE);
         rope(y, up, h, 0.027, 0, TAR);
       }
       const A = foot(0), B = foot(K - 1), a1 = head(0), b1 = head(K - 1), rungs = rich ? Math.floor((T - F.rail(m.z) - 1) / 0.36) : Math.floor(T / 1.4); if (rungs > 0) for (let i = 1; i <= rungs; i++) { if (ghost && (i * 7 + mi * 3) % 5 === 0) continue; const t = (i / (rungs + 1)) * 0.93 + 0.05, p = at(A, a1, t), q = at(B, b1, t); rope(y, [p[0], p[1], p[2] - 0.03], [q[0], q[1], q[2] + 0.03], 0.017, rich ? 0.012 : 0, ROPE, 3); }
@@ -41,9 +43,9 @@ export function rigging(y: Yard) {
 }
 /** Two strings of little lamps from the last mast to the stern quarters. */
 export function garland(y: Yard) {
-  const { F, s, m } = y, M = s.masts[s.masts.length - 1], z = F.H * 0.9; both([m, y.r], (sd) => {
+  const { F, s, m, rich } = y, M = s.masts[s.masts.length - 1], z = F.H * 0.9; both([m, y.r], (sd) => {
     const a: V = [0.1, top(M) + 0.55, M.z + 0.85], p = F.side(z, F.rail(z)), b: V = [p.x - 0.1, F.rail(z) + 0.95, p.z]; rope(y, a, b, 0.012, 0.75, TAR); m.x4 = [0, 0, 0, 0]; m.paint('trim', 1).mat('wood').tube([[b[0], F.rail(z), b[2]], [b[0], b[1] + 0.05, b[2]]], [0.05, 0.03], 6); m.paint('gold').mat('metal').ball(b[0], b[1] + 0.08, b[2], 0.05, 0.05, 0.05, 6);
-    const k = 9; for (let i = 1; i <= k; i++) { const t = i / (k + 1), q = at(a, b, t); q[1] -= 0.75 * 4 * t * (1 - t); m.x4 = [q[0] * sd, q[1], q[2], 1]; m.y4 = [1.3, i * 1.9 + sd, 0, 0]; m.push(...q); m.color([0xffc46a, 0xff9a5c, 0xffe09a][i % 3], 0.85).mat('plain').lathe([[0.03, -0.2], [0.07, -0.16], [0.08, -0.1], [0.045, -0.045]], 5); m.color(0x4a3a30).mat('wood').lathe([[0.05, -0.05], [0, 0]], 5).pop(); } m.x4 = [0, 0, 0, 0];
+    const k = 9; for (let i = 1; i <= k; i++) { const t = i / (k + 1), q = at(a, b, t); q[1] -= 0.75 * 4 * t * (1 - t); m.x4 = [q[0] * sd, q[1], q[2], 1]; m.y4 = [1.3, i * 1.9 + sd, 0, 0]; m.push(...q); m.color([0xffc46a, 0xff9a5c, 0xffe09a][i % 3], 0.85).mat('plain').lathe([[0.03, -0.2], [0.07, -0.16], [0.08, -0.1], [0.045, -0.045]], rich ? 6 : 4); m.color(0x4a3a30).mat('wood').lathe([[0.05, -0.05], [0, 0]], rich ? 5 : 3).pop(); } m.x4 = [0, 0, 0, 0];
   });
 }
 export { hang, shipLantern };
@@ -78,7 +80,7 @@ export function jibs(y: Yard, p: Paint) {
 /** Streamers and the swallow-tailed flag with the ship's emblem. */
 export function flags(s: ShipSpec, rich: boolean, trimOf: (m: Mast) => number, main: number, second: number) {
   const g = new Forge(2), X = rich ? 18 : 7; g.mat('cloth'); const strip = (pole: V, yard: number, len: number, h0: number, h1: number, tail: number, hex: number, weight: number) => { g.color(hex); g.sheet(X, 4, (i, j, o) => { const t = i / X, h = lerp(h0, h1, t) * (j / 4 - 0.5), cut = tail * (1 - Math.abs(j / 4 - 0.5) * 2); g.x4 = [pole[0], pole[1], pole[2], yard]; g.y4 = [t * (len - cut), h, len, weight]; o[0] = pole[0] + t * len; o[1] = pole[1] + h; o[2] = pole[2]; o[3] = t * len; o[4] = h; }); };
-  s.masts.forEach((m, i) => { const last = i === s.masts.length - 1; if (last) strip([0, m.h - 0.95, m.z], -1, 3, 1.45, 1.2, 0.85, main, 1); else strip([0, m.h - 0.35, m.z], -1, 4.2, 0.55, 0.1, 0, main, 0.6); const e = outline(m.w); strip([e.r(0) + 0.1, trimOf(m), m.z - 0.3], m.z, 3.2, 0.32, 0.06, 0, second, 0.5); }); return g.done();
+  s.masts.forEach((m, i) => { const last = i === s.masts.length - 1; if (last) strip([0, m.h + STAFF - 0.75, m.z + 0.17], -1, 3, 1.45, 1.2, 0.85, main, 1); else strip([0, m.h + STAFF - 0.35, m.z + 0.17], -1, 4.2, 0.55, 0.1, 0, main, 0.6); const e = outline(m.w); strip([e.r(0) + 0.1, trimOf(m), m.z - 0.3], m.z, 3.2, 0.32, 0.06, 0, second, 0.5); }); return g.done();
 }
 export const yardTip = (m: Mast) => m.top + 1.3;
 void shipLantern;
