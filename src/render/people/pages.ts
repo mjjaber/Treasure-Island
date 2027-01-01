@@ -28,9 +28,10 @@ export function part(name: string): { d: PartData; page: number } | null { for (
 
 async function inflate(b: Uint8Array): Promise<Uint8Array> { if (typeof DecompressionStream !== 'undefined') try { return new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch { /* old Safari knows no raw streams */ } return (await import('three/examples/jsm/libs/fflate.module.js')).inflateSync(b); }
 async function load(name: SetName) {
+  while (!gl) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 400)); // the first screen goes first
   const r = await fetch(FILES[name]); if (!r.ok) throw new Error(String(r.status)); const b = new Uint8Array(await r.arrayBuffer()), v = new DataView(b.buffer); if (v.getUint32(0, true) !== MAGIC) throw new Error('not a people file');
   const z = v.getUint32(4, true), n = v.getUint32(8, true); let at = 12 + n * 4; const block = await inflate(b.subarray(at, at + z)); at += z; const pictures: Blob[] = []; for (let i = 0; i < n; i++) { const l = v.getUint32(12 + i * 4, true); pictures.push(new Blob([b.subarray(at, at + l)], { type: 'image/webp' })); at += l; }
-  const { head, parts } = readBlock(block), s: Loaded = { base: pages, pages: head.pages, parts: new Map(parts.map((p) => [p.name, p])), pictures }; pages += head.pages; while (!gl) await new Promise((q) => setTimeout(q, 50)); sets.set(name, s); await compose();
+  const { head, parts } = readBlock(block), s: Loaded = { base: pages, pages: head.pages, parts: new Map(parts.map((p) => [p.name, p])), pictures }; pages += head.pages; sets.set(name, s); await compose();
 }
 const bitmap = (b: Blob) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => createImageBitmap(b));
 

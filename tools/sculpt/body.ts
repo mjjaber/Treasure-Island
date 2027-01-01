@@ -1,4 +1,4 @@
-import { mix, sat, Sdf, smooth, table, V3 } from './kit';
+import { egg, mix, sat, Sdf, smin, smooth, table } from './kit';
 import { B } from '../../src/render/bones';
 
 /**
@@ -23,4 +23,5 @@ export const sided = (f: (x: number, y: number, z: number) => Bind) => (x: numbe
 
 /** An upright tube around a limb: rows [y, half width x, half depth z, centre x, centre z]. Cheaper than `column` and right for thin things. */
 export function limb(rows: number[][]): Sdf { const T = table(rows), y0 = rows[0][0], y1 = rows[rows.length - 1][0]; return (x, y, z) => { const a = T(y, 1), b = T(y, 2), px = (x - T(y, 3)) / a, pz = (z - T(y, 4)) / b, k0 = Math.sqrt(px * px + pz * pz), k1 = Math.sqrt((px * px) / (a * a) + (pz * pz) / (b * b)), d = k0 < 0.05 ? -Math.min(a, b) : (k0 * (k0 - 1)) / k1; return Math.max(d, (y - y1) * 0.95, (y0 - y) * 0.95); }; }
-export type { V3 };
+/** Inside of a wide shirt sleeve: what is well below it can be hidden. */
+export const sleeveIn = (() => { const t = limb([[98, 5.0, 5.2, J.sho[0], J.sho[2]], [104, 5.25, 5.5, J.sho[0], J.sho[2]], [110, 6.1, 6.2, J.sho[0] + 0.15, J.sho[2]], [118, 5.9, 6.2, J.sho[0] + 0.1, J.sho[2]], [128, 6.0, 6.6, J.sho[0] - 0.2, J.sho[2]], [136, 6.1, 7.0, J.sho[0] - 0.7, J.sho[2]], [143, 5.3, 6.2, J.sho[0] - 1.6, J.sho[2] + 0.1], [146.5, 2.2, 3.5, J.sho[0] - 3, J.sho[2] + 0.3]]), cap = egg([J.sho[0] - 1.2, 139.2, J.sho[2] + 0.1], [6.9, 6.9, 6.9]); return (x: number, y: number, z: number) => smin(t(x, y, z), cap(x, y, z), 2.5); })();

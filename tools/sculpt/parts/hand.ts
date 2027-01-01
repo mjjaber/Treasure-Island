@@ -2,7 +2,7 @@ import { add, bell, bump, curve, egg, fbm, lines, mul, noise, rod, sat, Sdf, smi
 import type { Part } from '../part';
 import { around, flat, sixWays } from '../unwrap';
 import { B } from '../../../src/render/bones';
-import { armBind, J, limb } from '../body';
+import { armBind, J, limb, sleeveIn } from '../body';
 
 /** Places on the hand: u towards the palm (which faces the body), v down from the wrist, w forward (thumb side). */
 const at = (u: number, v: number, w: number): V3 => [J.wri[0] - u, J.wri[1] - v, J.wri[2] - w];
@@ -49,12 +49,12 @@ export const handSkin: Sdf = (x, y, z) => {
 /** Forearm, hand and fingers, half closed. */
 export function handA(): Part {
   const cut = (y: number) => y > 92.5;
-  return { name: 'hand.a', mirror: true, lo: [12, 66, -8], hi: [26, 117, 8], cell: 0.13, tris: [1050, 330, 90], texel: 9, fine: 2, slots: ['skin', 'blush', 'hair', 'white'], keep: (_x, y) => y < 116,
+  return { name: 'hand.a', mirror: true, lo: [12, 66, -8], hi: [26, 117, 8], cell: 0.13, tris: [760, 260, 60], texel: 9, fine: 2, slots: ['skin', 'blush', 'hair', 'white'], keep: (_x, y) => y < 116,
     layers: [{ f: handSkin, paint: (o, x, y, z, n) => {
       const q = [J.wri[0] - x, J.wri[1] - y, J.wri[2] - z], fl = fbm(x, y, z, 3); let r = 0.14 * fl; for (const f of F) for (let j = 0; j < 3; j++) { const c = f.joints[j]; r += (j ? 0.32 : 0.38) * bell(Math.hypot(x - c[0] - f.back[0] * f.r, y - c[1] - f.back[1] * f.r, z - c[2]), 0.85); } for (const f of [...F, thumb]) r += 0.4 * bell(Math.hypot(x - f.tip[0], y - f.tip[1], z - f.tip[2]), 1.3); r += 0.22 * smooth(0.8, 2.2, q[0]) * smooth(0, 3, q[1]); const nl = nailAt(x, y, z); void n;
       o.gloss = 0.3; o.shade = (0.95 + 0.12 * fl) * (1 - 0.35 * o.deep); if (y < 82 && nl < 0.05) { o.d = 0.24; r = 0.3; o.gloss = 0.7; const moon = smooth(-0.1, -0.02, nl); o.shade *= 1 - 0.35 * moon; }
       const hairy = smooth(93, 101, y) * smooth(-0.6, 0.6, (x - X) / 3) * smooth(0.55, 0.75, noise(x * 9, y * 1.6, z * 7)); o.c = 0.2 * hairy; o.b = sat(r) * (1 - o.c - o.d * 0.5); } }],
     bind: (x, y, z) => { if (y > 86) return armBind(x, y); const v = J.wri[1] - y, t = thumb.f(x, y, z) < fingers(x, y, z) || v < 6.9, w = t ? 0 : smooth(7.3, 9.6, v); return v < 3 ? armBind(x, y) : [B.handR, B.fingR, w]; },
-    focus: (_x, y) => (y < 86 ? 1.3 : 0.8),
+    focus: (_x, y) => (y < 86 ? 1.3 : 0.8), under: { 'sleeve.roll': (x, y, z) => Math.max(sleeveIn(x, y, z) + 0.5, 104.5 - y) },
     charts: [around([X, 100, Z], 3.5, 270, { where: (_x, y) => cut(y), scale: 0.75 }), flat([1, 0, 0], [0, 1, 0], { where: (_x, y) => !cut(y), bias: 0.15, scale: 1.1 }), flat([-1, 0, 0], [0, 1, 0], { where: (_x, y) => !cut(y), bias: 0.15, scale: 0.9 }), ...sixWays({ where: (_x, y) => !cut(y), scale: 0.9 })] };
 }

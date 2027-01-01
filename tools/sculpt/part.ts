@@ -14,13 +14,13 @@ export interface Chart { uv: (x: number, y: number, z: number) => [number, numbe
 export interface Part {
   name: string; layers: Layer[]; lo: V3; hi: V3; /** size of the sculpting cells, cm */ cell: number; /** triangles near, mid, far */ tris: [number, number, number];
   /** texels per cm */ texel: number; charts: Chart[]; /** colours: names of the palette in src/render/people.ts */ slots: string[];
-  /** where triangles matter more (1 = normal) */ focus?: Sdf; /** cut openings: false = no skin here */ keep?: (x: number, y: number, z: number) => boolean;
+  /** where triangles matter more (1 = normal) */ focus?: Sdf; /** cut openings: false = no skin here */ keep?: (x: number, y: number, z: number) => boolean; /** loose pieces smaller than this share of the whole are thrown away (0.004 if not given; lower it for buttons) */ loose?: number;
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
   /** sculpted once for +X, used for both sides with the same texture */ mirror?: boolean;
   /** smile and brow shapes: move a point, in cm */ morphs?: ((x: number, y: number, z: number) => V3)[];
   /** other things that throw shade on this part */ near?: Sdf[];
   /** parts that hide this one when worn together: triangles deep inside them are dropped */ under?: Record<string, Sdf>;
-  /** a calmer version of the sculpt (no strands, no small folds) from which the light mesh is made; the sculpt is baked onto it */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball */ kind?: number;
+  /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball */ kind?: number;
 }
 export const blank = (): Paint => ({ b: 0, c: 0, d: 0, shade: 1, gloss: 0, edge: 0, deep: 0 });
 export const field = (p: { layers: Layer[] }): Sdf => { const L = p.layers.map((l) => l.f); return L.length === 1 ? L[0] : (x, y, z) => { let d = L[0](x, y, z); for (let i = 1; i < L.length; i++) { const e = L[i](x, y, z); if (e < d) d = e; } return d; }; };

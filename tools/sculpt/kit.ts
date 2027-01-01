@@ -42,6 +42,9 @@ export const slab = (c: V3, s: V3, r: number, m?: number[]): Sdf => { const hx =
 /** Thick line whose radius changes from ra to rb. */
 export const rod = (a: V3, b: V3, ra: number, rb = ra): Sdf => { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l = 1 / (bx * bx + by * by + bz * bz || 1); return (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2], t = sat((px * bx + py * by + pz * bz) * l); return len(px - bx * t, py - by * t, pz - bz * t) - ra - (rb - ra) * t; }; };
 
+/** Frame of a buckle seen from the front: half sizes w and h, bar thickness t. */
+export const ring = (c: V3, w: number, h: number, t: number): Sdf => { const o = slab(c, [w * 2 + t, h * 2 + t, t * 1.5], t * 0.55); return (x, y, z) => smax(o(x, y, z), -(Math.max(Math.abs(x - c[0]) - w + t, Math.abs(y - c[1]) - h + t)), t * 0.5); };
+
 /** Points along a smooth curve through P. */
 export function curve(P: V3[], n: number): V3[] { const out: V3[] = [], m = P.length - 1; for (let i = 0; i <= n; i++) { const t = (i / n) * m, k = Math.min(m - 1, Math.floor(t)), u = t - k, a = P[Math.max(0, k - 1)], b = P[k], c = P[k + 1], d = P[Math.min(m, k + 2)]; out.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u * u * u)) as V3); } return out; }
 /** The same for a row of numbers: value at t = 0..1. */
@@ -74,12 +77,12 @@ export function strokes(S: Stroke[], k = 0.15, grain?: (s: number, along: number
   segs.forEach((g, n) => { const e = Math.max(g.ra, g.rb) + reach, lo = [0, 1, 2].map((q) => Math.floor((Math.min(g.a[q], g.a[q] + g.d[q]) - e) / cell)), hi = [0, 1, 2].map((q) => Math.floor((Math.max(g.a[q], g.a[q] + g.d[q]) + e) / cell)); for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let q = lo[2]; q <= hi[2]; q++) { const h = key(i, j, q); let l = map.get(h) as number[]; if (!l) map.set(h, (l = [])); l.push(n); } });
   const hit: Hit = { d: 0, i: -1, t: 0, s: 0, u: 0, r: 1 };
   const at = (x: number, y: number, z: number, want: boolean) => {
-    const l = map.get(key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell))); let d = reach, best = reach; if (want) hit.i = -1; if (!l) return d;
+    const l = map.get(key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell))); let d = reach, best = reach, own = reach, of = -1; if (want) hit.i = -1; if (!l) return d; // pieces of one stroke are joined without a seam, or they would bulge where they meet
     for (let m = 0; m < l.length; m++) {
       const g = segs[l[m]], px = x - g.a[0], py = y - g.a[1], pz = z - g.a[2], t = sat((px * g.d[0] + py * g.d[1] + pz * g.d[2]) / g.l2), r = g.ra + (g.rb - g.ra) * t; const ox = px - g.d[0] * t, oy = py - g.d[1] * t, oz = pz - g.d[2] * t, q2 = ox * ox + oy * oy + oz * oz; if (q2 > (r + reach) * (r + reach)) continue;
       let dd: number, s = 0, u = 0; if (g.flat !== 1 || grain || want) { const ux = g.ua[0] + (g.ub[0] - g.ua[0]) * t, uy = g.ua[1] + (g.ub[1] - g.ua[1]) * t, uz = g.ua[2] + (g.ub[2] - g.ua[2]) * t; u = ox * ux + oy * uy + oz * uz; const wx = ox - u * ux, wy = oy - u * uy, wz = oz - u * uz; let w = Math.sqrt(wx * wx + wy * wy + wz * wz); const il = 1 / Math.sqrt(g.l2), cx = (g.d[1] * uz - g.d[2] * uy) * il, cy = (g.d[2] * ux - g.d[0] * uz) * il, cz = (g.d[0] * uy - g.d[1] * ux) * il; const side = ox * cx + oy * cy + oz * cz < 0 ? -1 : 1; u /= g.flat; const e = Math.sqrt(w * w + u * u); dd = (e - r) * (g.flat < 1 && e > 1e-4 ? Math.max(g.flat, w / e) : 1); s = (side * w) / r; u /= r; if (grain && dd < 0.6) dd += grain(s, (g.t0 + (g.t1 - g.t0) * t) * g.L, g.id, r); } else dd = Math.sqrt(q2) - r;
-      if (want && dd < best) { best = dd; hit.i = g.i; hit.t = g.t0 + (g.t1 - g.t0) * t; hit.s = s; hit.u = u; hit.r = r; } d = smin(d, dd, k); }
-    hit.d = d; return d; };
+      if (want && dd < best) { best = dd; hit.i = g.i; hit.t = g.t0 + (g.t1 - g.t0) * t; hit.s = s; hit.u = u; hit.r = r; } if (g.i !== of) { d = smin(d, own, k); own = reach; of = g.i; } if (dd < own) own = dd; }
+    d = smin(d, own, k); hit.d = d; return d; };
   return { f: ((x, y, z) => at(x, y, z, false)) as Sdf, /** the nearest stroke (the object is reused) */ mark: (x: number, y: number, z: number): Hit => { at(x, y, z, true); return hit; } };
 }
 /** Raised or pressed lines on a surface: returns centimetres to add to the distance. Each: curve, half width, height (+ = groove, - = ridge). */
@@ -104,8 +107,18 @@ export function folds(dir: V3, across: number, along: number, seed: number, bend
 /** One octave of cloth: round tops, pinched valleys. */
 export const crease = (x: number, y: number, z: number) => { const n = Math.abs(noise(x, y, z) * 2 - 1), m = Math.abs(noise(x * 1.9 + 5.2, y * 1.6 + 1.3, z * 1.9 + 9.7) * 2 - 1); return Math.sqrt(n * n + 0.01) * 1.5 + Math.sqrt(m * m + 0.02) * 0.45 - 0.85; };
 /** Folds that run out from a point where the cloth is held (armpit, button, belt). Fades with distance R. */
-export function pull(c: V3, axis: V3, n: number, R: number, seed: number): Sdf { const a = unit(axis), b = unit(Math.abs(a[1]) < 0.9 ? cross(a, [0, 1, 0]) : cross(a, [1, 0, 0])), q = cross(a, b); return (x, y, z) => { const p: V3 = [x - c[0], y - c[1], z - c[2]], r = len(...p); if (r > R) return 0; const u = dot(p, b), v = dot(p, q), g = Math.atan2(v, u); return crease((Math.cos(g) * n) / 6.28 + seed, (Math.sin(g) * n) / 6.28, r * 0.09 + seed) * smooth(R, R * 0.35, r) * smooth(0, R * 0.12, r); }; }
+export function pull(c: V3, axis: V3, n: number, R: number, seed: number): Sdf { const a = unit(axis), b = unit(Math.abs(a[1]) < 0.9 ? cross(a, [0, 1, 0]) : cross(a, [1, 0, 0])), q = cross(a, b); return (x, y, z) => { const p: V3 = [x - c[0], y - c[1], z - c[2]], r = len(...p); if (r > R) return 0; const u = dot(p, b), v = dot(p, q), g = Math.atan2(v, u); return crease((Math.cos(g) * n) / 6.28 + seed, (Math.sin(g) * n) / 6.28, r * 0.09 + seed) * smooth(R, R * 0.35, r) * smooth(R * 0.05, R * 0.4, r); }; }
 /** Thread of a stitched seam: 1 on a stitch, 0 between. s: distance to the line, t: along it, in cm. */
 export const stitch = (s: number, t: number, pitch = 0.55, w = 0.07) => bump(s, w) * smooth(0.5, 0.32, Math.abs(((t / pitch) % 1 + 1) % 1 - 0.5) * 1.0);
 /** First point of f on the way from `from` along `dir` (for laying things on a surface); `up` lifts it off again. */
 export function drape(f: Sdf, from: V3, dir: V3, up = 0, far = 40): V3 { const d = unit(dir); let t = 0; for (let i = 0; i < 90 && t < far; i++) { const e = f(from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t); if (e < 0.004) break; t += e * 0.8; } t -= up; return [from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t]; }
+/** Lay a drawn line on a surface. Points are [x, y] seen from `dir`: 'front', 'back', or 'side' where the first number is z (seen from +X). */
+export function onto(f: Sdf, from: 'front' | 'back' | 'side', pts: [number, number][], n = 16): V3[] { const P = pts.length > 2 ? curve(pts.map(([a, b]): V3 => [a, b, 0]), n) : Array.from({ length: n + 1 }, (_, i): V3 => [mix(pts[0][0], pts[1][0], i / n), mix(pts[0][1], pts[1][1], i / n), 0]); return P.map(([a, b]) => (from === 'side' ? drape(f, [40, b, a], [-1, 0, 0]) : drape(f, [a, b, from === 'front' ? -40 : 40], [0, 0, from === 'front' ? 1 : -1]))); }
+/**
+ * Sewn lines. `cut` is added to the distance (the cloth dips along the seam and puckers a little between the stitches),
+ * `thread` says where the thread lies (0..1) for the paint. Stitches are bigger than life, or the texture could not hold them.
+ */
+export function seam(paths: V3[][], o: { deep?: number; w?: number; pitch?: number; thick?: number } = {}) {
+  const { deep = 0.1, w = 0.4, pitch = 0.95, thick = 0.1 } = o, L = paths.map((p) => p.reduce((s, q, i) => (i ? s + len(...sub(q, p[i - 1])) : 0), 0)), k = strokes(paths.map((p) => ({ p, r: [0.01] })), 0.01, undefined, w + 0.3), on = (t: number, i: number) => smooth(0.46, 0.3, Math.abs((((t * L[i]) / pitch) % 1) - 0.5));
+  return { cut: ((x, y, z) => { const h = k.mark(x, y, z); if (h.i < 0) return 0; const s = on(h.t, h.i); return bump(h.d + 0.01, w) * deep * (1.25 - 0.5 * s) - bump(h.d + 0.01, thick * 1.3) * s * deep * 0.9; }) as Sdf, thread: ((x, y, z) => { const h = k.mark(x, y, z); return h.i < 0 ? 0 : smooth(thick * 1.5, thick * 0.6, h.d + 0.01) * on(h.t, h.i); }) as Sdf };
+}

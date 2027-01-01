@@ -65,7 +65,7 @@ const FRAG = /* glsl */ `
     vec4 c0=uPal[sl.x],c1=uPal[sl.y],c2=uPal[sl.z],c3=uPal[sl.w]; vec3 base=c0.rgb*mixW.x+c1.rgb*mixW.y+c2.rgb*mixW.z+c3.rgb*mixW.w; float gw=dot(vec4(c0.a,c1.a,c2.a,c3.a),mixW); feel=uMat[sl.x]*mixW.x+uMat[sl.y]*mixW.y+uMat[sl.z]*mixW.z+uMat[sl.w]*mixW.w; red=mixW.y*step(.5,uMat[sl.y].w);
     vec2 g=(rl.rg*2.-1.)*(feel.w<-.4?.8:1.); feel.x=clamp(feel.x*(.55+1.1*rl.a)+.25*(rl.a-.4)*(feel.x>.2?1.:.4),0.02,1.);
     #ifdef SOFT
-    if(feel.z>.4){ vec2 q=vUv*21.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.55*feel.z; sd*=1.+(w.g-.5)*.22*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.11:.3); sd*=.97+.06*w.g; }
+    if(feel.z>.4){ vec2 q=vUv*34.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.3*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.11:.3); sd*=.97+.06*w.g; }
     #endif
     n=normalize(T*g.x+B*g.y+gn*sqrt(max(.04,1.-dot(g,g)))); ao=rl.b*vIn.z; alb=base*mix(sd,1.,.0); strand=B; em=base*gw*(1.1+2.6*uNight);
     #ifdef TINT

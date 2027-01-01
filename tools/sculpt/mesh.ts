@@ -42,10 +42,18 @@ export function compact(m: Mesh): { m: Mesh; from: Uint32Array } { const map = n
 export function crumbs(m: Mesh, min = 0.004): Mesh { const n = m.P.length / 3, up = new Int32Array(n).map((_, i) => i), find = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }; for (let i = 0; i < m.I.length; i += 3) { const a = find(m.I[i]); up[find(m.I[i + 1])] = a; up[find(m.I[i + 2])] = a; } const c = new Int32Array(n); for (let i = 0; i < n; i++) c[find(i)]++; const I: number[] = []; for (let i = 0; i < m.I.length; i += 3) if (c[find(m.I[i])] > n * min) I.push(m.I[i], m.I[i + 1], m.I[i + 2]); return compact({ ...m, I: new Uint32Array(I) }).m; }
 
 /**
- * Fewer triangles, keeping the silhouette and the shading. `focus` (1 = normal) says where detail matters more:
- * eyelids, lips, fingers, and elbows and knees that must bend. UV, two numbers per corner, is kept unbroken if given.
+ * A coarse mesh with its corners on the surface cuts through every bulge. Push the corners out until the faces lie as
+ * often above as below the sculpt: shirts stay under waistcoats and the silhouette keeps its size.
  */
-export async function simplify(m: Mesh, tris: number, focus?: (x: number, y: number, z: number) => number, uv?: Float32Array): Promise<Uint32Array> {
+export function settle(m: Mesh, f: Sdf, rounds = 4) { const n = m.P.length / 3, edge = new Map<number, number>(), rim = new Uint8Array(n), I = m.I, P = m.P; for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + ((k + 1) % 3)], h = Math.min(a, b) * n + Math.max(a, b); edge.set(h, (edge.get(h) ?? 0) + 1); } for (const [h, c] of edge) if (c === 1) { rim[Math.floor(h / n)] = 1; rim[h % n] = 1; }
+  for (let r = 0; r < rounds; r++) { const s = new Float32Array(n), w = new Float32Array(n); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; for (const [u, v, q, z] of [[a, b, c, 1 / 3], [a, b, a, 0], [b, c, b, 0], [c, a, c, 0]]) { const k = z || 0.5, p = [0, 1, 2].map((j) => (z ? (P[u * 3 + j] + P[v * 3 + j] + P[q * 3 + j]) * k : (P[u * 3 + j] + P[v * 3 + j]) * k)), d = Math.max(-0.5, Math.min(0.5, f(p[0], p[1], p[2]))); for (const t of z ? [u, v, q] : [u, v]) { s[t] += d; w[t]++; } } } for (let i = 0; i < n; i++) { if (rim[i] || !w[i]) continue; const d = (-s[i] / w[i]) * 0.55; for (let j = 0; j < 3; j++) P[i * 3 + j] += m.N[i * 3 + j] * d; } } }
+
+/**
+ * Fewer triangles, keeping the silhouette and the shading. `focus` (1 = normal) says where detail matters more:
+ * eyelids, lips, fingers, and elbows and knees that must bend. UV, two numbers per corner, is kept unbroken if given;
+ * `loose` lets it break, for meshes that are only seen from far away.
+ */
+export async function simplify(m: Mesh, tris: number, focus?: (x: number, y: number, z: number) => number, uv?: Float32Array, loose = false): Promise<Uint32Array> {
   await MeshoptSimplifier.ready; const n = m.P.length / 3, K = uv ? 5 : 3, A = new Float32Array(n * K); for (let i = 0; i < n; i++) { const w = focus ? focus(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : 1; for (let k = 0; k < 3; k++) A[i * K + k] = m.N[i * 3 + k] * w; if (uv) { A[i * K + 3] = uv[i * 2]; A[i * K + 4] = uv[i * 2 + 1]; } }
-  const W = uv ? [0.5, 0.5, 0.5, 1.5, 1.5] : [0.5, 0.5, 0.5]; const [I] = MeshoptSimplifier.simplifyWithAttributes(m.I, m.P, 3, A, K, W, null, Math.min(m.I.length, tris * 3), 1, ['Regularize', ...(uv ? [] : ['Prune' as const])]); return I;
+  const W = uv ? [0.5, 0.5, 0.5, 1.5, 1.5] : [0.5, 0.5, 0.5]; const [I] = MeshoptSimplifier.simplifyWithAttributes(m.I, m.P, 3, A, K, W, null, Math.min(m.I.length, tris * 3), 1, ['Regularize', ...(uv ? [] : ['Prune' as const]), ...(loose ? ['Permissive' as const] : [])]); return I;
 }

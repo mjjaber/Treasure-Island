@@ -1,4 +1,4 @@
-import { compact, crumbs, Mesh, simplify, skin, slope } from './mesh';
+import { compact, crumbs, Mesh, settle, simplify, skin, slope } from './mesh';
 import { blank, edgeAt, field, paintAt, Part } from './part';
 import { Flat, Patch, unwrap } from './unwrap';
 import { V3, clamp, cross, unit } from './kit';
@@ -13,11 +13,11 @@ function open(f: (x: number, y: number, z: number) => number, p: V3, n: V3, far:
 
 export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
   const t0 = Date.now(), f = field(p), near = p.near ?? [], all = near.length ? (x: number, y: number, z: number) => { let d = f(x, y, z); for (const g of near) d = Math.min(d, g(x, y, z)); return d; } : f, say = (s: string) => log(`${p.name}: ${s} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  const dense = crumbs(skin(p.hull ?? f, p.lo, p.hi, p.cell, p.keep)); say(`${dense.I.length / 3} dense triangles`);
+  const dense = crumbs(skin(p.hull ?? f, p.lo, p.hi, p.cell, p.keep), p.loose); say(`${dense.I.length / 3} dense triangles`);
   // simplify in two steps: the first is cheap and only removes what nobody can see
-  let m: Mesh = compact({ ...dense, I: await simplify(dense, Math.max(p.tris[0] * 6, 30000), p.focus) }).m; m = compact({ ...m, I: await simplify(m, p.tris[0], p.focus) }).m; m.N = roundNormals(m);
+  let m: Mesh = compact({ ...dense, I: await simplify(dense, Math.max(p.tris[0] * 6, 30000), p.focus) }).m; m = compact({ ...m, I: await simplify(m, p.tris[0], p.focus) }).m; m.N = roundNormals(m); settle(m, p.hull ?? f); m.N = roundNormals(m);
   const flat = p.texel ? unwrap(m, p.charts, p.texel) : { P: m.P, N: m.N, I: m.I, UV: new Float32Array((m.P.length / 3) * 2), patches: [] as Patch[] }; say(`${flat.I.length / 3} triangles in ${flat.patches.length} pieces`);
-  const uv = Float32Array.from(flat.UV, (v) => v / (p.texel || 1) / 8), L: Mesh = { P: flat.P, N: flat.N, I: flat.I }, mid = await simplify(L, p.tris[1], p.focus, uv), far = await simplify({ ...L, I: mid }, p.tris[2], undefined, uv);
+  const uv = Float32Array.from(flat.UV, (v) => v / (p.texel || 1) / 8), L: Mesh = { P: flat.P, N: flat.N, I: flat.I }, mid = await simplify(L, p.tris[1], p.focus, uv), far = await simplify({ ...L, I: mid }, p.tris[2], undefined, uv, true);
   const nv = flat.P.length / 3, ao = new Float32Array(nv), seen = new Map<string, number>(), at = (v: number): V3 => [flat.P[v * 3], flat.P[v * 3 + 1], flat.P[v * 3 + 2]], nn = (v: number): V3 => [flat.N[v * 3], flat.N[v * 3 + 1], flat.N[v * 3 + 2]]; for (let v = 0; v < nv; v++) { const q = at(v), k = q.join(); let a = seen.get(k); if (a === undefined) { a = open(all, q, nn(v), 14); seen.set(k, a); } ao[v] = a; } say('corners shaded');
   const tex: Int8Array[] = [], cover: Uint8Array[] = [], H = p.depth ?? 0.5, o = blank(), S = p.fine ?? 1, e = 0.5 / (p.texel || 1), N: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
   for (const t of flat.patches) {
@@ -26,7 +26,7 @@ export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
         const i = y * t.w + x; let u = ((bx - x - 0.5) * (cy - y - 0.5) - (by - y - 0.5) * (cx - x - 0.5)) / ar, v = ((cx - x - 0.5) * (ay - y - 0.5) - (cy - y - 0.5) * (ax - x - 0.5)) / ar, w = 1 - u - v; const ins = u >= 0 && v >= 0 && w >= 0; if (!ins && (C[i] || u < -lim || v < -lim || w < -lim)) continue; if (ins && C[i] === 2) continue; C[i] = ins ? 2 : 1; acc.fill(0);
         for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) { const X = x + (sx + 0.5) / S, Y = y + (sy + 0.5) / S; u = ((bx - X) * (cy - Y) - (by - Y) * (cx - X)) / ar; v = ((cx - X) * (ay - Y) - (cy - Y) * (ax - X)) / ar; u = Math.max(0, u); v = Math.max(0, v); w = Math.max(0, 1 - u - v); const s = 1 / (u + v + w); u *= s; v *= s; w *= s;
           const P: V3 = [A[0] * u + B[0] * v + Q[0] * w, A[1] * u + B[1] * v + Q[1] * w, A[2] * u + B[2] * v + Q[2] * w], R = unit([NA[0] * u + NB[0] * v + NC[0] * w, NA[1] * u + NB[1] * v + NC[1] * w, NA[2] * u + NB[2] * v + NC[2] * w]); let h = H; while (h > 0.03 && f(P[0] + R[0] * h, P[1] + R[1] * h, P[2] + R[2] * h) < 0) h *= 0.6; // start outside, come in until the sculpt is met
-          let d = 0; for (let k = 0; k < 24; k++) { q[0] = P[0] + R[0] * h; q[1] = P[1] + R[1] * h; q[2] = P[2] + R[2] * h; d = f(q[0], q[1], q[2]); if (Math.abs(d) < 0.004 || h < -H) break; h -= d * 0.9; } if (h < -H) { q[0] = P[0]; q[1] = P[1]; q[2] = P[2]; } slope(f, q[0], q[1], q[2], e / S, N); if (N[0] * R[0] + N[1] * R[1] + N[2] * R[2] < -0.2) { N[0] = R[0]; N[1] = R[1]; N[2] = R[2]; }
+          let d = 0; for (let k = 0; k < 24; k++) { q[0] = P[0] + R[0] * h; q[1] = P[1] + R[1] * h; q[2] = P[2] + R[2] * h; d = f(q[0], q[1], q[2]); if (Math.abs(d) < 0.004 || Math.abs(h) > H * 1.2) break; h -= d * 0.9; } if (Math.abs(h) > H * 1.2) { q[0] = P[0]; q[1] = P[1]; q[2] = P[2]; } slope(f, q[0], q[1], q[2], e / S, N); if (N[0] * R[0] + N[1] * R[1] + N[2] * R[2] < -0.2) { N[0] = R[0]; N[1] = R[1]; N[2] = R[2]; }
           let hol = 1; for (const r of [0.12, 0.3, 0.7]) hol *= 1 - 0.38 * clamp(1 - f(q[0] + N[0] * r, q[1] + N[1] * r, q[2] + N[2] * r) / r, 0, 1); o.edge = edgeAt(f, q[0], q[1], q[2], N); o.deep = clamp((1 - hol) * 1.6, 0, 1); paintAt(p, q[0], q[1], q[2], N, o); acc[0] += N[0]; acc[1] += N[1]; acc[2] += N[2]; acc[3] += hol; acc[4] += o.gloss; acc[5] += o.b; acc[6] += o.c; acc[7] += o.d; acc[8] += o.shade * 0.5; }
         const k = 1 / (S * S), nl = Math.hypot(acc[0], acc[1], acc[2]) || 1; for (let c2 = 0; c2 < 3; c2++) D[i * CH + c2] = Math.round((acc[c2] / nl) * 127); for (let c2 = 3; c2 < CH; c2++) D[i * CH + c2] = Math.round(clamp(acc[c2] * k, 0, 1) * 254 - 127); } }
     tex.push(D); cover.push(C); } say(`${cover.reduce((s, c) => s + c.reduce((a, b) => a + (b ? 1 : 0), 0), 0)} texels baked`);

@@ -31,7 +31,7 @@ const MOUTH = 3.0;
 /** The mouth is sculpted a little open, so that the lips are really two; the rest pose shuts it (`shut` of the joints in wardrobe.ts). Half the opening: */
 const gapAt = (x: number) => 0.3 * Math.sqrt(Math.max(0, 1 - (x / MOUTH) ** 2));
 const lips = (() => { const ry = (x: number, dn = 1) => mouthY(x) + dn * gapAt(x), F = (x: number) => 9.72 - 0.15 * x * x; const U: [number, number, number][] = [[2.95, 0.05, -0.16], [1.8, 0.24, 0.0], [0.6, 0.4, 0.08], [0, 0.33, 0.1]], D: [number, number, number][] = [[2.75, -0.07, -0.2], [1.4, -0.36, 0.0], [0, -0.48, 0.06]], row = (R: [number, number, number][], dn: number) => [...R.map(([x, y, f]) => p(-x, ry(x, dn) + y, F(x) + f)), ...R.slice(0, -1).reverse().map(([x, y, f]) => p(x, ry(x, dn) + y, F(x) + f))], up = curve(row(U, 1), 24), lo = curve(row(D, -1), 20); return { up: strokes([{ p: up, r: [0.1, 0.27, 0.35, 0.31, 0.35, 0.27, 0.1] }], 0.1).f, lo: strokes([{ p: lo, r: [0.12, 0.38, 0.47, 0.38, 0.12] }], 0.1).f }; })();
-const ear = (() => { const C = p(7.35, -1.3, -0.7), m = turn(0.16, 0.42, 0.06), disc = egg(C, [0.7, 2.95, 1.75], m), P = (u: number, v: number, o: number): V3 => { const c = Math.cos(0.42), s = Math.sin(0.42); return p(7.55 + o * c + v * s * -1, -1.3 + u, -0.7 + v * c * -1 - o * s * -0 + 0); }; void P;
+const ear = (() => { const C = p(7.35, -1.3, -0.7), m = turn(0.16, 0.42, 0.06), disc = egg(C, [0.72, 3.25, 2.15], m), P = (u: number, v: number, o: number): V3 => { const c = Math.cos(0.42), s = Math.sin(0.42); return p(7.55 + o * c + v * s * -1, -1.3 + u, -0.7 + v * c * -1 - o * s * -0 + 0); }; void P;
   const rim = strokes([{ p: curve([p(7.5, -0.9, 0.75), p(7.9, 0.9, 0.75), p(8.35, 1.75, -0.4), p(8.75, 1.35, -1.75), p(8.75, -0.3, -2.25), p(8.25, -2.1, -1.7), p(7.75, -3.3, -0.55)], 22), r: [0.3, 0.38, 0.42, 0.42, 0.38, 0.36, 0.4] }, { p: curve([p(7.95, 0.75, -0.35), p(8.3, -0.3, -1.15), p(8.05, -1.9, -0.95), p(7.75, -2.55, -0.1)], 12), r: [0.22, 0.34, 0.34, 0.3] }], 0.25).f, lobe = egg(p(7.5, -3.55, 0.05), [0.5, 0.85, 0.75]), trag = egg(p(7.45, -1.5, 0.95), [0.5, 0.65, 0.5]), bowl = egg(p(8.45, -1.2, -0.05), [0.62, 1.15, 0.75]);
   return within(p(7.8, -1.1, -0.6), 3.6, (x, y, z) => { let d = smax(disc(x, y, z), -bowl(x, y, z), 0.3); d = smin(d, rim(x, y, z), 0.3); d = smin(d, lobe(x, y, z), 0.5); return smin(d, trag(x, y, z), 0.3); }); })();
 
@@ -75,6 +75,8 @@ const brows = (() => { const S = [], rnd = dice(5); for (let i = 0; i < 300; i++
 
 const scale = (g: Sdf): Sdf => (x, y, z) => g(x / HEAD_K, (y - EYE_Y) / HEAD_K, z / HEAD_K) * HEAD_K;
 export const headSkin = scale(skinF);
+/** Neck and upper chest alone: what collars are built around. */
+export const neckSkin = scale(both(neck));
 
 /** Most texels for the face, few for what hair and collar cover. */
 export const HEAD_CHARTS = (() => { const ear = (x: number, y: number, z: number) => Math.abs(x) > 8.1 && y > 157 && y < 169 && z > -2.5 && z < 4.5, neck = (_x: number, y: number, z: number) => y < 153.5 - Math.max(0, z + 1) * 0.1, back = (_x: number, _y: number, z: number) => z > 1.5; return [
@@ -83,15 +85,15 @@ export const HEAD_CHARTS = (() => { const ear = (x: number, y: number, z: number
 
 export function headA(): Part {
   return {
-    name: 'head.a', lo: [-19, 136, -15], hi: [19, 181, 13], cell: 0.13, tris: [3800, 1200, 300], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
+    name: 'head.a', lo: [-19, 128, -15], hi: [19, 181, 13], cell: 0.13, tris: [3000, 1050, 300], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
     layers: [{ f: headSkin, paint: (o, X, Y, Z, n) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; paintSkin(o, x, y, f, n); } }, { f: scale(brows), paint: (o) => { o.c = 1; } }],
-    charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (_x, y) => y > 137, focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return f < 2 ? 0.5 : 1 + 1.6 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
+    charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (x, y) => y > (Math.abs(x) < 8 ? 129.5 : 141), focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return f < 2 ? 0.5 : 1 + 1.6 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
   };
 }
 function paintSkin(o: { b: number; c: number; d: number; shade: number; gloss: number; deep: number }, x: number, y: number, f: number, _n: V3) {
   const front = smooth(2, 6, f), lip = smooth(0.16, 0.02, Math.min(lips.up(x, y, -f), lips.lo(x, y, -f))) * smooth(2.9, 2.3, x), fl = fbm(x * 0.9, y * 0.9, f * 0.9, 3), spot = noise(x * 2.6, y * 2.6, f * 2.6);
   // blood shows where the skin is thin: cheeks, nose, ears, chin, around the eyes
-  let r = 0.14 * fl; r += 0.34 * bell(Math.hypot(x - 4.4, (y + 2.7) * 1.1), 2.0) * front; r += 0.42 * bell(Math.hypot(x, y + 3.3, f - 11.4), 1.6); r += 0.45 * smooth(6.9, 8.2, x) * smooth(-6, -3, y) * smooth(4, 2, Math.abs(y + 1)); r += 0.13 * bell(y + 10.2, 1.4) * bell(x, 2) * front; r += 0.2 * bell(Math.hypot(x - 3.3, y + 1.1), 1.3) * front;
+  let r = 0.14 * fl; r += 0.34 * bell(Math.hypot(x - 4.4, (y + 2.7) * 1.1), 2.0) * front; r += 0.42 * bell(Math.hypot(x, y + 3.3, f - 11.4), 1.6); r += 0.45 * smooth(6.9, 8.2, x) * smooth(-6, -3, y) * smooth(4, 2, Math.abs(y + 1)); r += 0.13 * bell(y + 10.2, 1.4) * bell(x, 2) * front; r += 0.08 * bell(Math.hypot(x - 3.3, y + 1.1), 1.3) * front;
   const inside = f < 9.05 - 0.15 * x * x && y > -8.8 && y < -5.3 && x < 2.7 && f > 4 ? 1 : 0; r = Math.max(r, lip * 0.6, inside);
   // three days without a razor
   const beard = smooth(-4.2, -6.1, y) * smooth(-13.5, -12, y) * smooth(0.5, 2.5, f) * (1 - lip) * smooth(2.0, 3.6, x * 0.6 + Math.max(0, -7.6 - y) * 2), sides = smooth(-1, -4, y) * bell(x - 6.5, 1.0) * smooth(0, 1.5, f) * smooth(6, 4, f), up = bell(y + 5.35, 0.65) * smooth(3, 2.2, x) * front; o.c = sat(Math.max(beard, sides, up * 0.9) * (0.24 + 0.34 * (noise(x * 8, y * 8, f * 8) - 0.45)));
@@ -117,12 +119,12 @@ const smile = (X: number, Y: number, Z: number): V3 => { const s = X < 0 ? -1 : 
 const worry = (X: number, Y: number, Z: number): V3 => { const s = X < 0 ? -1 : 1, x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; if (f < 4 || y < 0.9) return [0, 0, 0]; const a = bell(Math.hypot(x - 1.5, (y - 2.3) * 0.8), 1.5) * smooth(0.9, 2.0, y), o = bell(Math.hypot(x - 4.6, y - 2.6), 1.5) * smooth(1.2, 2.2, y); return [-s * 0.16 * a, 0.62 * a - 0.3 * o, 0]; };
 
 /** What shows when the mouth opens. */
-export function teethA(): Part { return { name: 'teeth.a', lo: [-5, 154, -11], hi: [5, 161, -3], cell: 0.1, tris: [420, 120, 30], texel: 5, slots: ['white', 'blush', 'dark', 'dark'], charts: [flat([0, 0, -1], [0, 1, 0]), flat([0, 1, 0], [0, 0, -1]), flat([0, -1, 0], [0, 0, 1])], near: [headSkin], keep: (_x, _y, z) => z < -5.2 * HEAD_K, bind: (_x, y) => [B.head, B.jaw, y < EYE_Y - 7.2 * HEAD_K ? 1 : 0],
+export function teethA(): Part { return { name: 'teeth.a', lo: [-5, 154, -11], hi: [5, 161, -3], cell: 0.1, tris: [240, 70, 16], texel: 5, slots: ['white', 'blush', 'dark', 'dark'], charts: [flat([0, 0, -1], [0, 1, 0]), flat([0, 1, 0], [0, 0, -1]), flat([0, -1, 0], [0, 0, 1])], near: [headSkin], keep: (_x, _y, z) => z < -5.2 * HEAD_K, bind: (_x, y) => [B.head, B.jaw, y < EYE_Y - 7.2 * HEAD_K ? 1 : 0],
   layers: [{ f: scale(teeth), paint: (o) => { o.shade = 0.86; o.gloss = 0.5; } }, { f: scale(lowTeeth), paint: (o, X, Y, Z) => { const t = teeth(X / HEAD_K, (Y - EYE_Y) / HEAD_K + 1.7, Z / HEAD_K - 0.25) < 0.1; o.b = t ? 0 : 1; o.shade = t ? 0.75 : 0.8; o.gloss = 0.5; } }] }; }
 
 /** Eyeballs. The iris is drawn by the shader, which needs no texture: uv is the place on the ball as seen from the front. */
 export function eyeA(): Part {
   const b = ball(p(...EYE), EYE_R - 0.03), cornea = ball(p(EYE[0], EYE[1], EYE[2] + 0.5), EYE_R - 0.46), f = scale(both((x, y, z) => smin(b(x, y, z), cornea(x, y, z), 0.15)));
-  return { name: 'eye.a', kind: 1, uv: (X, Y) => [((Math.abs(X) / HEAD_K - EYE[0]) / EYE_R) * 0.5 + 0.5, ((Y - EYE_Y) / HEAD_K / EYE_R) * 0.5 + 0.5], lo: [-7, 161, -11], hi: [7, 170, -3], cell: 0.14, tris: [420, 160, 48], texel: 0, slots: ['white', 'iris', 'dark', 'dark'], charts: [], keep: (_x, _y, z) => z < -EYE[2] * HEAD_K + 0.3, bind: (x) => [x < 0 ? B.eyeL : B.eyeR, B.head, 0], near: [headSkin],
+  return { name: 'eye.a', kind: 1, uv: (X, Y) => [((Math.abs(X) / HEAD_K - EYE[0]) / EYE_R) * 0.5 + 0.5, ((Y - EYE_Y) / HEAD_K / EYE_R) * 0.5 + 0.5], lo: [-7, 161, -11], hi: [7, 170, -3], cell: 0.14, tris: [280, 110, 40], texel: 0, slots: ['white', 'iris', 'dark', 'dark'], charts: [], keep: (_x, _y, z) => z < -EYE[2] * HEAD_K + 0.3, bind: (x) => [x < 0 ? B.eyeL : B.eyeR, B.head, 0], near: [headSkin],
     layers: [{ f, paint: (o, X, Y) => { const r = Math.hypot(Math.abs(X / HEAD_K) - EYE[0], (Y - EYE_Y) / HEAD_K) / EYE_R; o.b = r < 0.47 ? 1 : 0; if (r < 0.2) { o.b = 0; o.c = 1; } } }] };
 }
