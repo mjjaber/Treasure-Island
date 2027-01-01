@@ -24,11 +24,11 @@ const ARM_X = 0.195;
 const o: [number, number, number] = [0, 0, 0];
 /** Move a point of the body (metres, modelling pose) for somebody of shape `s`; `b` is the bone it hangs on. */
 function bend(s: Shape, b: number, x: number, y: number, z: number) {
-  const f = s.fat, m = s.strong ?? 0; o[0] = o[1] = o[2] = 0; if (s.tall) o[1] = RISE(s.tall, y, ARMS.has(b)); if (ARMS.has(b)) { const sd = x < 0 ? -1 : 1, k = f * (b === B.handL || b === B.handR || b === B.fingL || b === B.fingR ? 0.04 : f > 0 ? 0.15 : 0.15) + m * (y < 0.88 ? 0.06 : 0.17); o[0] = (x - sd * ARM_X) * k + sd * WIDER(s); o[2] = (z - 0.012) * k; return; }
-  if (LEGS.has(b)) { const sd = x < 0 ? -1 : 1, k = (f * (f > 0 ? 0.13 : 0.12) + m * 0.08) * smooth(0.02, 0.3, y); o[0] = (x - sd * 0.092) * k + sd * f * 0.006 * smooth(0.4, 0.85, y); o[2] = z * k; return; }
+  const f = s.fat, m = s.strong ?? 0, limb = f * (f > 0 ? 0.13 : 0.12) + m * 0.08; o[0] = o[1] = o[2] = 0; if (s.tall) o[1] = RISE(s.tall, y, ARMS.has(b)); if (ARMS.has(b)) { const sd = x < 0 ? -1 : 1, k = f * (b === B.handL || b === B.handR || b === B.fingL || b === B.fingR ? 0.04 : f > 0 ? 0.15 : 0.15) + m * (y < 0.88 ? 0.06 : 0.17); o[0] = (x - sd * ARM_X) * k + sd * WIDER(s); o[2] = (z - 0.012) * k; return; }
+  if (LEGS.has(b)) { const sd = x < 0 ? -1 : 1, k = limb * smooth(0.02, 0.3, y); o[0] = (x - sd * 0.092) * k + sd * f * 0.006 * smooth(0.4, 0.85, y); o[2] = z * k; return; }
   if (FACE.has(b)) { const Y = y - 1.655, F = -z, ax = Math.abs(x), low = smooth(-0.03, -0.1, Y) * smooth(-0.2, -0.12, Y); o[0] = x * (s.jaw * 0.13 * low + f * 0.05 * smooth(0.02, -0.07, Y) * smooth(-0.2, -0.12, Y) + s.cheek * 0.07 * bell(Y + 0.04, 0.035) + m * 0.1 * smooth(1.57, 1.51, y)); o[1] -= s.chin * 0.014 * smooth(-0.085, -0.13, Y) * smooth(0.02, 0.07, F) * smooth(-0.18, -0.14, Y);
     const nz = bell(ax, 0.026) * bell(Y + 0.033, 0.036) * smooth(0.095, 0.115, F); o[2] = -nz * (s.nose * 0.011) - s.brow * 0.005 * bell(Y - 0.026, 0.016) * smooth(0.06, 0.09, F) - f * 0.004 * low * smooth(0.02, 0.08, F); o[0] += x * nz * s.nose * 0.28; o[1] -= nz * s.hook * 0.007 * smooth(0.11, 0.135, F); return; }
-  const belly = Math.max(0, f) * bell(y - 1.06, 0.17), k = f * (f > 0 ? 0.08 : 0.11) * smooth(1.47, 1.36, y) + m * (0.12 * smooth(1.08, 1.32, y) * smooth(1.53, 1.44, y) - 0.03 * bell(y - 1.03, 0.08)); o[0] = x * (k + belly * 0.15); o[2] = z * k + (z < 0 ? -1 : 0.35) * belly * 0.075 * Math.min(1, Math.abs(z) / 0.06);
+  const belly = Math.max(0, f) * bell(y - 1.06, 0.17), k0 = f * (f > 0 ? 0.08 : 0.11) * smooth(1.47, 1.36, y) + m * (0.12 * smooth(1.08, 1.32, y) * smooth(1.53, 1.44, y) - 0.03 * bell(y - 1.03, 0.08)), k = k0 + Math.max(0, limb - k0) * smooth(1, 0.87, y) /* coats grow with the thighs under them */; o[0] = x * (k + belly * 0.15); o[2] = z * k + (z < 0 ? -1 : 0.35) * belly * 0.075 * Math.min(1, Math.abs(z) / 0.06);
 }
 
 /** The mesh a part has for a level. */
