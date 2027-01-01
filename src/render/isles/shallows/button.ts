@@ -10,7 +10,7 @@ import { brick, lively, Skin, Stuff, vary } from '../stuff';
 import { curve, join, tag } from '../stuff/mesh';
 import { Frame, Grain, letters } from './hut';
 import { gent, GENT, glass, ON, palm, slot } from './mats';
-import { fine, Halos, show } from './parts';
+import { Halos, show, stuff } from './parts';
 
 /** Spare Button: a brass gentleman as big as a house, his hand, and the button he has lost. */
 const K = 'Spare Button/', BRASS = 0xd8a850, GOLD = 0xe8c070, COPPER = 0xc07a4a, DARK = 0x8a6a3c, IRON = 0x565c58, D = DIVER, R0 = D.R, HY = D.head;
@@ -96,7 +96,7 @@ const still = (g: Sculpt) => tag(g.build(), 'gr', 4, () => [0, 0, 0, 0]);
 export const BUTTON_ART: IsleArt = {
   far(k) { const s = new Stuff(k), t = k.sites('diver')[0], f = new Frame(t.x, t.y, t.z, t.yaw); GENT.uGp.value.set(...f.p(0, 2.7, 0), t.yaw); show(k, body(s, k, true), gent(), 0, true); const g = new Sculpt(0.5), p = k.sites('palm')[0]; g.push(p.x, p.y, p.z, p.yaw).mat('metal').color(BRASS).tube([[0, -0.5, 1.9], [0, 0.4, 0.7], [0, 0.6, -0.6]], [0.5, 0.6, 0.7], 7); for (const x of [-0.55, -0.18, 0.18, 0.55]) g.tube([[x, 0.6, -0.6], [x, 0.9, -1.2], [x, 1.3, -1.2]], [0.17, 0.15, 0.12], 5); g.pop(); s.put(g); for (const _ of s.done()); },
   *near(k) {
-    fine(k.tier); const s = new Stuff(k), H = new Halos(); yield* s.all(); const t = k.sites('diver')[0], f = new Frame(t.x, t.y, t.z, t.yaw); GENT.uGp.value.set(...f.p(0, 2.7, 0), t.yaw); const g = body(s, k, false); yield; show(k, g, gent(), 0, true); yield; const p = k.sites('palm')[0], h = show(k, hand(s), palm(), 0, true); h.position.set(p.x, p.y, p.z); h.rotation.y = p.yaw; h.updateMatrix(); yield; dress(s, k); yield;
+    const s = stuff(k), H = new Halos(); yield* s.all(); const t = k.sites('diver')[0], f = new Frame(t.x, t.y, t.z, t.yaw); GENT.uGp.value.set(...f.p(0, 2.7, 0), t.yaw); const g = body(s, k, false); yield; show(k, g, gent(), 0, true); yield; const p = k.sites('palm')[0], h = show(k, hand(s), palm(), 0, true); h.position.set(p.x, p.y, p.z); h.rotation.y = p.yaw; h.updateMatrix(); yield; dress(s, k); yield;
     const b = new Sculpt(s.q); disc(b, 0.45, GOLD); const button = show(k, still(b), gent(), 0, true), l = new Sculpt(s.q); l.push(0, 0.33, -1.94, 0, 0.1).push(0, 0, 0, 0, -Math.PI / 2).turn([[0.84, 0.05], [0.7, 0.13], [0.4, 0.2], [0, 0.225]], 28).pop().pop(); const lens = show(k, l.build(), glass(), 7), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = (p: V3, x: number, y: number, z: number) => m.clone().compose(new THREE.Vector3(...p), q.setFromEuler(e.set(x, y, z, 'YXZ')).clone(), new THREE.Vector3(1, 1, 1)); const o = k.sites('lost')[0], n = out(0.05, SLOT); lens.position.y = 0;
     parts.set(k, { button, lens, gone: new THREE.Matrix4().makeScale(0, 0, 0), away: at([o.x, o.y + 0.16, o.z], 0.62, 0.7, 0.12), fit: at(f.p(...on(0.05, SLOT, 0.13)), -Math.PI / 2 + Math.atan2(n[1], 1), t.yaw - 0.05, 0.3) }); const on0 = slot('button/awake'), E = f.p(0, HY + 0.24, -2.5), C = f.p(...on(-0.62, 1.12, 0.25)); H.add(E, 2.7, 0xffc870, { key: on0, k: 0.75, night: false }).add(f.p(0, 0.08, -4.2), 3.6, 0xffc070, { key: on0, k: 0.5, flat: true, kind: 1 }).add(C, 0.95, 0xff9a4a, { k: 0.6, night: false }).add(f.p(-2, 0.08, -3.2), 1.9, 0xff9a4a, { k: 0.4, flat: true, kind: 1 }); H.show(k); yield; yield* s.done();
   },

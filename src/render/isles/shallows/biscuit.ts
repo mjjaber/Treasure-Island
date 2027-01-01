@@ -11,7 +11,7 @@ import { lively, Skin, Stuff } from '../stuff';
 import { curve } from '../stuff/mesh';
 import { Frame, Grain, letters } from './hut';
 import { bottles, net } from './mats';
-import { fine, Halos, lantern, netting, rgb1, show } from './parts';
+import { Halos, lantern, netting, rgb1, show, stuff } from './parts';
 
 /** Last Biscuit: the back half of a ship, lived in with care, and four hundred letters in the wind. */
 const K = 'Last Biscuit/', HULL = 0x8d7458, PALE = 0xb39a78, BRASS = 0xc9a65a, TEAL = 0x5f8f8c, W = STERN.w, D = STERN.d, H = STERN.h, IRON = 0x4a5052;
@@ -112,7 +112,7 @@ function box(s: Stuff, k: Kit) {
 export const BISCUIT_ART: IsleArt = {
   far(k) { const s = new Stuff(k), f = frameOf(k), g = new Sculpt(0.4), top = masthead(f); hull(s, k, true); rig(g, f, 0.4); for (const t of k.sites('oar')) { g.mat('wood').color(0x9a7a54).tube([[t.x, t.y, t.z], [t.x, t.y + 2.6, t.z]], [0.05], 4).mat('plain').color(0xd8dcc8).tube([0, 0.33, 0.66, 1].map((u) => [lerp(top[0], t.x, u), lerp(top[1], t.y + 2.4, u) - 2.4 * u * (1 - u), lerp(top[2], t.z, u)] as V3), [0.05], 4); } const q = new Grain(), t = k.sites('mailbox')[0]; q.as('wood').beam(f, -W, 0, -D - 0.02, W, H, -D + 0.05, PALE); q.beam(new Frame(t.x, t.y, t.z), -0.3, 0, -0.3, 0.3, 1.3, 0.3, 0xb0483f); s.geo('base', q.build()); s.put(g); for (const _ of s.done()); },
   *near(k) {
-    fine(k.tier); const s = new Stuff(k), H0 = new Halos(), N = new Skin(); yield* s.all(); hull(s, k, false); yield; front(s, k, N); yield; inside(s, k, H0); yield; deck(s, k, H0); yield; post(s, k, H0); yield; box(s, k); show(k, N.build(), net(), 0, true); const f = frameOf(k); H0.add(f.p(0, H + 1.55, D + 0.28), 2.6, 0xffb868, { k: 0.5 }).add(f.p(0, 1.6, D + 0.35), 3, 0xffb060, { k: 0.3 }).add(f.p(0, 0.08, -D - 1.1), 2.6, 0xffb868, { k: 0.5, flat: true, kind: 1 }); H0.show(k); for (let i = 0; i < 16; i++) { const R = new Rng(50 + i), a = R.range(0, TAU), r = R.range(6, 12), x = k.isl.x + Math.cos(a) * r, z = k.isl.z + Math.sin(a) * r; s.tuft(x, s.ground(x, z), z, R.range(0.15, 0.35), R); } yield; yield* s.done();
+    const s = stuff(k), H0 = new Halos(), N = new Skin(); yield* s.all(); hull(s, k, false); yield; front(s, k, N); yield; inside(s, k, H0); yield; deck(s, k, H0); yield; post(s, k, H0); yield; box(s, k); show(k, N.build(), net(), 0, true); const f = frameOf(k); H0.add(f.p(0, H + 1.55, D + 0.28), 2.6, 0xffb868, { k: 0.5 }).add(f.p(0, 1.6, D + 0.35), 3, 0xffb060, { k: 0.3 }).add(f.p(0, 0.08, -D - 1.1), 2.6, 0xffb868, { k: 0.5, flat: true, kind: 1 }); H0.show(k); for (let i = 0; i < 16; i++) { const R = new Rng(50 + i), a = R.range(0, TAU), r = R.range(6, 12), x = k.isl.x + Math.cos(a) * r, z = k.isl.z + Math.sin(a) * r; s.tuft(x, s.ground(x, z), z, R.range(0.15, 0.35), R); } yield; yield* s.done();
   },
   live(k) { const a = lively(k), b = living(k); return (c) => { a(c); b(c); }; },
 };

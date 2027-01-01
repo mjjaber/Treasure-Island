@@ -10,7 +10,7 @@ import type { IsleArt, Kit } from '../kit';
 import { hexa, lively, sign, Skin, Stuff } from '../stuff';
 import { join, tag } from '../stuff/mesh';
 import { glimmer, HOP, moonglass, moth as mothMat, ON, pad, silk, slot, swarm, WG } from './mats';
-import { cocoon, crown, fine, Halos, type Puff, quads, sheet, show, trunk } from './parts';
+import { cocoon, crown, Halos, type Puff, quads, sheet, show, trunk, stuff } from './parts';
 
 const BARK = 0xd8cbd0, DARK = 0x6d5d70, LEAF = { deep: 0x8288bd, mid: 0xb4b8e8, tip: 0xf3ecff }, STONE = 0xd4cedd, WOOD = 0xa08a84;
 const at = (s: { x: number; y: number; z: number; yaw: number }, x: number, y: number, z: number): V3 => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return [s.x + x * c + z * n, s.y + y, s.z - x * n + z * c]; };
@@ -186,7 +186,7 @@ export const MOTHWING_ART: IsleArt = {
     for (const t of k.sites('silktree')) { const q = silkTree(s, t, true); P.push(...q.puffs); for (const [p, l, r] of q.hung) egg(p[0], p[1], p[2], l, r); } const near = { ...LEAVES_NEAR, far: true }; crown(s, R, P.slice(0, 9), near); for (let i = 9; i < P.length; i += 2) crown(s, R, P.slice(i, i + 2), near); gate(s, k, true); s.put(g); for (const _ of s.done());
   },
   *near(k) {
-    fine(k.tier); const s = new Stuff(k), H = new Halos(), sk = new Skin(), R = new Rng(55); yield* s.all(); const T = k.sites('tree')[0], P = mother(s, T, false), home = [...P]; yield; crown(s, R, P, { ...LEAVES_NEAR, size: 1.25, n: 34 }); yield;
+    const s = stuff(k), H = new Halos(), sk = new Skin(), R = new Rng(55); yield* s.all(); const T = k.sites('tree')[0], P = mother(s, T, false), home = [...P]; yield; crown(s, R, P, { ...LEAVES_NEAR, size: 1.25, n: 34 }); yield;
     for (const [a, d, h, l, r] of BIG) { const x = T.x + Math.sin(a) * d, z = T.z + Math.cos(a) * d; cocoon(sk, [x, TREE.y + h + 0.6, z], [x + 0.2, TREE.y + h - l, z - 0.1], r, R, { glow: 1, swing: 0.5, seg: s.tier > 1 ? 20 : 12, rows: s.tier > 1 ? 18 : 11 }); } yield;
     for (const t of k.sites('silktree')) { const q = silkTree(s, t, false); home.push(...q.puffs); crown(s, R, q.puffs, LEAVES_NEAR); for (const [p, l, r] of q.hung) cocoon(sk, [p[0], p[1] + 0.3, p[2]], [p[0], p[1] - l, p[2]], r, R, { glow: 0.9, swing: 0.9, seg: s.tier > 1 ? 14 : 10, rows: s.tier > 1 ? 13 : 9 }); yield; }
     gate(s, k, false); yield; yield* pads(s, k, sk); yield; lamps(s, k, H, sk); yield; loom(s, k, sk); yield; oldWing(s, k, sk); yield; cradles(s, k, sk); yield; show(k, sk.build(), silk(), 0, true); yield; night(s, k, H, home); yield; H.show(k); nearMoth.set(k, greatMoth(s, k)); yield; yield* s.done();

@@ -6,7 +6,7 @@ import { type Tile, tileUV } from '../../leafart';
 import { mixHex, Sculpt, tone, type V3 } from '../../sculpt';
 import type { Kit } from '../kit';
 import { type At, type Kind, type Pieces, putOn } from '../../../world/isles/stuff';
-import { Skin, type Stuff } from '../stuff';
+import { Skin, Stuff } from '../stuff';
 import { halo } from './mats';
 
 /** Puts a finished geometry in world metres on the island. */
@@ -30,9 +30,10 @@ function soften(g: Skin, from: number, rows: number, w: number, out = 1) {
   const P = (i: number, j: number): V3 => { const q = (from + i * w + j) * 3; return [g.P[q], g.P[q + 1], g.P[q + 2]]; };
   for (let i = 0; i < rows; i++) for (let j = 0; j < w; j++) { const a = P(Math.max(0, i - 1), j), b = P(Math.min(rows - 1, i + 1), j), ring = Math.hypot(...([0, 1, 2].map((k) => P(i, 0)[k] - P(i, w - 1)[k]) as V3)) < 1e-4, c = P(i, j ? j - 1 : ring ? w - 2 : 0), d = P(i, j < w - 1 ? j + 1 : ring ? 1 : j), n = nm(cr([d[0] - c[0], d[1] - c[1], d[2] - c[2]], [b[0] - a[0], b[1] - a[1], b[2] - a[2]])), q = (from + i * w + j) * 3; for (let k = 0; k < 3; k++) g.N[q + k] = n[k] * out; }
 }
-/** Share of corners for silk and Sculpt on this level. Call it first. */
-export const fine = (tier: number) => (share = tier > 1 ? 1 : tier ? 0.68 : 0.36);
+/** Share of corners for silk and nets on this level. */
 let share = 1;
+/** The kit for one island of mine; on the weakest phones with still fewer corners. */
+export const stuff = (k: Kit) => { const s = new Stuff(k); share = k.tier > 1 ? 1 : k.tier ? 0.68 : 0.36; if (!k.tier) (s as { q: number }).q = 0.34; return s; };
 const few = (n: number, min: number) => Math.max(Math.min(n, min), Math.round(n * (share < 1 ? share + 0.12 : 1)));
 const SILK = 0xf2ecf6;
 /**

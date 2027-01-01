@@ -111,6 +111,16 @@ void main(){ float t=uFogP.w,s=iB.x; vec3 o=iA.xyz+vec3(sin(t*.031+s*40.),0.,cos
 uniform sampler2D uNoise; varying vec2 vQ; varying vec4 vF; varying float vS,vA;
 void main(){ float t=uFogP.w; vec2 u=vec2(vQ.x*.34,vQ.y*.13)+vS*vec2(7.3,3.1); float n=texture2D(uNoise,u+vec2(t*.0028,0.)).g*.62+texture2D(uNoise,u*2.7-vec2(t*.0042,t*.001)).g*.38; float e=(1.-vQ.x*vQ.x)*smoothstep(-1.,-.55,vQ.y)*smoothstep(1.,-.35,vQ.y); float al=smoothstep(.20,.78,n+e*.42-.22)*e*vA; if(al<.004) discard; gl_FragColor=vec4(outc(vF.rgb)*al,al); }` }));
 
+/** The mist over the whole place: a bell that hides the sky and what lies beyond, thick at the water, thin above. Its middle is the island; it clears as you leave. */
+export const veil = once(() => rawMat({ transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: LIGHT_GLSL + /* glsl */ `
+varying vec3 vP; varying float vA; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; float R=length(modelMatrix[0].xyz); vA=smoothstep(R*1.02,R*.52,distance(uCam.xz,modelMatrix[3].xz))*(uFogP.z>.5?0.:1.); gl_Position=vA<.004?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w; }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
+uniform sampler2D uNoise; varying vec3 vP; varying float vA; void main(){ vec3 v=normalize(vP-uCam); float t=uFogP.w,h=max(v.y,0.),s=max(dot(v,uSunDir),0.),q=0.;
+#ifdef HI
+ vec2 u=v.xz/(h+.35); q=texture2D(uNoise,u*.21+vec2(t*.0011,0.)).g*.65+texture2D(uNoise,u*.57-vec2(0.,t*.0019)).g*.35-.5;
+#endif
+ vec3 f=mix(uFogCol,uFogSun,s*s*.5); f=mix(f,(uAmbSky*.95+uSunCol*.10)*mix(1.,.55,uNight),smoothstep(.02,.7,h)*.75)*(1.+q*.35); f+=uSunCol*(smoothstep(.9988,.9994,s)*.55+.16*pow(s,40.))*(1.-uNight*.3);
+ float a=(mix(.985,mix(.86,.52,uNight),smoothstep(.03,.75,h+q*.22)))*vA; gl_FragColor=vec4(outc(f)*a,a); }` }));
+
 /** Rings on still water under something that drips. iA = (place, widest), iB = (seconds between two drops, own number, strength, 0). */
 export const rings = once(() => rawMat({ ...ADD, vertexShader: LIGHT_GLSL + /* glsl */ `
 attribute vec4 iA,iB; varying vec2 vQ; varying float vU,vA,vR; void main(){ float t=uFogP.w/iB.x+iB.y*17.; vU=fract(t); float R=iA.w*(.25+.75*vU); vec3 p=iA.xyz+vec3(position.x*R,0.,position.y*R); vQ=position.xy; vR=R; float d=distance(p,uCam); vA=iB.z*(1.-vU)*(1.-fogAt(p).a)*smoothstep(46.,20.,d); gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
