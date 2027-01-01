@@ -29,7 +29,9 @@ export const NEEDLE: [P3, P3] = [[33, 12, 4.6], [9.5, -7.5, 24.2]]; export const
 /** Trees of frozen lightning [x, z, height]. */
 export const WOOD: P3[] = [[-55, -8, 9.2], [-48, -14, 7], [-60, -16, 6.2], [-51, 0, 5.4], [-63, -3, 7.6], [-43, -5, 4.4], [-56, -23, 4.8], [-66, -12, 4], [-46, -23, 3.4]];
 /** The choir: crystals that sing, from the smallest to the tallest [x, z, height]. They do not stand in order. */
-export const CHOIR: P3[] = (() => { const o = [2, 0, 4, 1, 5, 3]; return o.map((n, k): P3 => { const a = -2.7 + k * 0.46; return [9 + Math.cos(a) * 7.5, -67 - Math.sin(a) * -7.5 * 0.8, 1.0 + n * 0.62]; }); })();
+export const CHOIR: P3[] = (() => { const o = [2, 0, 4, 1, 5, 3]; return o.map((n, k): P3 => { const a = -2.7 + k * 0.46; return [9 + Math.cos(a) * 7.5, -67 - Math.sin(a) * -7.5 * 0.8, 1.2 + n * 1.05]; }); })();
+/** How big a singer is among the others, 0..1. */
+export const bass = (h: number) => (h - 1.2) / 5.25;
 /** Which singer comes when: index into CHOIR by size. */
 export const ORDER = CHOIR.map((_, k) => k).sort((a, b) => CHOIR[a][2] - CHOIR[b][2]);
 export const STILL = { x: -15, z: 26, y: 4.3, r: 6.4 };
@@ -79,7 +81,7 @@ function build(i: Island, t: Tools) {
   for (const [x, z, h] of WOOD) { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + h * 0.7, 0.3 + h * 0.035)); t.keep(a, b, 2); t.lamp(a, y + h * 0.5, b, { c: [0.3, 0.34, 0.62], r: 4 + h * 0.6, size: 0 }); } { const [x, z] = W(-54, -11); t.sight('wood', 'The Lightning Wood', 'Each of these trees grew in less than a second, and from the top down.', x, z, 11); t.riddle('the lightning wood', i.x - 44, i.z + 4, 5); t.noise('hum', x, 6, z, 26, 0.5); t.spot({ x: i.x - 55, z: i.z - 8, r: 2.3, label: 'Touch the tallest tree', icon: 'hand', deed: 'glasstree' }); t.trail([-35, 9], [-44, 2], [-52, -5], [-57, -12], [-50, -20], [-30, -26]); put(i, t, 'motes', { k: 'glints', x, y: 4, z, rx: 13, h: 9, n: 46, col: 0xbfd8ff, size: 0.07 }); }
 
   // ── the choir ──
-  CHOIR.forEach(([x, z, h], k) => { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + h * 0.9, 0.3 + h * 0.09)); t.keep(a, b, 1.6); t.spot({ x: a, z: b, r: 1.5, label: 'Touch the singer', icon: 'hand', deed: 'glasssing', n: k }); t.lamp(a, y + h * 0.6, b, { c: [0.28, 0.5, 0.52], r: 5, size: 0 }); }); { const [x, z] = W(9, -65); t.sight('choir', 'The Glass Choir', 'Six singers who never learned to stand in order. Hum something and they join in.', x, z, 8); t.riddle('the glass choir', i.x + 9, i.z - 64, 4); t.secret('pearl', i.x + 9, i.z - 69); put(i, t, 'plaque', { x: i.x + 1.5, z: i.z - 60.5, yaw: 0.5, s: 0.95, glow: 0x7fe8dc }); t.spot({ x: i.x + 1.5, z: i.z - 60.5, r: 1.8, label: 'Read the stone', icon: 'read', deed: 'glassread', n: 1 }); }
+  CHOIR.forEach(([x, z, h], k) => { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + h * 0.9, 0.3 + h * 0.075)); t.keep(a, b, 1.6); t.spot({ x: a, z: b, r: 1.4 + h * 0.13, label: 'Touch the singer', icon: 'hand', deed: 'glasssing', n: k }); t.lamp(a, y + h * 0.6, b, { c: [0.28, 0.5, 0.52], r: 5, size: 0 }); }); { const [x, z] = W(9, -65); t.sight('choir', 'The Glass Choir', 'Six singers who never learned to stand in order. Hum something and they join in.', x, z, 8); t.riddle('the glass choir', i.x + 9, i.z - 64, 4); t.secret('pearl', i.x + 9, i.z - 69); put(i, t, 'plaque', { x: i.x + 1.5, z: i.z - 60.5, yaw: 0.5, s: 0.95, glow: 0x7fe8dc }); t.spot({ x: i.x + 1.5, z: i.z - 60.5, r: 1.8, label: 'Read the stone', icon: 'read', deed: 'glassread', n: 1 }); }
 
   { const [a, b] = W(...FORK), y = H(...FORK); t.solid(cyl(a, b, y - 1, y + 2.4, 0.42)); t.keep(a, b, 1.4); }
 
@@ -94,6 +96,6 @@ export const GLASS: Isle = {
   line: 'The ground crunches politely.',
   shape, build,
   pal: { sand: 0xe9e1e4, sandWet: 0xaaa6ba, grass: 0xa2c4b0, grass2: 0x729c94, rock: 0x7f7894, rock2: 0x4c4a6c },
-  woods: { palms: 3, trees: 20, giants: 0, kinds: [['cypress', 3], ['pine', 1]], lush: 0.3, tropic: 0, high: 99 },
+  woods: { palms: 0, trees: 20, giants: 0, kinds: [['cypress', 3], ['pine', 1]], lush: 0.3, tropic: 0, high: 99 },
   mood: { haze: 0.75, fog: [0xc4ecec, 0.3], fogNight: [0x3c3a78, 0.42], sun: 0xfbfdff, sky: 0xe8f4ff, calls: [['glasschime', 7], ['gull', 1]], callsNight: [['glasschime', 5], ['glasshum', 2.5]] },
 };
