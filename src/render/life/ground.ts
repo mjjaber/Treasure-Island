@@ -1,3 +1,4 @@
+import { sound } from '../../core/audio';
 import * as THREE from 'three';
 import { clamp, hyp, sat, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
@@ -37,7 +38,7 @@ class Crawlers {
 interface Hen { x: number; y: number; z: number; yaw: number; tx: number; tz: number; tm: number; sp: number; ph: number; hp: number; hy: number; am: number; fold: number; peck: number; look: number; wk: number; mum: number; size: number; col: [number, number, number]; ox: number; oz: number; }
 /** A few hens with their chicks, pottering about between the houses. */
 class Hens {
-  herd = hens(12); private A: Hen[] = []; private isl: Island | null = null; private r = new Rng(3);
+  herd = hens(12); private A: Hen[] = []; private isl: Island | null = null; private r = new Rng(3); private say = 0;
   private settle(i: Island) {
     const r = (this.r = new Rng(i.id + 40)); this.isl = i; this.A = []; const D = i.dock, P = i.plaza, cols: [number, number, number][] = [[1, 0.95, 0.86], [0.62, 0.27, 0.1], [0.24, 0.2, 0.19], [0.86, 0.58, 0.28], [1, 0.95, 0.86]];
     const hen = (x: number, z: number, mum: number, size: number, col: [number, number, number]) => this.A.push({ x, z, y: i.height(x, z), yaw: r.next() * TAU, tx: x, tz: z, tm: r.next() * 3, sp: 0, ph: r.next() * 6, hp: 0, hy: 0, am: 0, fold: 1, peck: 0, look: 0, wk: 0, mum, size, col, ox: (r.next() - 0.5) * 0.9, oz: 0.3 + r.next() * 0.5 });
@@ -48,7 +49,8 @@ class Hens {
     const H = this.herd, r = this.r, i = c.isl, dt = Math.min(c.dt, 0.05); H.begin(); if (i.type !== 'haven' || hyp(i.plaza.x - c.cam.x, i.plaza.z - c.cam.z) > 90) { H.end(); return; } if (this.isl !== i) this.settle(i);
     for (let n = 0; n < Math.min(count, this.A.length); n++) {
       const h = this.A[n], dx = h.x - c.cam.x, dz = h.z - c.cam.z, d = hyp(dx, dz); h.tm -= dt; let sp = 0, am = 0, fold = 1, hp = 0; const D = hyp(h.tx - h.x, h.tz - h.z), clear = (x: number, z: number) => free(i, x, z, 0.24, 3) && hyp(x - i.plaza.x, z - i.plaza.z) < 20;
-      if (d < 1.9 && Math.abs(h.y - c.cam.y) < 3) { const a = Math.atan2(dx, dz); for (const q of [0, 0.7, -0.7, 1.4, -1.4]) { const x = h.x + Math.sin(a + q) * 1.3, z = h.z + Math.cos(a + q) * 1.3; if (clear(x, z)) { h.tx = x; h.tz = z; break; } } h.tm = 0.9; h.peck = 2; }
+      if (d < 1.9 && Math.abs(h.y - c.cam.y) < 3) { const a = Math.atan2(dx, dz); for (const q of [0, 0.7, -0.7, 1.4, -1.4]) { const x = h.x + Math.sin(a + q) * 1.3, z = h.z + Math.cos(a + q) * 1.3; if (clear(x, z)) { h.tx = x; h.tz = z; break; } } h.tm = 0.9; if (h.peck !== 2 && this.say < c.t) { this.say = c.t + 1.2; sound.play(h.size < 0.5 ? 'cheep' : 'hencry', h.x, h.y, h.z); } h.peck = 2; }
+      if (c.t > this.say && d < 15 && c.night < 0.6 && n === Math.floor(c.t * 3) % Math.max(1, this.A.length)) { this.say = c.t + 1.5 + Math.random() * 4; sound.play(h.size < 0.5 ? 'cheep' : 'cluck', h.x, h.y, h.z); }
       if (h.mum >= 0) { const m = this.A[h.mum], s = Math.sin(m.yaw), k = Math.cos(m.yaw); h.tx = m.x + s * h.oz + k * h.ox; h.tz = m.z + k * h.oz - s * h.ox; sp = D > 0.35 ? clamp(D * 1.6, 0.3, 2.2) : 0; if (!sp && h.tm < 0) { h.tm = 0.6 + r.next() * 1.6; h.peck = r.chance(0.6) ? 1 : 0; } }
       else if (h.peck === 2 && h.tm > 0) { sp = D > 0.15 ? 2.5 : 0; am = 0.8; fold = 0.25; }
       else if (D > 0.12 && h.peck === 0) sp = 0.5;
@@ -64,7 +66,7 @@ class Hens {
 
 /** The cat of the village. It sleeps on a bench, breathes, flicks its tail, and lifts its head when it hears you. */
 class Cat {
-  mesh: THREE.Mesh; private u = { uCat: { value: new THREE.Vector4() } }; private isl: Island | null = null; private up = 0; private fl = 0; private tm = 3;
+  mesh: THREE.Mesh; private u = { uCat: { value: new THREE.Vector4() } }; private isl: Island | null = null; private up = 0; private fl = 0; private tm = 3; private say = 0;
   constructor() { this.mesh = new THREE.Mesh(this.shape(0xd8863c, 0xa85420, 0xf8ecd8), makeMat('base', { frag: 'alb=max(alb,vec3(0.));', uniforms: this.u, vhead: 'attribute vec2 rg; uniform vec4 uCat;', vert: /* glsl */ `
     c4.a=0.; if(rg.y<.5) p+=n*vec3(1.,.8,1.)*uCat.x*.007*smoothstep(0.,.12,p.y); else if(rg.y>3.5){ p.y+=rg.x*rg.x*uCat.y*.07; p.xz+=vec2(.05,.03)*rg.x*rg.x*uCat.y; }
     else if(rg.y>2.5){ vec3 k=vec3(-.03,.05,-.1); vec3 v=p-k; float a=-uCat.z*.35,c=cos(a),s=sin(a); v.yz=vec2(c*v.y-s*v.z,s*v.y+c*v.z); n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z); p=k+v; p.y+=.075*uCat.z+.003*uCat.x; if(rg.y>2.9) p.y+=rg.x*uCat.w*.012; }` })); this.mesh.castShadow = true; this.mesh.visible = false; }
@@ -81,7 +83,7 @@ class Cat {
   update(c: Ctx) {
     const i = c.isl, b = i.type === 'haven' ? i.decor.filter((d) => d.k === 'bench')[[0, 2, 1][i.id % 3]] : undefined, m = this.mesh; m.visible = !!b && hyp(b.x - c.cam.x, b.z - c.cam.z) < 45; if (!b || !m.visible) return; const k = Math.cos(b.yaw), s = Math.sin(b.yaw), o = i.id % 2 ? 0.42 : -0.42, dt = Math.min(c.dt, 0.05);
     if (this.isl !== i) { this.isl = i; const C = [[0xd8863c, 0xa85420, 0xf8ecd8], [0x8c8a8c, 0x565458, 0xe8e4e0], [0x3a3436, 0x2a2628, 0xf4ecdc]][i.id % 3]; m.geometry.dispose(); m.geometry = this.shape(C[0], C[1], C[2]); m.position.set(b.x + o * k, b.y + 0.468, b.z - o * s); m.rotation.y = b.yaw + Math.PI + 0.5; }
-    const d = hyp(m.position.x - c.cam.x, m.position.z - c.cam.z), awake = d < 3.2; m.scale.setScalar(1.12 * Math.max(0.01, near(d, 43, 10))); this.up = ease(this.up, awake ? 1 : 0, awake ? 2.4 : 0.8, dt); if ((this.tm -= dt) < 0) this.tm = 3 + Math.abs(Math.sin(c.t * 17)) * 5; this.fl = ease(this.fl, this.tm < 0.9 ? Math.max(0, Math.sin(this.tm * 10.5)) : 0, 9, dt); this.u.uCat.value.set(Math.sin(c.t * 1.9), this.fl, this.up, this.tm > 1.5 && this.tm < 1.75 ? 1 : 0);
+    const d = hyp(m.position.x - c.cam.x, m.position.z - c.cam.z), awake = d < 3.2; if (awake && c.t > this.say) { this.say = c.t + 9 + Math.random() * 12; sound.play(Math.random() < 0.65 ? 'purr' : 'meow', m.position.x, m.position.y, m.position.z, 1.2); } m.scale.setScalar(1.12 * Math.max(0.01, near(d, 43, 10))); this.up = ease(this.up, awake ? 1 : 0, awake ? 2.4 : 0.8, dt); if ((this.tm -= dt) < 0) this.tm = 3 + Math.abs(Math.sin(c.t * 17)) * 5; this.fl = ease(this.fl, this.tm < 0.9 ? Math.max(0, Math.sin(this.tm * 10.5)) : 0, 9, dt); this.u.uCat.value.set(Math.sin(c.t * 1.9), this.fl, this.up, this.tm > 1.5 && this.tm < 1.75 ? 1 : 0);
   }
 }
 

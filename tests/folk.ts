@@ -1,3 +1,4 @@
+import { reach } from './isles';
 /** Checks on the Reefborn: they are where they should be, keep their manners, lead the way and take presents. */
 import { sound } from '../src/core/audio';
 import { Beasts } from '../src/player/beasts';
@@ -6,7 +7,7 @@ import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
 import { deeps } from '../src/world/deep';
 import * as THREE from 'three';
-import { damp } from '../src/core/math';
+import { damp, hyp } from '../src/core/math';
 import { room } from '../src/player/chase';
 import { Body, stepBody } from '../src/player/physics';
 import { SeaLegs } from '../src/player/sealegs';
@@ -14,7 +15,6 @@ import { toWorld } from '../src/sim/shipmath';
 import { spec } from '../src/sim/types';
 import { clearWay, FOLK, folkHomes } from '../src/world/folk';
 import { ground, islands } from '../src/world/world';
-import { ground } from '../src/world/world';
 
 interface Kit { ok: (c: unknown, m: string) => void; test: (n: string, f: () => void) => void; mk: () => { s: Sim; p: PlayerS }; run: (s: Sim, sec: number, f?: () => boolean | void) => Ev[]; }
 export function folkTests({ ok, test, mk, run }: Kit) {
@@ -40,4 +40,5 @@ export function folkTests({ ok, test, mk, run }: Kit) {
     for (let i = 0; i < 30 * 45; i++) { q.water = 0; q.holes = 0; q.sink = 0; s.step(1 / 30); s.events.length = 0; if (s.mobs.some((m) => m.st === 'wrap')) wrapped = true; B.step(1 / 30, s.mobs, q.x, q.z, s.env.t); } sound.play = was;
     ok((heard.armrise ?? 0) >= 4 && heard.armrise <= 9, `an arm coming up is heard once each (${heard.armrise})`); ok(heard.armwind > 1, `and when it winds up (${heard.armwind})`); ok(heard.breath > 1 && heard.breath < 14, `the head breathes (${heard.breath})`); ok(!wrapped || heard.squeezed > 1, `a squeezed hull groans (${heard.squeezed})`); ok(Object.values(heard).reduce((a, b) => a + b, 0) < 90, 'without a racket');
   });
+  test('every village has a fire, a crowd after dark and room to walk', () => { for (const i of islands.filter((q) => q.type === 'haven')) { const K = i.noises.map((n) => n.k); ok(K.includes('fire') && K.includes('crowd'), `${i.name} can be heard: ${K.join()}`); ok(i.noises.every((n) => hyp(n.x - i.plaza.x, n.z - i.plaza.z) < 40), 'near the square'); const can = reach(i); for (const n of i.npcs) ok(can(n.x, n.y, n.z, 2.4, 2), `${n.role} on ${i.name} can be walked to`); } });
 }

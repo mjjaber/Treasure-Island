@@ -338,6 +338,7 @@ export class Island {
     this.npcs.push({ id: this.id * 10 + 9, role: 'harbour', name: 'Harbourmaster ' + rng.pick(['Crumb', 'Pike', 'Loomis', 'Dray']), x: hb.x, y: D.y, z: hb.z, yaw: Math.atan2(sx, sz) });
     for (let d = 0; d <= 1; d += 0.1) this.path.push({ x: lerp(P.x, D.x, d), z: lerp(P.z, D.z, d) });
     planHaven(this, { box, cyl });
+    for (const d of this.decor) { if (d.k === 'fire') this.noises.push({ k: 'fire', x: d.x, y: d.y, z: d.z, r: 17, v: 0.9 }); if (d.k === 'heart' && this.id) this.noises.push({ k: 'fall', x: d.x, y: d.y + 1, z: d.z, r: 22, v: 0.4 }); if (d.k === 'terrace') this.noises.push({ k: 'crowd', night: true, x: d.x, y: d.y + 1, z: d.z, r: 30, v: 0.9 }); }
   }
 
   private buildFort(rng: Rng) {

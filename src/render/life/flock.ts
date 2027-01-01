@@ -1,3 +1,4 @@
+import { sound } from '../../core/audio';
 import { clamp, hyp, sat, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Island } from '../../world/world';
@@ -42,7 +43,7 @@ export class Gulls {
     for (let k = 0; k < 10; k++) { const a = r.next() * TAU, d = near + r.next() * (far - near), x = c.cam.x + Math.cos(a) * d, z = c.cam.z + Math.sin(a) * d, g = c.ground(x, z); if (g > 0.5 && g < 1.5 && free(i, x, z, 0.4)) return { x, y: g, z, kind: 'ground', taken: false }; if (g < -1.4 && c.storm < 0.3 && k > 4) return { x, y: 0, z, kind: 'water', taken: false }; } return null;
   }
   private leave(b: Bird, c: Ctx, scared: boolean) {
-    if (b.st === St.Sit) { b.up = 1.5; b.vy = 1.2; b.sp = 1.4; if (scared) b.to = Math.atan2(c.cam.x - b.x, c.cam.z - b.z) + (this.r.next() - 0.5) * 1.1; else b.to = b.yaw; }
+    if (b.st === St.Sit) { b.up = 1.5; b.vy = 1.2; b.sp = 1.4; if (scared && Math.random() < 0.6) sound.play('gull', b.x, b.y, b.z, 1.2); if (scared) b.to = Math.atan2(c.cam.x - b.x, c.cam.z - b.z) + (this.r.next() - 0.5) * 1.1; else b.to = b.yaw; }
     else if (b.fv) { b.sp = hyp(b.fx, b.fz); b.vy = b.fy; b.up = 1.2; b.to = b.yaw; } // it was about to touch down: climb away again
     b.fv = 0; if (b.spot) b.spot.taken = false; b.spot = null; b.st = St.Air; b.tm = 14 + this.r.next() * 32; b.act = 0;
   }
