@@ -4,7 +4,7 @@ import { memo } from '../../../player/deeds';
 import { Sculpt, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { lively, Stuff } from '../stuff';
-import { Flames, ease, part, pose } from './lib';
+import { Flames, ease, part, pose, slim } from './lib';
 import { candles, flightOf, lampflight, lampgate, lamppost, marker, musicbox, pier, swing, teahouse, lamp, wishtree } from './lamps';
 import { cellar, crown, doorwall, ledge, mother, sister, waxfall } from './wax';
 
@@ -17,8 +17,8 @@ export const CANDLEWOOD_ART: IsleArt = {
     const s = new Stuff(k); for (const _ of s.all('far')); for (const _ of wishtree(s, true)); const g = new Sculpt(1); mother(g, M.x, M.y, M.z, hi ? 24 : 14, 0); for (const q of k.sites('lampgate')) { g.push(q.x, q.y, q.z, q.yaw).mat('wood', 1).color(0x8a3f48); for (const e of [-1.98, 1.98]) g.box(e, 1.7, 0, 0.3, 3.6, 0.3, 0); g.box(0, 4.05, 0, 3, 0.3, 0.3, 0).box(-2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(2.1, 3.7, 0, 1.6, 0.25, 0.25, 0).box(0, 3, 0, 4.6, 0.2, 0.16, 0).mat('cloth'); for (const [x, c] of [[-1.3, 0xffe6c0], [-0.45, 0xf4a9a2], [0.45, 0xf6b660], [1.3, 0xffe9d2]]) g.color(c, 0.55).loft([{ y: 2.35, x: 0.08, cx: x }, { y: 2.55, x: 0.18, cx: x }, { y: 2.78, x: 0.08, cx: x }], 4); g.pop(); } s.put(g); for (const _ of s.done());
   },
   *near(k) {
-    const s = new Stuff(k), lo = s.q * 0.8, F = new Flames(), M = k.sites('mother')[0]; fires.set(k, F); yield* s.all();
-    let g = new Sculpt(1); mother(g, M.x, M.y, M.z, s.tier > 1 ? 52 : 24, s.tier > 1 ? 46 : 12); s.put(g); yield; g = new Sculpt(s.q); ledge(s, g, M.x, M.y, M.z); s.put(g); yield; for (let n = 0; n < CW.flights.length; n++) { flightOf(s, CW.flights[n], 90 + n); yield; }
+    const s = slim(new Stuff(k), 0.32), lo = s.q * 0.8, F = new Flames(), M = k.sites('mother')[0]; fires.set(k, F); yield* s.all();
+    let g = new Sculpt(1); mother(g, M.x, M.y, M.z, s.tier > 1 ? 48 : 24, s.tier > 1 ? 38 : 12); s.put(g); yield; g = new Sculpt(s.q); ledge(s, g, M.x, M.y, M.z); s.put(g); yield; for (let n = 0; n < CW.flights.length; n++) { flightOf(s, CW.flights[n], 90 + n); yield; }
     for (const q of k.sites('sister')) { g = new Sculpt(s.q); g.push(q.x, q.y, q.z, q.yaw); sister(g, q.n, 50 + q.n); g.pop(); s.put(g); const c = crown(q.n), cs = Math.cos(q.yaw), sn = Math.sin(q.yaw); F.add([q.x + c[0] * cs + c[2] * sn, q.y + c[1] * 1.03 + 0.12, q.z - c[0] * sn + c[2] * cs], 0.42, 0.42, 0, 2.4); yield; }
     const top: V3 = [M.x + 0.4, M.y + CW.mother.h + 1.35, M.z - 0.1]; F.add(top, 2.3, 0.5, 1, 6.5); F.add([top[0], top[1] - 0.15, top[2]], 4.6, 0.44, 1, 17); F.build(k);
     g = new Sculpt(lo); const h = new Sculpt(lo), tops = k.sites('lampgate'); for (const q of tops) { lampgate(s, g, h, q); if (q.n % 3 === 2) yield; } for (const q of k.sites('lamppost')) lamppost(g, h, q); s.put(g); s.hang(h, (x, y, z) => { let b = 0, d = 1e9; for (const q of [...tops, ...k.sites('lamppost')]) { const e = Math.hypot(x - q.x, z - q.z); if (e < d) { d = e; b = q.y + (q.k === 'lamppost' ? 3.5 : 2.9); } } return swing(() => b)(x, y, z); }); yield;
