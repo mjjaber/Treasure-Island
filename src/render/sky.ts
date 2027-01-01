@@ -196,8 +196,8 @@ export class Sky {
   }
   /** Under water the haze is the colour of the sea. */
   private water(depth: number) {
-    const k = Math.exp(-depth * 0.055), l = lerp(1, 0.36, this.night); G.uFogP.value.x = 0.026 + 0.01 * (1 - k);
-    G.uFogCol.value.setRGB((0.02 * l) ** 2, ((0.13 + 0.17 * k) * l) ** 2, ((0.24 + 0.2 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.06 + 0.2 * k) * l) ** 2, ((0.25 + 0.5 * k) * l) ** 2, ((0.36 + 0.44 * k) * l) ** 2);
+    const k = Math.exp(-depth * 0.05), l = lerp(1, 0.36, this.night); G.uFogP.value.x = 0.024 + 0.01 * (1 - k);
+    G.uFogCol.value.setRGB((0.015 * l) ** 2, ((0.085 + 0.215 * k) * l) ** 2, ((0.21 + 0.33 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.03 + 0.26 * k) * l) ** 2, ((0.2 + 0.58 * k) * l) ** 2, ((0.36 + 0.5 * k) * l) ** 2);
   }
   /** Stars, shooting stars and northern lights. */
   private nightSky(t: number, day: number, nightNo: number, storm: number, under: boolean) {

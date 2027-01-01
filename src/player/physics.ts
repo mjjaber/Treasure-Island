@@ -1,4 +1,4 @@
-import { ground, Solid, solidsNear, extraSolids, wreckSolids } from '../world/world';
+import { ground, Solid, solidsNear, extraSolids, reefSolids, wreckSolids } from '../world/world';
 import { inner, railTop, ShipSpec, halfW } from '../world/shipspec';
 import { clamp, hyp } from '../core/math';
 export interface Body { x: number; y: number; z: number; vx: number; vy: number; vz: number; ground: boolean; }
@@ -28,7 +28,7 @@ export function stepBody(b: Body, dt: number, ship: ShipSpec | null, r = 0.32, h
       collide(b, ship.solids, r, h); const H = ship.L / 2; const rt = railTop(ship, b.z);
       if (b.y < rt - 0.08) { const gate = Math.abs(b.z - ship.gateZ) < 0.5 && b.y > ship.deckY - 0.3; const lim = Math.max(0.05, inner(ship, clamp(b.z, -H + 0.5, H - 0.6), b.y)); if (!gate) b.x = clamp(b.x, -lim, lim); const lo = b.y < ship.deckY - 0.2; b.z = clamp(b.z, -H + (lo ? 2.9 : 1.5), H - (lo ? 0.75 : 0.35)); }
       else if (Math.abs(b.x) < halfW(ship, b.z) + 0.1 && rt > support && b.y >= rt - 0.08) support = Math.max(support, Math.abs(b.x) > halfW(ship, b.z) - 0.3 ? rt : support);
-    } else { collide(b, solidsNear(b.x, b.z), r, h); if (extraSolids.length) collide(b, extraSolids, r, h); const g = ground(b.x, b.z); if (g > support) support = g; }
+    } else { collide(b, solidsNear(b.x, b.z), r, h); if (extraSolids.length) collide(b, extraSolids, r, h); if (reefSolids.length) collide(b, reefSolids, r, h); const g = ground(b.x, b.z); if (g > support) support = g; }
   }
   b.y = ny; b.ground = false; if (b.y <= support || (oy - support < 0.34 && b.vy <= 0 && oy >= support - 0.02 && ny > support && ny - support < 0.34)) { if (b.y < support - STEP * 1.1 && !ship && b.y < support) b.y = support; b.y = support; if (b.vy < 0) b.vy = 0; b.ground = true; }
   return support;
