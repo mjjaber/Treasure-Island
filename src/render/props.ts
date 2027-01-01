@@ -61,7 +61,7 @@ export class PropsView {
   private make(t: PropType, lo: boolean, shadow: boolean) { const s = SPEC[t], b = new Batch(t, this.model(t, lo), null as never, shadow); b.mesh.material = plantMat(!!s.rock, { band: b.band, shrink: (lo || !s.near) && !s.far, bend: s.bend, bias: s.bias, trans: s.trans, soft: s.soft, cast: shadow }); this.batches.push(b); const l = this.by.get(t); if (l) l.push(b); else this.by.set(t, [b]); this.group.add(b.mesh); return b; }
   /** Set up draw calls and distances for the current quality level, one small step at a time. */
   private *setup(): Generator<void, void> {
-    const size = look.hi && this.lodD > 40 ? 1024 : 512, k = this.lodD / 52, far = look.hi ? Math.max(0.72, k) : 0.5;
+    const size = look.hi && this.lodD > 40 ? 1024 : 512, k = this.lodD / 52, far = look.hi ? Math.max(0.72, k) : 0.36;
     if (!FU.uLeaf.value || FU.uLeafN.value < size) { const t = yield* paintLeaves(size); FU.uLeaf.value?.dispose(); FU.uLeaf.value = t; FU.uLeafN.value = size; yield; } if (look.hi && (G.uTurf.value.image as { width: number }).width < 2) G.uTurf.value = yield* paintTurf(512);
     for (const t of TYPES) for (const lo of [true, false]) { const s = SPEC[t]; if (lo ? s.near : look.hi || !s.near || t.startsWith('bush')) { this.model(t, lo); yield; } }
     // from here on in one go, so that changing the level never shows a half-empty island

@@ -19,7 +19,7 @@ import { millSails, MILL_AXLE } from './towers';
 import { lightBeam } from './beam';
 
 /** One block of a place: a few meshes, one per layer, that are culled together. */
-interface Block { m: Mesher | null; group: THREE.Group; mesh: Partial<Record<Layer, THREE.Mesh>>; x: number; z: number; r: number; fire: THREE.Mesh | null; /** has been drawn before */ sent: boolean; /** stand-ins that throw the shadows */ cast: THREE.Mesh[]; /** small goods in handfuls, each with its own place, so that only the nearest are drawn */ bits: THREE.Mesh[]; /** near and far version of walls and cloth */ lods: { o: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[]; /** where each handful starts in the index list */ cuts: number[]; }
+interface Block { m: Mesher | null; group: THREE.Group; mesh: Partial<Record<Layer, THREE.Mesh>>; x: number; z: number; r: number; fire: THREE.Mesh | null; /** has been drawn before */ sent: boolean; /** stand-ins that throw the shadows */ cast: THREE.Mesh[]; /** small goods in handfuls, each with its own place, so that only the nearest are drawn */ bits: THREE.Mesh[]; /** near and far version of walls and cloth */ lods: { o: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; /** farther still, without a graphics card */ dim: THREE.BufferGeometry }[]; /** where each handful starts in the index list */ cuts: number[]; }
 /** A place that is built in one go: a village, a fort, or the landmarks of an island. */
 interface Place { isl: Island; x: number; z: number; r: number; /** seen from this far beyond its edge; 0 = the usual distance of the quality level */ far: number; jobs: ((b: Block[]) => void | Steps)[]; /** the job that is half done */ now: Steps | null; blocks: Block[]; boats: { o: THREE.Mesh; d: Decor }[]; /** windmill sails, lighthouse beam, beacon of a fort */ live: { o: THREE.Object3D; far: number; move: (c: Ctx, o: THREE.Object3D) => boolean }[]; done: boolean; }
 
@@ -72,7 +72,7 @@ export class Town implements Scenery {
     const m = b.m!; yield* m.bake(lamps); const M = this.mats, box = new THREE.Box3(), c = new THREE.Vector3(); b.m = null; b.group.visible = false;
     for (const l of Object.keys(LAYER) as Layer[]) {
       yield; const g = m.geo(l); if (!g) continue; yield; if (l === 'fine') { this.scatter(b, g); continue; } g.computeBoundingBox(); box.union(g.boundingBox!); const o = new THREE.Mesh(g, l === 'cloth' ? M.cloth : l === 'water' ? M.water : l === 'shell' ? M.solid : M.furn); o.matrixAutoUpdate = false; b.mesh[l] = o; b.group.add(o);
-      yield; if (l === 'shell' || l === 'cloth') b.lods.push({ o, near: g, far: thin(g, l === 'shell' ? 0.16 : 0.22) });
+      yield; if (l === 'shell' || l === 'cloth' || (this.lite && (l === 'furn' || l === 'trim'))) b.lods.push({ o, near: g, far: thin(g, l === 'shell' ? 0.16 : this.lite && l !== 'cloth' ? 0.14 : 0.22), dim: this.lite ? thin(g, 0.36) : g });
       if (l === 'cloth') o.castShadow = true; else if (l === 'shell' || l === 'furn') { const s = new THREE.Mesh(thin(g, 0.05), M.solid); s.matrixAutoUpdate = false; s.castShadow = true; s.layers.set(1); b.cast.push(s); b.group.add(s); } // layer 1: only the sun sees it (post.ts)
     }
     box.getCenter(c); b.x = c.x; b.z = c.z; b.r = hyp(box.max.x - c.x, box.max.z - c.z); b.fire = hearthMesh(m.hearths, this.lite); if (b.fire) b.group.add(b.fire); this.group.add(b.group);
@@ -88,7 +88,7 @@ export class Town implements Scenery {
   setTier(tier: number, T: Tier) {
     if (this.lite !== (tier === 0)) { // plain and full versions are different meshes: build again
       this.lite = tier === 0; this.fresh = null; this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); this.group.clear(); this.places = []; this.plan(); }
-    this.T = T; this.tier = tier; const M = this.mats, F = [[46, 60], [80, 105], [140, 180], [220, 260]][tier], f = [[0, 1], [14, 20], [18, 25], [44, 58]][tier]; M.furnFade.value.set(F[0], F[1]); M.fineFade.value.set(f[0], f[1]);
+    this.T = T; this.tier = tier; const M = this.mats, F = [[34, 46], [80, 105], [140, 180], [220, 260]][tier], f = [[0, 1], [14, 20], [18, 25], [44, 58]][tier]; M.furnFade.value.set(F[0], F[1]); M.fineFade.value.set(f[0], f[1]);
   }
   update(c: Ctx) {
     const M = this.mats; let sent = false, time = 3; // milliseconds of building work allowed in this frame
@@ -102,7 +102,8 @@ export class Town implements Scenery {
         b.group.scale.y = c.under ? 1 : Math.max(0.02, near(e, lim, 50)); // at the edge of view houses sink into their island instead of vanishing
         for (const o of b.bits) { const q = o.geometry.boundingSphere!, k = hyp(q.center.x - c.cam.x, q.center.z - c.cam.z) - q.radius; o.visible = this.tier > 0 && !young && k < M.fineFade.value.y; o.material = k + q.radius * 2 < M.fineFade.value.x ? M.solid : M.fine; }
         if (s.shell) s.shell.material = young ? M.bornSolid : M.solid; if (s.cloth) s.cloth.material = young ? M.bornCloth : M.cloth;
-        for (const q of b.lods) q.o.geometry = e > 190 ? q.far : q.near; for (const q of b.cast) q.visible = e < 90;
+        for (const q of b.lods) q.o.geometry = this.lite ? (e > 22 ? q.dim : e > 7 ? q.far : q.near) : e > 190 ? q.far : q.near; // without a graphics card a picture is a few hundred dots wide: narrow things would not be seen anyway
+        for (const q of b.cast) q.visible = e < 90;
         for (const l of ['furn', 'trim', 'pave', 'water'] as const) { const o = s[l]; if (!o) continue; const fade = M.furnFade.value; o.visible = e < fade.y && !(l === 'pave' && c.under); if (l !== 'water') o.material = young ? M.bornSolid : e + b.r * 2 < fade.x ? M.solid : M.furn; }
         if (b.fire) b.fire.visible = !c.under && e < 330;
       }

@@ -83,6 +83,7 @@ export class AirLife {
     this.group.add(this.butter, this.dragon, this.fire, this.motes);
   }
   update(c: Ctx, tier: number) {
+    for (const [m, n] of [[this.butter, [8, 18, 32, 40]], [this.dragon, [1, 4, 8, 10]], [this.fire, [12, 30, 54, 70]]] as const) (m.geometry as THREE.InstancedBufferGeometry).instanceCount = n[tier]; // the rest would be drawn as dots of no size
     const day = 1 - smooth(0.35, 0.7, c.night), calm = 1 - sat(c.storm * 1.6), land = c.shore < 40, i = c.isl, w = G.uWind.value, night = c.night > 0.55, green = (x: number, z: number, g: number) => (g > 1.75 && Math.abs(c.ground(x + 1, z) - g) + Math.abs(c.ground(x, z + 1) - g) < 1.5 ? g + 0.42 : NaN);
     this.butter.visible = this.bf.update(c, land ? [8, 18, 32, 40][tier] : 0, (night ? 1 : day) * calm, green, night ? i.lanterns : undefined); this.dragon.visible = this.dg.update(c, land && tier ? [0, 4, 8, 10][tier] : 0, day * calm, (_x, _z, g) => (g > 0.3 && g < 7 ? g + 1.5 : NaN)); this.fire.visible = this.ff.update(c, land ? [12, 30, 54, 70][tier] : 0, sat(c.night * 2.4 - 1.1) * calm, (x, z, g) => (g > 1.6 ? g + 0.95 + ((x * 7 + z * 3) % 1) * 0.6 : NaN));
     // wind carries everything along; offsets are kept small so that the numbers stay exact
