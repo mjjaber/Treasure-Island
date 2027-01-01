@@ -26,6 +26,7 @@ export function hairShort(): Part {
   const f: Sdf = (x, y, z) => smin(K.f(x, y, z), cap(x, y, z), 0.12);
   const H = strokes(G, 0.4, undefined, 1.2).f, hull: Sdf = (x, y, z) => smin(H(x, y, z), cap(x, y, z) - 0.05, 0.4);
   return { name: 'hair.short', hull, depth: 0.6, lo: [-12, 155, -15], hi: [12, 184, 15], cell: 0.16, tris: [1900, 520, 160], texel: 11, fine: 2, slots: ['hair', 'dark', 'sash', 'metal'], charts: [around([0, 165, 1], 11, 180, { where: (_, y) => y < 175 }), flat([0, 1, 0], [0, 0, -1], { where: (_, y) => y > 171 })], bind: () => [3, 3, 0],
-    keep: (x, y, z) => headSkin(x, y, z) > -0.25, grain: (x, y, z) => { const h = K.mark(x, y, z); if (h.i < 0) return flow([x, y, z]); const P = S[h.i].p, k = Math.min(P.length - 2, Math.floor(h.t * (P.length - 1))); return sub(P[k + 1], P[k]); }, near: [headSkin], under: { headscarf: (x, y, z) => Math.max(0.35 - scarfEdge(x, y, z), headSkin(x, y, z) - 4) },
-    layers: [{ f, paint: (o, x, y, z) => { const h = K.mark(x, y, z), deep = h.i < 0 ? 1 : 0; o.shade = deep ? 0.7 : 0.74 + 0.3 * ramp([0.3, 0.7, 0.95, 1.1], h.t) + 0.2 * (noise(Math.floor(h.i / 4) * 7.7, 1, 1) - 0.5) - 0.12 * bump(Math.abs(h.s) - 1, 0.4); o.gloss = 0.45; } }] };
+    keep: (x, y, z) => headSkin(x, y, z) > -0.25, grain: (x, y, z) => { const h = K.mark(x, y, z); if (h.i < S.length - 12) return flow([x, y, z]); // only the loose locks go their own way: the light on the rest should be calm
+      const P = S[h.i].p, k = Math.min(P.length - 2, Math.floor(h.t * (P.length - 1))); return sub(P[k + 1], P[k]); }, near: [headSkin], under: { headscarf: (x, y, z) => Math.max(0.35 - scarfEdge(x, y, z), headSkin(x, y, z) - 4) },
+    layers: [{ f, paint: (o, x, y, z) => { const h = K.mark(x, y, z), deep = h.i < 0 ? 1 : 0; o.shade = deep ? 0.7 : 0.78 + 0.24 * ramp([0.3, 0.7, 0.95, 1.1], h.t) + 0.12 * (noise(Math.floor(h.i / 4) * 7.7, 1, 1) - 0.5) - 0.12 * bump(Math.abs(h.s) - 1, 0.4); o.gloss = 0.45; } }] };
 }

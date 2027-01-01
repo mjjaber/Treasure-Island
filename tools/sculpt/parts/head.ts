@@ -90,7 +90,7 @@ export const HEAD_CHARTS = (() => { const ear = (x: number, y: number, z: number
 export function headA(): Part {
   return {
     name: 'head.a', hull: headHull, lo: [-19, 128, -15], hi: [19, 181, 13], cell: 0.13, tris: [3000, 800, 280], texel: 15, slots: ['skin', 'blush', 'hair', 'white'],
-    layers: [{ f: headSkin, paint: (o, X, Y, Z, n) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; paintSkin(o, x, y, f, n); } }, { f: scale(brows), paint: (o) => { o.c = 1; } }],
+    layers: [{ f: headSkin, paint: (o, X, Y, Z, n) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; paintSkin(o, x, y, f, n); } }, { f: scale(brows), paint: (o) => { o.c = 1; o.shade = 0.8; } }],
     charts: HEAD_CHARTS, bind: bindHead, morphs: [smile, worry], keep: (x, y) => y > (Math.abs(x) < 8 ? 129.5 : 141), focus: (X, Y, Z) => { const x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; return f < 2 ? 0.5 : 1 + 2.0 * bell(Math.hypot(x - EYE[0], y), 2) + 1.2 * bell(Math.hypot(x * 0.6, y + 6.5), 2) + 1.5 * bell(Math.hypot(x - 2.9, y + 6.3), 0.9) + 0.5 * bell(Math.hypot(x, y + 3, f - 10.5), 2); },
   };
 }

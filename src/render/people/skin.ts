@@ -36,7 +36,7 @@ vec3 eyeball(vec2 e,vec3 v,vec3 iris,vec3 white,out float wet){
   float vein=texture2D(uNoise,e*vec2(1.1,2.6)+.2).r*smoothstep(.55,1.,abs(e.x)); vec3 w=white*mix(vec3(1.),vec3(1.,.72,.62),smoothstep(.5,1.,abs(e.x))*.5+vein*.35); wet=1.; return mix(i,w,smoothstep(.96,1.06,r)); }
 /** Light on people. Like shade() for everything else, plus soft skin, hair, cloth fuzz, polished metal and lamps that glint. */
 vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
-  vec3 V=normalize(uCam-wp); float gl=clamp(feel.x+wetness,0.,1.),metal=feel.y,fuzz=feel.z,flesh=max(feel.w,0.),hair=smoothstep(-.35,-.8,feel.w); float nv=max(dot(n,V),.06+.16*flesh),fr=1.-nv; fr*=fr; // never quite edge-on: dents would mirror the sky
+  vec3 V=normalize(uCam-wp); float gl=clamp(feel.x+wetness,0.,1.),metal=feel.y,fuzz=feel.z,flesh=max(feel.w,0.),hair=smoothstep(-.35,-.8,feel.w),glint=smoothstep(.06,.33,feel.x); float nv=max(dot(n,V),.06+.16*flesh),fr=1.-nv; fr*=fr; // never quite edge-on: dents would mirror the sky
  
   float ga=dot(gn,uSunDir),sl=mix(smoothstep(-.2,.35,ga),1.,smoothstep(.05,.35,ga))*mix(1.,sunLit(wp,gn),smoothstep(.06,.36,ga)),sh=cloudLit(wp.xz)*sl; vec3 sun=uSunCol*sh*1.32; vec3 nn=mix(gn,n,.72); vec3 amb=mix(uAmbGnd,uAmbSky,nn.y*.5+.5)*.86;
   if(wp.y<0.){ float d=min(-wp.y,30.); vec3 wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
@@ -47,7 +47,7 @@ vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
   vec3 f0=mix(vec3(.045),alb,metal),sp=vec3(0.); float e=exp2(1.5+gl*gl*8.5); vec3 H=normalize(V+uSunDir); float nh=max(dot(n,H),0.),fh=pow(1.-max(dot(V,H),0.),5.); vec3 F=f0+(1.-f0)*fh;
   float s=pow(nh,e)*(e+4.)*.055; if(flesh>.3) s=s*.55+pow(nh,9.)*.32; sp+=sun*F*s*smoothstep(-.02,.12,ng)*(1.-hair);
   vec3 R=reflect(-V,n); vec3 env=mix(uAmbGnd*.8,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(-.25,.2,R.y)); sp+=env*(f0+(max(vec3(gl),f0)-f0)*fr*fr)*mix(.25,1.,gl)*ao*mix(1.,1.3,metal)*(1.-hair);
-  if(hair>.01){ vec3 S=normalize(strand-n*dot(strand,n)*.6); float t1=dot(normalize(S+n*.14),H),t2=dot(normalize(S-n*.12),H); float a=pow(max(1.-t1*t1,0.),48.),b2=pow(max(1.-t2*t2,0.),11.); sp+=hair*sun*(a*.035+(b2*.85+a*.9)*alb)*smoothstep(-.2,.3,ng)*ao; vec3 Hs=normalize(V+vec3(0.,1.,0.)); float t3=dot(S,Hs); sp+=hair*uAmbSky*(alb*.8+.006)*pow(max(1.-t3*t3,0.),14.)*ao; l*=mix(1.,.9+.25*pow(1.-abs(dot(S,V)),2.),hair); }
+  if(hair>.01){ vec3 S=normalize(strand-n*dot(strand,n)*.6); float t1=dot(normalize(S+n*.14),H),t2=dot(normalize(S-n*.12),H); float a=pow(max(1.-t1*t1,0.),48.),b2=pow(max(1.-t2*t2,0.),11.); sp+=hair*glint*sun*(a*.035+(b2*.85+a*.9)*alb)*smoothstep(-.2,.3,ng)*ao; vec3 Hs=normalize(V+vec3(0.,1.,0.)); float t3=dot(S,Hs); sp+=hair*glint*uAmbSky*(alb*.8+.006)*pow(max(1.-t3*t3,0.),14.)*ao; l*=mix(1.,.9+.25*pow(1.-abs(dot(S,V)),2.),hair); }
   for(int i=0;i<NL;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d),r=uLp[i].w,at=clamp(1.-q/(r*r),0.,1.); if(at>0.){ at*=at; vec3 L=d/sqrt(q+.01); float k=dot(n,L); vec3 kk=clamp((vec3(k)+wr*1.4+.16)/(1.16+wr*1.4),0.,1.); l+=uLc[i]*at*kk*1.05*mix(aoc,vec3(1.),.35); float h=max(dot(n,normalize(V+L)),0.); sp+=uLc[i]*at*(f0+.02)*(pow(h,e*.6)*(e+4.)*.03+metal*(pow(h,5.)*.7+.08))*(1.-hair)*step(0.,k); } }
   l+=uAmbSky*fr*fr*.4*ao; vec3 c=alb*(1.-metal)*l+sp; c+=fuzz*fr*mix(alb,vec3(dot(alb,vec3(.33)))+.08,.4)*(amb*.55+sun*(.18+.5*clamp(nl+.4,0.,1.)))*ao; return c; }
 /** Eyes: always wet, always a spark in them. */
@@ -66,7 +66,7 @@ const FRAG = /* glsl */ `
     vec4 c0=uPal[sl.x],c1=uPal[sl.y],c2=uPal[sl.z],c3=uPal[sl.w]; vec3 base=c0.rgb*mixW.x+c1.rgb*mixW.y+c2.rgb*mixW.z+c3.rgb*mixW.w; float gw=dot(vec4(c0.a,c1.a,c2.a,c3.a),mixW); feel=uMat[sl.x]*mixW.x+uMat[sl.y]*mixW.y+uMat[sl.z]*mixW.z+uMat[sl.w]*mixW.w; red=mixW.y*step(.5,uMat[sl.y].w);
     vec2 g=(rl.rg*2.-1.)*(feel.w<-.4?.8:1.); feel.x=clamp(feel.x*(.55+1.1*rl.a)+.25*(rl.a-.4)*(feel.x>.2?1.:.4),0.02,1.);
     #ifdef SOFT
-    if(feel.z>.4){ vec2 q=vUv*34.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.22*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.17:.3); sd*=.97+.06*w.g; }
+    if(feel.z>.4){ vec2 q=vUv*52.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.18*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.17:.3); sd*=.97+.06*w.g; }
     #endif
     n=normalize(T*g.x+B*g.y+gn*sqrt(max(.04,1.-dot(g,g)))); ao=rl.b*vIn.z; alb=base*mix(sd,1.,.0); strand=T; em=base*gw*(1.1+2.6*uNight);
     #ifdef TINT
