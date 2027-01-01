@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lighten, plain } from './light';
+import { Lean, lighten, plain } from './light';
 import { Rng, noise2 } from '../../../core/rng';
 import { lerp, sat, smooth, TAU } from '../../../core/math';
 import { Flight, Horn, hornAt, Rungs, Span, spanAt } from '../../../world/isles/green/lay';
@@ -115,7 +115,7 @@ export type Part = ReturnType<typeof rigOf>['movers'][number];
 /** Something that moves: `set` may write its matrix (`m.B`, already about its own point through `turn`) and its light `gl(0..1)`. */
 export function part(s: Stuff, key: string, o: V3, geos: THREE.BufferGeometry[], set: (c: Ctx, first: boolean, turn: (x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, sy?: number) => void, light: (k: number) => void) => void) {
   const r = rigOf(s.k), i = r.movers.length, E = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), A = new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]), turn = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sy = 1) => { const k = 1 / Math.sqrt(sy); r.uB[i].compose(p.set(o[0] + x, o[1] + y, o[2] + z), q.setFromEuler(E.set(rx, ry, rz)), sc.set(k, sy, k)).multiply(A); }, light = (k: number) => { r.uGl[i] = k; };
-  r.movers.push({ o, yaw: 0, v: 0, key, g: 1, last: NaN, i, set: (_m, c, first) => { if (first) turn(0, 0, 0); set(c, first, turn, light); } }); for (const g of geos) r.geos.push(tag(s.tier ? g : lighten(g, 0.9, 0), 'bone', 1, () => [i]));
+  r.movers.push({ o, yaw: 0, v: 0, key, g: 1, last: NaN, i, set: (_m, c, first) => { if (first) turn(0, 0, 0); set(c, first, turn, light); } }); for (const g of geos) r.geos.push(tag(s.tier || (s as Lean).fine === 0 ? g : lighten(g, 0.9, 0), 'bone', 1, () => [i]));
 }
 /** Stone for a moving part. */
 export const stone = (s: Stuff, g: Skin | Sculpt, moss = 0.3) => dress(g instanceof Skin ? g.build() : g, moss, s.green);
