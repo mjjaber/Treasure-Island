@@ -1,5 +1,5 @@
 export type IslandType = 'haven' | 'jungle' | 'atoll' | 'spires' | 'mesa' | 'volcano' | 'fort' | 'bar' | 'bloom';
-export interface IslandDef { name: string; x: number; z: number; r: number; type: IslandType; seed: number; dock?: number; }
+export interface IslandDef { name: string; x: number; z: number; r: number; type: IslandType; seed: number; dock?: number; /** on no chart, and no contract leads here */ hidden?: boolean; }
 /** The Lantern Sea. Positions in metres; north is -z. */
 export const ISLANDS: IslandDef[] = [
   { name: 'Wickhaven', x: -430, z: 420, r: 92, type: 'haven', seed: 11, dock: 0.25 },
@@ -22,6 +22,7 @@ export const ISLANDS: IslandDef[] = [
   { name: 'The Crumb', x: -560, z: 190, r: 28, type: 'bar', seed: 195 },
   { name: 'Last Biscuit', x: 350, z: 160, r: 30, type: 'bar', seed: 206 },
   { name: 'Spare Button', x: -480, z: -510, r: 28, type: 'bar', seed: 217 },
+  { name: 'The Ninth Lamp', x: 210, z: 985, r: 40, type: 'bar', seed: 228, hidden: true },
 ];
 export const WORLD_R = 1200;
 /** Waters where the big things live. */

@@ -56,7 +56,7 @@ const LM: [string, string][] = [
 export class Island {
   readonly name: string; readonly x: number; readonly z: number; readonly r: number; readonly type: IslandDef['type'];
   readonly def: IslandDef; readonly half: number; readonly n: number; readonly h: Float32Array; readonly pal: Palette;
-  readonly id: number;
+  readonly id: number; readonly hidden: boolean;
   solids: Solid[] = []; props: Prop[] = []; landmarks: Landmark[] = []; npcs: Npc[] = []; buildings: Building[] = [];
   /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight. */
   lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number }[] = [];
@@ -72,7 +72,7 @@ export class Island {
   peak = 0;
 
   constructor(def: IslandDef, id: number) {
-    this.def = def; this.id = id; this.name = def.name; this.x = def.x; this.z = def.z; this.r = def.r; this.type = def.type;
+    this.def = def; this.id = id; this.name = def.name; this.x = def.x; this.z = def.z; this.r = def.r; this.type = def.type; this.hidden = !!def.hidden;
     this.half = Math.ceil((def.r * 1.5 + 30) / (CELL * 24)) * CELL * 24;
     this.n = (this.half * 2) / CELL + 1;
     this.h = new Float32Array(this.n * this.n);
@@ -82,7 +82,7 @@ export class Island {
       const v = this.shape(i * CELL - this.half, j * CELL - this.half);
       this.h[j * this.n + i] = v;
     }
-    if (def.type !== 'spires' && def.type !== 'volcano' && def.type !== 'mesa') this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
+    if (def.type !== 'spires' && def.type !== 'volcano' && def.type !== 'mesa' && !this.isle.bare) this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
     this.populate();
     for (const s of this.solids) {
       const gx0 = Math.floor((s.x - s.r - 0.6) / 8), gx1 = Math.floor((s.x + s.r + 0.6) / 8), gz0 = Math.floor((s.z - s.r - 0.6) / 8), gz1 = Math.floor((s.z + s.r + 0.6) / 8);
@@ -233,7 +233,8 @@ export class Island {
       }
     };
     const some = (...l: [PropType, number][]): PropType => { let q = rng.next() * l.reduce((a, b) => a + b[1], 0); for (const [t, w] of l) if ((q -= w) < 0) return t; return l[0][0]; }, R = (a: number, b: number) => rng.range(a, b);
-    if (type === 'bar') {
+    if (this.isle.bare) scatter(26, 0.5, (y, sl) => y > -2.5 && y < 7.5 && sl < 1 && [some(['rockS', 3], ['pebble', 2], ['rockM', 1]), R(0.6, 1.4)]);
+    else if (type === 'bar') {
       scatter(3, 2, (y) => y > 1.1 && [some(['palm', 1], ['palmB', 1]), R(0.8, 1.15)]); scatter(4, 0.9, (y) => y > 1.7 && [some(['bush', 1], ['bushF', 1]), R(0.6, 0.95)]); scatter(1, 1.5, (y) => y > 0.5 && y < 1.5 && ['drift', R(0.9, 1.3)], { lie: true }); scatter(1, 2, (y) => y > -1.5 && y < 0.6 && ['rockM', R(0.7, 1)]);
       scatter(5, 0.6, (y) => y > -1.5 && y < 1.1 && ['rockS', R(0.7, 1.5)]); scatter(12, 0.3, (y) => y > 0.35 && y < 1.5 && [some(['shells', 2], ['pebble', 1]), R(0.8, 1.25)], { lie: true });
     } else {

@@ -14,6 +14,7 @@ import { LOOT } from '../render/items';
 import { Fishery } from './fishing';
 import { Deeps } from './deeps';
 import { Reefborn } from './folk';
+import { Tales } from './tales';
 
 interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; ship: number; team: number; life: number; }
 const V = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(), P4 = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -27,7 +28,7 @@ export class Sim {
   private ai = new Map<number, { wx: number; wz: number; cd: number[]; fix: number; side: number; hunt?: number; keen?: number; bored?: number; }>();
   private stormT = 90; private fogT = 260; private shipT = 150; private krakT = 300; private crabs = 0; private sharkT = 12; private ambushT = 30; private fortWave = 0; private fortT = 0; private stashT = new Map<string, number>(); private bottleT = 5; private flotT = 20; private lost = 0; private krak: { ship: number; t: number; headT: number; over: boolean } | null = null; private bite = new Map<number, number>(); private struck = new Map<number, number>(); private crash = 0; private voyT = 0;
   lastLook: ShipLook = [0, 0, 0, 0]; lastKind: ShipKind = 'cutter'; havenId = 0; crewName = '';
-  quiet = false; fishery = new Fishery(this); deeps = new Deeps(this); folk = new Reefborn(this);
+  quiet = false; fishery = new Fishery(this); deeps = new Deeps(this); folk = new Reefborn(this); tales = new Tales(this);
   constructor() { this.env.almanac = this.r.int(1, 99999); }
   get mine() { return this.ships.find((s) => s.team === 0); }
   id() { return this.nid++; }
@@ -45,11 +46,11 @@ export class Sim {
   leave(id: number) { const p = this.players.get(id); if (!p) return; for (const i of this.items) if (i.holder === id) this.dropAt(i, p.x, p.y, p.z, p.space); this.players.delete(id); this.fishery.leave(id); }
   /** Player position in world space. */
   wpos(p: { x: number; y: number; z: number; space: number }, o: THREE.Vector3) { const s = p.space ? this.ships.find((q) => q.id === p.space) : undefined; return s ? toWorld(s, p.x, p.y, p.z, o) : o.set(p.x, p.y, p.z); }
-  private alive() { return [...this.players.values()].filter((p) => !p.dead); }
+  alive() { return [...this.players.values()].filter((p) => !p.dead); }
 
   // ───────────────────────── actions from players ─────────────────────────
   act(pid: number, a: Act) {
-    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a) || this.deeps.act(p, a) || this.folk.act(p, a)) return; const n = (i: number) => +a[i];
+    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a) || this.deeps.act(p, a) || this.folk.act(p, a) || this.tales.act(p, a)) return; const n = (i: number) => +a[i];
     switch (a[0]) {
       case 'wheel': if (s) s.wheel = clamp(n(1), -1, 1); break;
       case 'sail': if (s) { s.sailT = clamp(n(1), 0, 1); } break;
@@ -132,25 +133,25 @@ export class Sim {
   private room(p: { x: number; z: number }) { return Math.max(0, 2 + this.players.size - this.mobs.filter((m) => m.type === 'd' && !m.space && isNear(m, p, 110)).length); }
   /** Attackers take turns: true if this one may strike now. */
   private turn(id: number) { const t = this.env.t, gap = this.players.size > 1 ? 0.6 : 1.1; if (t - (this.struck.get(id) ?? -9) < gap) return false; this.struck.set(id, t); return true; }
-  private ambush(x: number, z: number, n: number, d: number, o: Partial<Mob> = {}) { for (let i = 0; i < n; i++) for (let t = 0; t < 12; t++) { const a = this.r.range(0, TAU), q = d + this.r.range(-3, 3), mx = x + Math.cos(a) * q, mz = z + Math.sin(a) * q, g = ground(mx, mz); if (g < 0.8 || g > 40) continue; this.mob('d', mx, mz, this.r.chance(0.25) ? 3 : this.r.int(0, 2), { st: 'rise', home: { x, z, r: 45 }, ...o }); break; } }
+  ambush(x: number, z: number, n: number, d: number, o: Partial<Mob> = {}) { for (let i = 0; i < n; i++) for (let t = 0; t < 12; t++) { const a = this.r.range(0, TAU), q = d + this.r.range(-3, 3), mx = x + Math.cos(a) * q, mz = z + Math.sin(a) * q, g = ground(mx, mz); if (g < 0.8 || g > 40) continue; this.mob('d', mx, mz, this.r.chance(0.25) ? 3 : this.r.int(0, 2), { st: 'rise', home: { x, z, r: 45 }, ...o }); break; } }
   private ring(site: number, b: number, pid: number) { const key = site * 100; if (this.bell[2] === -site - 1) { this.ev('toast', pid, 'The choir has already sung today.'); return; } this.ev('sfx', 'bell' + b, DIVES[site].x, -12, DIVES[site].z); const order = [0, 2, 1]; const at = this.bell[0] === key ? this.bell[1] : 0; if (order[at] === b) { this.bell = [key, at + 1, 0]; if (at === 2) { this.bell = [0, 0, -site - 1]; const d = DIVES[site]; this.spawnItem('chest4', d.x + 2.5, d.floor + 2, d.z + 2.5, 0); this.spawnItem('idol', d.x - 2.5, d.floor + 2, d.z + 2, 0); this.ev('banner', 'The choir answers', 'Something rises from the floor'); } } else { this.bell = [key, order[0] === b ? 1 : 0, 0]; if (at) this.ev('toast', pid, 'The note dies. Start the tune again.'); } }
 
   // ───────────────────────── stepping ─────────────────────────
   step(dt: number) {
-    const e = this.env; e.t += dt; e.day = (e.day + dt / 960) % 1; this.weather(dt); this.stepBalls(dt);
-    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt);
+    const e = this.env; e.t += dt; e.day = (e.day + (dt / 960) * this.tales.clock) % 1; this.weather(dt); this.stepBalls(dt);
+    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt); this.tales.step(dt);
     for (const i of this.items) if (i.space && !i.holder) this.slide(i, dt);
     for (const i of [...this.items]) { if (i.fl) { const k = dt * 0.25; i.x += Math.sin(i.id + e.t * 0.1) * k; i.z += Math.cos(i.id + e.t * 0.13) * k; if (ground(i.x, i.z) > -0.3) { i.fl = false; i.y = ground(i.x, i.z) + 0.28; } } if (i.fuse > 0) { i.fuse -= dt; if (i.fuse <= 0) { this.items.splice(this.items.indexOf(i), 1); const h = i.holder ? this.players.get(i.holder) : null; if (h) { h.carry = 0; this.ev('give', h.id, 0, ''); this.wpos(h, V); } else this.wpos(i, V); this.blast(V.x, V.y + (i.fl ? waveHeight(V.x, V.z, e.t) : 0), V.z, 8, 95, 0, true); } } }
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();
   }
   private weather(dt: number) {
-    const e = this.env, r = this.r; e.wind += (Math.sin(e.t * 0.011) * 0.5 + Math.sin(e.t * 0.037) * 0.5) * 0.012 * dt * 1.5; e.windF = 0.75 + Math.sin(e.t * 0.02) * 0.2; this.stormT -= dt; if (this.stormT < 0) { if (e.storm > 0) { e.storm = Math.max(0, e.storm - dt * 0.08); if (!e.storm) this.stormT = r.range(200, 380); } else { this.brew(); e.storm = 0.001; this.stormT = r.range(260, 420); } } else if (e.storm > 0) { e.storm = Math.min(1, e.storm + dt * 0.045); e.sx += (fx(e.wind) * 2.2 - e.sx * 0.0016) * dt; e.sz += (fz(e.wind) * 2.2 - e.sz * 0.0016) * dt; }
+    const e = this.env, r = this.r; e.wind += (Math.sin(e.t * 0.011) * 0.5 + Math.sin(e.t * 0.037) * 0.5) * 0.012 * dt * 1.5; e.windF = 0.75 + Math.sin(e.t * 0.02) * 0.2; if (this.tales.storm) { e.storm = Math.min(1, e.storm + dt * 0.05); this.stormT = 5; } else this.stormT -= dt; if (this.stormT < 0) { if (e.storm > 0) { e.storm = Math.max(0, e.storm - dt * 0.08); if (!e.storm) this.stormT = r.range(200, 380); } else { this.brew(); e.storm = 0.001; this.stormT = r.range(260, 420); } } else if (e.storm > 0) { e.storm = Math.min(1, e.storm + dt * 0.045); e.sx += (fx(e.wind) * 2.2 - e.sx * 0.0016) * dt; e.sz += (fz(e.wind) * 2.2 - e.sz * 0.0016) * dt; }
     this.fogT -= dt; if (this.fogT < 0) this.fogT = 420; e.fog = smooth(0, 25, this.fogT) * smooth(95, 65, this.fogT) * 0.8; setStorm(e); if (e.storm > 0.6 && r.chance(dt * 0.22)) { const a = r.range(0, TAU), d = r.range(20, 200); this.ev('bolt', e.sx + Math.cos(a) * d, e.sz + Math.sin(a) * d); }
   }
   /** A storm starts over open water, where the waves have room to grow. */
   private brew() {
     const e = this.env, r = this.r; let best = -1;
-    for (let k = 0; k < 40; k++) { const a = r.range(0, TAU), d = r.range(300, 900), x = Math.cos(a) * d, z = Math.sin(a) * d; let o = r.range(0, 0.12); for (let i = 0; i < 12; i++) { const b = i * 2.4, q = 60 + i * 20; o += openAt(x + Math.cos(b) * q, z + Math.sin(b) * q) / 12; } if (o > best) { best = o; e.sx = x; e.sz = z; } }
+    for (let k = 0; k < 70; k++) { const a = r.range(0, TAU), d = r.range(300, 900), x = Math.cos(a) * d, z = Math.sin(a) * d; let o = r.range(0, 0.12); for (let i = 0; i < 12; i++) { const b = i * 2.4, q = 60 + i * 20; o += openAt(x + Math.cos(b) * q, z + Math.sin(b) * q) / 12; } if (o > best) { best = o; e.sx = x; e.sz = z; } }
   }
   private broachT = 0;
   /** A big wave from the side pushes the ship round, lays her over and comes across the rail. Bow or stern to the sea is the safe way. */
@@ -249,7 +250,7 @@ export class Sim {
     // bounty crews wait for you to land
     const v = this.voyage; if (v && !v.done && v.kind === 'bounty' && !this.mobs.some((m) => m.voy === v.id) && this.alive().some((p) => isNear(this.wp(p), v, v.r + 30))) { const n = 3 + Math.min(3, v.tier) + this.players.size; this.ambush(v.x, v.z, n, 6, { voy: v.id, st: 'go' }); const b = this.mob('d', v.x, v.z, 4, { voy: v.id, name: v.boss, mhp: 170 + v.tier * 40 + this.players.size * 45, home: { x: v.x, z: v.z, r: 9 } }); this.ev('toast', 0, `${b.name} is here.`); }
     if (v && v.kind === 'hunt') { const q = this.ships.find((k) => this.ai.get(k.id)?.hunt === v.id); if (q) { v.x = q.x; v.z = q.z; } } if (v && v.kind === 'dive' && !v.done) { /* relics lost to the deep come back */ }
-    this.bottleT -= dt; if (this.bottleT < 0) { this.bottleT = 60; if (this.items.filter((i) => i.k === 'bottle').length < 7) { const i = r.pick(islands.filter((q) => q.type !== 'haven' && q.type !== 'fort')); for (let t = 0; t < 60; t++) { const a = r.range(0, TAU), d = i.r * r.range(0.6, 1.2), x = i.x + Math.cos(a) * d, z = i.z + Math.sin(a) * d, y = ground(x, z); if (y > 0.7 && y < 1.9) { this.spawnItem('bottle', x, y, z, 0); break; } } } } this.flotT -= dt; if (this.flotT < 0) { this.flotT = 50; this.items = this.items.filter((i) => i.holder || i.space || i.voy || isNear(i, s, 650) || i.k === 'bottle'); if (s.v > 3 && !safe) { const a = s.yaw + r.range(-0.5, 0.5), x = s.x + fx(a) * 180, z = s.z + fz(a) * 180; if (ground(x, z) < -6) for (let k = 0; k < r.int(1, 3); k++) this.spawnItem(r.pick(['crate', 'keg', 'chest0', 'bottle', 'crate']), x + r.range(-5, 5), 0, z + r.range(-5, 5), 0); } } this.forts(dt);
+    this.bottleT -= dt; if (this.bottleT < 0) { this.bottleT = 60; if (this.items.filter((i) => i.k === 'bottle').length < 7) { const i = r.pick(islands.filter((q) => q.type !== 'haven' && q.type !== 'fort' && !q.hidden)); for (let t = 0; t < 60; t++) { const a = r.range(0, TAU), d = i.r * r.range(0.6, 1.2), x = i.x + Math.cos(a) * d, z = i.z + Math.sin(a) * d, y = ground(x, z); if (y > 0.7 && y < 1.9) { this.spawnItem('bottle', x, y, z, 0); break; } } } } this.flotT -= dt; if (this.flotT < 0) { this.flotT = 50; this.items = this.items.filter((i) => i.holder || i.space || i.voy || isNear(i, s, 650) || i.k === 'bottle'); if (s.v > 3 && !safe) { const a = s.yaw + r.range(-0.5, 0.5), x = s.x + fx(a) * 180, z = s.z + fz(a) * 180; if (ground(x, z) < -6) for (let k = 0; k < r.int(1, 3); k++) this.spawnItem(r.pick(['crate', 'keg', 'chest0', 'bottle', 'crate']), x + r.range(-5, 5), 0, z + r.range(-5, 5), 0); } } this.forts(dt);
   }
   private megaDone = 0;
   private wp(p: PlayerS) { const o = this.wpos(p, W); return { x: o.x, z: o.z }; }

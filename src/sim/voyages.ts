@@ -6,7 +6,7 @@ import type { Fac, Voyage } from './types';
 const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const BOSSES = ['Hollow Perrin', 'Barnacle Joan', 'Captain Splinter', 'The Knotted Man', 'Old Mother Flotsam', 'Driftwood Silas', 'Creaking Meg', 'The Admiral of Weeds', 'Tarbelly Finch', 'Nine-Nail Norah'];
 const SHIPNAMES = ['the Rotten Lullaby', 'the Widow Ash', "the Gravedigger's Joke", 'the Long Sigh', 'the Hungry Candle'];
-const pickIsl = (r: Rng, near: { x: number; z: number }, f: (i: Island) => boolean) => { const c = islands.filter(f).map((i) => ({ i, d: Math.hypot(i.x - near.x, i.z - near.z) })).sort((a, b) => a.d - b.d).slice(0, 7); return r.pick(c).i; };
+const pickIsl = (r: Rng, near: { x: number; z: number }, f: (i: Island) => boolean) => { const c = islands.filter((i) => !i.hidden && f(i)).map((i) => ({ i, d: Math.hypot(i.x - near.x, i.z - near.z) })).sort((a, b) => a.d - b.d).slice(0, 7); return r.pick(c).i; };
 /** Three contracts from each faction, reshuffled through the day. */
 export function offers(haven: Island, seed: number, lv: Record<Fac, number>): Voyage[] {
   const r = new Rng(haven.id * 977 + seed * 131 + 7), out: Voyage[] = []; const base = (o: Partial<Voyage>): Voyage => ({ id: 0, kind: 'xmap', fac: 'map', title: '', text: '', isl: -1, pts: [], need: 1, got: 0, tier: 0, x: 0, z: 0, r: 150, done: false, where: '', ...o }); const wild = (i: Island) => i.type !== 'haven' && i.type !== 'fort';

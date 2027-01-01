@@ -5,6 +5,7 @@ import type { Game } from '../game';
 import type { Ev, Mob } from '../sim/types';
 import { FOLK, clearWay, folkHomes } from '../world/folk';
 import { deeps } from '../world/deep';
+import { SPARK } from '../world/tales';
 import { I } from '../ui/icons';
 import { el, esc } from '../ui/dom';
 
@@ -46,6 +47,7 @@ export class Friends {
     if (w?.want === 'calm') { this.favour(m.v); return; }
     const b = M.card('folk', F.name, F.title, 'n', true), say = el(`<p class="say">“${esc(w ? w.ask : F.talk[Math.floor(Math.random() * F.talk.length)])}”</p>`), s = el('<div class="stack" style="width:100%"></div>'), go = (f: () => void) => () => { M.close(); f(); }; let k = Math.floor(Math.random() * F.talk.length);
     b.append(say); if (w) b.append(el(`<p class="wish">${I.heart}<span>${esc(F.name)} would like ${esc(w.short)}.</span></p>`)); else b.append(el(`<p class="wish">${I.star}<span><b>${esc(F.boon.name)}.</b> ${esc(F.boon.text)}</span></p>`));
+    if (m.v === 2 && g.tale.k === SPARK) s.append(M.btn('Ask about the ninth lamp', 'fire', go(() => g.tale.ask(m)), 'p'));
     s.append(M.btn('Show me something that shines', 'chest', go(() => this.follow(m)), 'p')); if (m.v === 2) s.append(M.btn('Sing for me', 'bell', go(() => { this.heard = 0; g.act(['folk', m.id, 'sing']); })));
     if (/pearl/.test(g.player.carryK)) s.append(M.btn('Sell the pearl, for a good price', 'coin', go(() => { g.act(['folk', m.id, 'sell']); })));
     s.append(M.btn('Tell me something', 'talk', () => { k = (k + 1) % F.talk.length; say.textContent = `“${F.talk[k]}”`; sound.play('mer', m.x, m.y, m.z, 0.7); }), M.btn('Farewell', 'wave', go(() => this.say(m.v, F.bye)))); b.append(s);

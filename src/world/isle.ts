@@ -3,6 +3,7 @@ import type { Island, Palette, PropType, Solid } from './world';
 import { BLOSSOM } from './isles/blossom';
 import { FIRE } from './isles/fire';
 import { GREEN } from './isles/green';
+import { NINTH } from './isles/ninth';
 import { SHALLOWS } from './isles/shallows';
 import { STONE } from './isles/stone';
 
@@ -17,7 +18,7 @@ export interface Isle {
   /** One line under the name when you arrive. */ line: string;
   /** Change the ground: `x`, `z` are metres from the middle of the island, `h` the height so far; return the new height. Runs for every corner, before anything is placed. */
   shape?(x: number, z: number, h: number, i: Island): number;
-  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood;
+  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean;
   /** Place sites, sights, spots and secrets, before plants and rocks grow around them. */
   build?(i: Island, t: Tools): void;
 }
@@ -62,7 +63,7 @@ export interface Tools {
 }
 export const ISLES: Record<string, Isle> = {};
 /** Called once, before the islands are made. */
-export function loadIsles() { Object.assign(ISLES, GREEN, BLOSSOM, FIRE, SHALLOWS, STONE); }
+export function loadIsles() { Object.assign(ISLES, GREEN, BLOSSOM, FIRE, SHALLOWS, STONE, NINTH); }
 
 // ── helpers for `shape` ──
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

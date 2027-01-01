@@ -5,6 +5,7 @@ import { BLOSSOM_ART } from './blossom';
 import { FIRE_ART } from './fire';
 import { GREEN_ART } from './green';
 import { IsleArt, Kit } from './kit';
+import { NINTH_ART } from './ninth';
 import { SHALLOWS_ART } from './shallows';
 import { STONE_ART } from './stone';
 
@@ -14,7 +15,7 @@ const drop = (k: Kit) => { k.group.traverse((o) => { const m = o as THREE.Mesh; 
 /** The places that make each island itself: built when you come near, put away when you leave. */
 export class Isles implements Scenery {
   group = new THREE.Group(); private at = islands.map((): Shown => ({ far: null, near: null, work: null, live: null, ready: false })); private tier = 2;
-  constructor() { Object.assign(ART, GREEN_ART, BLOSSOM_ART, FIRE_ART, SHALLOWS_ART, STONE_ART); }
+  constructor() { Object.assign(ART, GREEN_ART, BLOSSOM_ART, FIRE_ART, SHALLOWS_ART, STONE_ART, NINTH_ART); }
   setTier(t: number) { if (t === this.tier) return; this.tier = t; for (const s of this.at) { if (s.far) drop(s.far); if (s.near) drop(s.near); Object.assign(s, { far: null, near: null, work: null, live: null, ready: false }); } }
   update(c: Ctx) {
     let busy = false; for (let k = 0; k < islands.length; k++) {
