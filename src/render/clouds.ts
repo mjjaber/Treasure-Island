@@ -128,19 +128,21 @@ export interface CloudMood { /** swelling of the fair-weather clouds: 0.6 few, 1
 export class CloudMap {
   private vol: THREE.WebGL3DRenderTarget | null = null; private plan: THREE.WebGLRenderTarget | null = null;
   private keys: Key[] = []; private q = QUALITY[2]; private done = 0; private clock = 0; /** set to paint the whole sky at once in the next frame */ fresh = false;
-  private scene = new THREE.Scene(); private cam = new THREE.Camera(); private quad: THREE.Mesh; private march: THREE.ShaderMaterial;
+  private scene = new THREE.Scene(); private cam = new THREE.Camera(); private quad: THREE.Mesh; private march: THREE.ShaderMaterial; private marches: THREE.ShaderMaterial[] = []; /** the size and care the next picture of the sky is painted with */ private next: (typeof QUALITY)[0] | null = null;
   constructor() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.quad = new THREE.Mesh(g); this.quad.frustumCulled = false; this.scene.add(this.quad);
-    this.march = new THREE.ShaderMaterial({ uniforms: { uVol: { value: null }, uPlan: { value: null }, uAt: { value: new THREE.Vector2() }, uL: { value: new THREE.Vector3() }, uMood: { value: new THREE.Vector4() }, uCell: { value: new THREE.Vector4() }, uGrow: { value: new THREE.Vector2() } }, vertexShader: QUAD, fragmentShader: MARCH_FRAG, depthTest: false, depthWrite: false, defines: { STRIDES: 44, STEPS: 110, LSTEPS: 5 } });
+    const uniforms = { uVol: { value: null }, uPlan: { value: null }, uAt: { value: new THREE.Vector2() }, uL: { value: new THREE.Vector3() }, uMood: { value: new THREE.Vector4() }, uCell: { value: new THREE.Vector4() }, uGrow: { value: new THREE.Vector2() } };
+    this.marches = QUALITY.map((q) => new THREE.ShaderMaterial({ uniforms, vertexShader: QUAD, fragmentShader: MARCH_FRAG, depthTest: false, depthWrite: false, defines: { STRIDES: q.strides, STEPS: q.steps, LSTEPS: q.sun } })); this.march = this.marches[2];
   }
+  /** The sky that is up stays as it is: the next picture of it is painted at the new size, and they melt into each other. */
   setTier(tier: number, r: THREE.WebGLRenderer) {
     if (!this.vol) this.bakeNoise(r);
-    const q = QUALITY[tier]; if (this.keys.length && q === this.q) return; this.q = q;
-    for (const k of this.keys) k.rt.dispose();
-    this.keys = [0, 1, 2].map(() => ({ rt: new THREE.WebGLRenderTarget(q.w, q.h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), x: 0, z: 0 }));
-    this.march.defines.STRIDES = q.strides; this.march.defines.STEPS = q.steps; this.march.defines.LSTEPS = q.sun; this.march.needsUpdate = true; this.fresh = true;
+    this.next = QUALITY[tier]; if (this.keys.length) return; this.q = this.next; this.keys = [0, 1, 2].map(() => ({ rt: this.sheet(), x: 0, z: 0 })); this.fresh = true;
   }
+  /** Compile the painter for another level. */
+  ahead(tier: number, r: THREE.WebGLRenderer) { const was = this.quad.material; this.quad.material = this.marches[tier]; r.compile(this.scene, this.cam); this.quad.material = was; }
+  private sheet() { return new THREE.WebGLRenderTarget(this.q.w, this.q.h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }); }
   /** Noise that never changes, painted once by the graphics card. */
   private bakeNoise(r: THREE.WebGLRenderer) {
     const N = 64, vol = (this.vol = new THREE.WebGL3DRenderTarget(N, N, N, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping })); vol.texture.wrapR = THREE.RepeatWrapping;
@@ -152,6 +154,7 @@ export class CloudMap {
   }
   /** Freeze the sky as it is now: the next key is painted from this moment. */
   private begin(k: Key, x: number, z: number, t: number, m: CloudMood) {
+    if (this.next) { this.q = this.next; this.march = this.marches[QUALITY.indexOf(this.q)]; this.next = null; } if (k.rt.width !== this.q.w) { k.rt.dispose(); k.rt = this.sheet(); }
     const u = this.march.uniforms, w = (v: number) => ((v % CLOUD_TILE) + CLOUD_TILE) % CLOUD_TILE; k.x = x; k.z = z; u.uAt.value.set(w(x), w(z));
     u.uL.value.copy(m.light); if (u.uL.value.y < 0.1) { u.uL.value.y = 0.1; } u.uL.value.normalize();
     // billows rise slowly through the clouds, and whole clouds swell and shrink
@@ -168,9 +171,9 @@ export class CloudMap {
    * x, z: where the camera is over the moving cloud layer (its position minus the drift), not wrapped.
    */
   update(r: THREE.WebGLRenderer, x: number, z: number, t: number, dt: number, m: CloudMood) {
-    const K = this.keys; if (!K.length) return; const n = this.q.strips;
+    const K = this.keys; if (!K.length) return; let n = this.q.strips;
     // a leap in time needs a whole new sky at once; otherwise paint a strip per frame
-    if (this.fresh) { this.fresh = false; this.begin(K[0], x, z, t, m); for (let i = 0; i < n; i += 16) this.paint(r, K[0], i, Math.min(n, i + 16)); const o = K[1]; K[1] = K[0]; K[0] = o; this.copyKey = true; this.done = 0; this.clock = 0; this.begin(K[2], x, z, t, m); }
+    if (this.fresh) { this.fresh = false; this.begin(K[0], x, z, t, m); n = this.q.strips; for (let i = 0; i < n; i += 16) this.paint(r, K[0], i, Math.min(n, i + 16)); const o = K[1]; K[1] = K[0]; K[0] = o; this.copyKey = true; this.done = 0; this.clock = 0; this.begin(K[2], x, z, t, m); }
     else {
       this.clock += Math.min(dt, 0.1); const want = Math.min(n, Math.floor((this.clock / this.q.every) * n)), to = Math.min(want, this.done + 6);
       if (to > this.done) { this.paint(r, K[2], this.done, to); this.done = to; }

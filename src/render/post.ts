@@ -40,8 +40,11 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   c=pow(c,vec3(.4545)); c=mix(c,c*c*(3.-2.*c),.16); c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.; gl_FragColor=vec4(c,1.); }`, { tB: { value: null }, tR: { value: null }, uGr: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector3() }, uFogP: G.uFogP, uNight: G.uNight });
   }
   private size: [number, number] = [0, 0];
+  private finish(o: PostOpt) { const d = this.mOut.defines; if (o.msaa) delete d.FXAA; else d.FXAA = '1'; if (o.rays) d.RAYS = '1'; else delete d.RAYS; this.mOut.needsUpdate = true; }
+  /** Compile the finishing passes as they will be with other settings. */
+  ahead(o: PostOpt) { const was = this.quad.material; this.finish(o); for (const m of [this.mBright, this.mDown, this.mUp, this.mOut, ...(o.rays ? [this.mRays] : [])]) { this.quad.material = m; this.r.compile(this.scene, this.cam); } this.finish(this.opt); this.quad.material = was; }
   configure(on: boolean, o: PostOpt) {
-    this.on = on; const same = o.shadow === this.opt.shadow; this.opt = o; const d = this.mOut.defines; if (o.msaa) delete d.FXAA; else d.FXAA = '1'; if (o.rays) d.RAYS = '1'; else delete d.RAYS; this.mOut.needsUpdate = true;
+    this.on = on; const same = o.shadow === this.opt.shadow; this.opt = o; this.finish(o);
     if (!on || !same || !o.shadow) { this.shadow?.depthTexture?.dispose(); this.shadow?.dispose(); this.shadow = null; G.uShP.value.y = 0; }
     if (on && o.shadow && !this.shadow) { const t = (this.shadow = new THREE.WebGLRenderTarget(o.shadow, o.shadow, { depthBuffer: true, generateMipmaps: false })); const z = new THREE.DepthTexture(o.shadow, o.shadow, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; t.depthTexture = z; G.uShadow.value = z; }
     if (!this.shadow && !G.uShadow.value) { const z = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; G.uShadow.value = z; }

@@ -38,9 +38,11 @@ vec2 surf(float l,vec2 u){
   { vec2 q=u*vec2(6.,6.); q.y+=.0; q.x+=.5*mod(floor(q.y),2.); vec2 i=floor(q),f=fract(q); i.x=mod(i.x,6.); float id=h1(i+5.); float r=length(vec2(f.x-.5,(f.y-.35)*.8)); float h=smoothstep(.62,.5,r)*(1.-f.y*.6); return vec2(.26+h*.24+(id-.5)*.14+(fb(u,12.)-.5)*.1,h); }
 }
 void main(){ vec2 u=vU,e=vec2(1./uN,0.); vec2 a=surf(uL,u); float hx=surf(uL,fract(u+e.xy)).y-surf(uL,fract(u-e.xy+1.)).y, hy=surf(uL,fract(u+e.yx)).y-surf(uL,fract(u-e.yx+1.)).y; vec2 n=clamp(-vec2(hx,hy)*uN*.016,-1.,1.); gl_FragColor=vec4(a.x,a.y,n*.5+.5); }`;
-export function makeSurf(r: THREE.WebGLRenderer, size: number) {
+export function makeSurf(r: THREE.WebGLRenderer, size: number) { const g = paintSurf(r, size); for (;;) { const s = g.next(); if (s.done) return s.value; } }
+/** The same in steps, one layer at a time. */
+export function* paintSurf(r: THREE.WebGLRenderer, size: number): Generator<void, THREE.Texture> {
   const N = 16, rt = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, r.capabilities.getMaxAnisotropy()) });
   const m = new THREE.ShaderMaterial({ uniforms: { uL: { value: 0 }, uN: { value: size } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: FRAG });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const q = new THREE.Mesh(g, m); q.frustumCulled = false; const sc = new THREE.Scene(), cam = new THREE.Camera(); sc.add(q);
-  for (let i = 0; i < N; i++) { m.uniforms.uL.value = i; rt.texture.generateMipmaps = i === N - 1; r.setRenderTarget(rt, i); r.render(sc, cam); } r.setRenderTarget(null); g.dispose(); m.dispose(); return rt.texture;
+  let i = 0; r.compile(sc, cam); try { for (; i < N; i++) { yield; m.uniforms.uL.value = i; rt.texture.generateMipmaps = i === N - 1; r.setRenderTarget(rt, i); r.render(sc, cam); r.setRenderTarget(null); } return rt.texture; } finally { g.dispose(); m.dispose(); if (i < N) rt.dispose(); }
 }

@@ -53,6 +53,7 @@ export class Reef implements Scenery {
     for (const [k, b] of this.batch) b.mesh.castShadow = this.casts(k);
     const g = this.batch.get('grass'); if (g && (tier > 0) !== (this.lush > 0)) { g.mesh.geometry.dispose(); g.mesh.geometry = tier ? grassGeo(20) : grassGeo(9, 2.6); } this.lush = tier;
   }
+  /** Models still to be made. */ get busy() { return this.todo.length > 0; }
   private casts(k: Key) { return this.tier > 0 && CAST.has(k); }
   private make(k: Key) {
     const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? (this.tier ? grassGeo(20) : grassGeo(9, 2.6)) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'weed' || k === 'fFan' ? M.lace : M.solid;
