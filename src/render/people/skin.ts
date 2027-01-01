@@ -7,11 +7,14 @@ import { PAGES } from './pages';
  * each corner names four colours of the wearer's palette, and the paint page says how much of each is at a pixel.
  * Every palette colour also carries what it is made of (see FEEL).
  */
-export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow'] as const;
+export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow',
+  // the Reefborn (src/render/mer)
+  'scale', 'belly', 'dapple', 'fin', 'rim', 'hair2', 'pearl', 'coral', 'kelp', 'kelp2', 'cord', 'nacre', 'gold', 'silk', 'net', 'knit', 'knit2', 'shell'] as const;
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0],
+  /* shimmering: the third number below 0 says how strongly (only understood by src/render/mer/surface.ts) */ scale: [0.5, 0, -1, 0], nacre: [0.46, 0, -0.8, 0], fin: [0.4, 0, -0.6, 0], sheen: [0.45, 0, -0.35, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
 
@@ -27,7 +30,7 @@ const WVERT = 'vTg=vec4(normalize(mat3(M)*tgo),tang.w);';
 
 const HEAD_F = /* glsl */ `
 uniform highp sampler2DArray uRelief,uPaint; uniform vec4 uPal[NPAL],uMat[NPAL]; uniform vec4 uFace; varying vec4 vTg; varying vec2 vUv; flat varying vec4 vSl; varying vec3 vIn;
-vec4 feel; vec4 mixW; float eyeK; vec3 strand;
+vec4 feel; vec4 mixW; float eyeK; vec3 strand; /* as painted: gloss, shade */ vec2 raw=vec2(.5,1.);
 /** Iris, pupil and white of an eye, seen through a clear dome. */
 vec3 eyeball(vec2 e,vec3 v,vec3 iris,vec3 white,out float wet){
   vec2 q=e; float r0=length(e); if(r0<.56) q-=v.xy/max(v.z,.35)*.2*(1.-r0*r0*3.1); float r=length(q)*1.96,a=atan(q.y,q.x); // look into the depth of the iris
@@ -39,7 +42,7 @@ vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
   vec3 V=normalize(uCam-wp); float gl=clamp(feel.x+wetness,0.,1.),metal=feel.y,fuzz=feel.z,flesh=max(feel.w,0.),hair=smoothstep(-.35,-.8,feel.w),glint=smoothstep(.06,.33,feel.x); float nv=max(dot(n,V),.06+.16*flesh),fr=1.-nv; fr*=fr; // never quite edge-on: dents would mirror the sky
  
   float ga=dot(gn,uSunDir),sl=mix(smoothstep(-.2,.35,ga),1.,smoothstep(.05,.35,ga))*mix(1.,sunLit(wp,gn),smoothstep(.06,.36,ga)),sh=cloudLit(wp.xz)*sl; vec3 sun=uSunCol*sh*1.32; vec3 nn=mix(gn,n,.72); vec3 amb=mix(uAmbGnd,uAmbSky,nn.y*.5+.5)*1.06;
-  if(wp.y<0.){ float d=min(-wp.y,30.); vec3 wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
+  if(wp.y<SEA&&dry<.5){ float d=min(SEA-wp.y,30.); vec3 wa=exp(-d*vec3(.068,.027,.021)); float cf=exp(-d*.06)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.70+cf*caustic(wp)*1.9); amb=amb*mix(wa,vec3(1.),.15)*vec3(.92,1.06,1.16)+uSunCol*wa*vec3(.10,.105,.10)*(1.-.5*n.y); }
   float nl=dot(n,uSunDir),ng=dot(gn,uSunDir); vec3 wr=vec3(.135,.06,.04)*flesh+.04*fuzz; vec3 soft=mix(vec3(nl),vec3(mix(nl,ng,.65),mix(nl,ng,.35),mix(nl,ng,.2)),flesh); vec3 dif=clamp((soft+wr)/(1.+wr),0.,1.); dif.r=min(dif.r,dif.g*1.2+.06); /* blood shows at the edge of a shadow, but never as a red stripe */
   vec3 aoc=mix(vec3(ao),pow(vec3(ao),vec3(.86,1.,1.05)),flesh); vec3 l=amb*aoc+sun*dif*mix(aoc,vec3(1.),.5)+vec3(uFlash); l+=(uAmbSky+uAmbGnd)*(.1+.28*flesh)*max(dot(n,V),0.)*ao; // a little light from where we look, so that faces against the sun can be read
   l+=sun*vec3(1.,.28,.12)*flesh*red*.55*pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),3.)*clamp(.6-ng,0.,1.); // ears and nostrils glow against the sun
@@ -58,11 +61,11 @@ vec3 eyeLit(vec3 wp,vec3 n,vec3 gn,vec3 alb,float ao){
   for(int i=0;i<NL;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d),r=uLp[i].w,at=clamp(1.-q/(r*r),0.,1.); if(at>0.) c+=uLc[i]*at*at*pow(max(dot(n,normalize(V+d/sqrt(q+.01))),0.),220.)*2.5; } return c; }`;
 
 const FRAG = /* glsl */ `
-  eyeK=step(.5,vIn.y); float red=0.; {
+  eyeK=step(.5,vIn.y)*step(vIn.y,1.5); float red=0.; {
   vec3 pg=vec3(vUv,vIn.x); vec3 T=normalize(vTg.xyz-gn*dot(gn,vTg.xyz)),B=cross(gn,T)*vTg.w; ivec4 sl=ivec4(vSl+.5);
   if(eyeK>.5){ vec2 e=vUv*2.-1.; vec3 V=normalize(uCam-vW); float wet; alb=eyeball(e,vec3(dot(V,T),dot(V,B),dot(V,gn)),uPal[sl.y].rgb,uPal[sl.x].rgb,wet); ao=vIn.z*(1.-.5*smoothstep(-.12,.62,e.y+.16*e.x*e.x)); n=gn; }
   else {
-    vec4 pt=texture(uPaint,pg),rl=texture(uRelief,pg); mixW=vec4(max(0.,1.-pt.r-pt.g-pt.b),pt.rgb); mixW/=dot(mixW,vec4(1.)); float sd=pt.a*2.;
+    vec4 pt=texture(uPaint,pg),rl=texture(uRelief,pg); mixW=vec4(max(0.,1.-pt.r-pt.g-pt.b),pt.rgb); mixW/=dot(mixW,vec4(1.)); float sd=pt.a*2.; raw=vec2(rl.a,sd);
     vec4 c0=uPal[sl.x],c1=uPal[sl.y],c2=uPal[sl.z],c3=uPal[sl.w]; vec3 base=c0.rgb*mixW.x+c1.rgb*mixW.y+c2.rgb*mixW.z+c3.rgb*mixW.w; float gw=dot(vec4(c0.a,c1.a,c2.a,c3.a),mixW); feel=uMat[sl.x]*mixW.x+uMat[sl.y]*mixW.y+uMat[sl.z]*mixW.z+uMat[sl.w]*mixW.w; red=mixW.y*step(.5,uMat[sl.y].w);
     vec2 g=(rl.rg*2.-1.)*(feel.w<-.4?.8:1.); feel.x=clamp(feel.x*(.55+1.1*rl.a)+.25*(rl.a-.4)*(feel.x>.2?1.:.4),0.02,1.);
     #ifdef SOFT
@@ -73,12 +76,14 @@ const FRAG = /* glsl */ `
     alb*=vC.rgb;
     #endif
   }
-  if(!gl_FrontFacing){ n=-gn; gn=-gn; ao*=.3; red=0.; feel=vec4(.05,0.,.3,0.); } /* the inside of a cuff, an armhole or a collar: a dark lining, so that no gap ever shows the sky */ }`;
+  if(!gl_FrontFacing&&vIn.y<2.5){ n=-gn; gn=-gn; ao*=.3; red=0.; feel=vec4(.05,0.,.3,0.); } /* the inside of a cuff, an armhole or a collar: a dark lining, so that no gap ever shows the sky */ }`;
 const FLAT = /* glsl */ `
-  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } alb*=sqrt(base)*(gl_FrontFacing?1.:.5); }`;
+  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5&&vIn.y<1.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); raw=vec2(.5,pt.a*2.); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } alb*=sqrt(base)*(gl_FrontFacing?1.:.5); }`;
 
 /** Uniforms of one person: palette, and the face (smile -1..1, brows -1 angry .. 1 worried). */
 export interface Skin { uPal: { value: THREE.Vector4[] }; uMat: { value: THREE.Vector4[] }; uFace: { value: THREE.Vector4 }; }
 export const newSkin = (): Skin => ({ uPal: { value: PALETTE.map(() => new THREE.Vector4(0.5, 0.5, 0.5, 0)) }, uMat: { value: PALETTE.map(() => new THREE.Vector4(0.1, 0, 0, 0)) }, uFace: { value: new THREE.Vector4() } });
 export function dye(s: Skin, d: Partial<Record<Tint, Dye>>) { for (const k of Object.keys(d) as Tint[]) { const q = d[k]!, i = SLOT[k]; s.uPal.value[i].set(q.c.r, q.c.g, q.c.b, q.glow ?? 0); s.uMat.value[i].set(...(FEEL[q.feel] as unknown as [number, number, number, number])); } }
-export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin) { return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length) }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s } as never, vhead: HEAD_V, vert: VERT, wvert: WVERT, fhead: HEAD_F, frag: FRAG, flat: FLAT, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }
+/** GLSL that comes after that of sailors, for people with a surface of their own. */
+export interface Ext { uniforms?: Record<string, { value: unknown }>; vhead?: string; vert?: string; fhead?: string; frag?: string; flat?: string; cut?: string; alpha?: string; }
+export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin, x: Ext = {}) { return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length) }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s, ...x.uniforms } as never, vhead: HEAD_V + (x.vhead ?? ''), vert: VERT + (x.vert ?? ''), wvert: WVERT, fhead: HEAD_F + (x.fhead ?? ''), frag: FRAG + (x.frag ?? ''), flat: FLAT + (x.flat ?? ''), cut: x.cut, alpha: x.alpha, transparent: !!x.alpha, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }

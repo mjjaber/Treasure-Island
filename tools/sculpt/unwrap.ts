@@ -11,7 +11,7 @@ export const flat = (dir: V3, up: V3 = [0, 1, 0], o: Partial<Chart> = {}): Chart
 export const sixWays = (o: Partial<Chart> = {}): Chart[] => [flat([1, 0, 0], [0, 1, 0], o), flat([-1, 0, 0], [0, 1, 0], o), flat([0, 0, -1], [0, 1, 0], o), flat([0, 0, 1], [0, 1, 0], o), flat([0, 1, 0], [0, 0, -1], o), flat([0, -1, 0], [0, 0, -1], o)];
 
 /** A flattened piece: its corners (texels from its own lower left corner) and triangles (numbers of the new mesh). */
-export interface Patch { w: number; h: number; tris: number[]; /** covered cells of CELL texels */ mask: Uint8Array; mw: number; mh: number; }
+export interface Patch { w: number; h: number; tris: number[]; /** covered cells of CELL texels */ mask: Uint8Array; mw: number; mh: number; /** triangles that only borrow this picture */ also?: number[]; }
 export const CELL = 4, PAD = 3;
 export interface Flat { P: Float32Array; N: Float32Array; I: Uint32Array; UV: Float32Array; patches: Patch[]; }
 

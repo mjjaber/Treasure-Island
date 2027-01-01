@@ -1,5 +1,6 @@
 import type { Sdf, V3 } from './kit';
 import { slope } from './mesh';
+import type { Grid } from './grid';
 
 /**
  * What a place on the surface looks like. A part has four colour slots (see `slots` of the part): the first is the
@@ -22,7 +23,8 @@ export interface Part {
   /** other things that throw shade on this part */ near?: Sdf[];
   /** worn on top of other clothes: how far (cm) it is pushed outwards on the middle mesh (a third of it near, twice as much far away), because coarse triangles of two layers would cut through each other */ lift?: number;
   /** parts that hide this one when worn together: triangles deep inside them are dropped */ under?: Record<string, Sdf>;
-  /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball */ kind?: number;
+  /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball; the Reefborn have more, see src/render/mer/surface.ts */ kind?: number;
+  /** made of sheets instead of a distance field, see grid.ts */ grid?: Grid;
 }
 export const blank = (): Paint => ({ b: 0, c: 0, d: 0, shade: 1, gloss: 0, edge: 0, deep: 0 });
 export const field = (p: { layers: Layer[] }): Sdf => { const L = p.layers.map((l) => l.f); return L.length === 1 ? L[0] : (x, y, z) => { let d = L[0](x, y, z); for (let i = 1; i < L.length; i++) { const e = L[i](x, y, z); if (e < d) d = e; } return d; }; };

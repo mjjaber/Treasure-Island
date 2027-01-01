@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAGIC, PartData, readBlock } from './format';
 import sailorUrl from './sailor.bin?url';
+import merUrl from './mer.bin?url';
 
 /**
  * Loads baked people and keeps their texture pages.
@@ -8,7 +9,7 @@ import sailorUrl from './sailor.bin?url';
  * All sets share two texture arrays (relief and paint, one layer per page), so a head from one set, a hat from another and
  * boots from a third are still drawn in one go. Files are only fetched when somebody needs them, after the first screen.
  */
-const FILES: Record<string, string> = { sailor: sailorUrl };
+const FILES: Record<string, string> = { sailor: sailorUrl, mer: merUrl };
 export type SetName = keyof typeof FILES;
 interface Loaded { base: number; pages: number; parts: Map<string, PartData>; pictures: Blob[]; }
 const sets = new Map<string, Loaded>(), asked = new Map<string, Promise<void>>(), waiting = new Set<() => void>(); let pages = 0;

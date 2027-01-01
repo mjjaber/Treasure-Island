@@ -2,16 +2,18 @@ import { compact, crumbs, Mesh, settle, simplify, skin, slope } from './mesh';
 import { blank, edgeAt, field, paintAt, Part } from './part';
 import { Flat, Patch, unwrap } from './unwrap';
 import { V3, clamp, cross, unit } from './kit';
+import { bakeGrid } from './grid';
 
 /** A finished part before it is put on a page. Normals are kept in the modelling pose; pack.ts turns them for the final layout. */
-export interface Baked { name: string; flat: Flat; lod: [Uint32Array, Uint32Array, Uint32Array]; ao: Float32Array; /** per patch: w*h*8 numbers: normal xyz (signed), fine hollows, gloss, b, c, d, shade  (9) and cover */ tex: Int8Array[]; cover: Uint8Array[]; }
+export interface Baked { name: string; flat: Flat; lod: [Uint32Array, Uint32Array, Uint32Array]; ao: Float32Array; /** per patch: w*h*8 numbers: normal xyz (signed), fine hollows, gloss, b, c, d, shade  (9) and cover */ tex: Int8Array[]; cover: Uint8Array[]; /** sheets only (grid.ts): three numbers per corner, and how freely it waves */ bind?: number[]; sway?: number[]; }
 export const CH = 9;
 
 /** How much sky a corner sees: rays over the half ball, marched through the field. Returns 0..1. */
-function open(f: (x: number, y: number, z: number) => number, p: V3, n: V3, far: number) {
+export function open(f: (x: number, y: number, z: number) => number, p: V3, n: V3, far: number) {
   const t = unit(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), b = cross(n, t); let s = 0, w = 0; const M = 22; for (let i = 0; i < M; i++) { const c = 1 - (i + 0.5) / M * 0.94, r = Math.sqrt(1 - c * c), a = i * 2.39996, d: V3 = [n[0] * c + (t[0] * Math.cos(a) + b[0] * Math.sin(a)) * r, n[1] * c + (t[1] * Math.cos(a) + b[1] * Math.sin(a)) * r, n[2] * c + (t[2] * Math.cos(a) + b[2] * Math.sin(a)) * r]; let q = 0.35, k = 1; for (let j = 0; j < 14 && q < far; j++) { const e = f(p[0] + n[0] * 0.08 + d[0] * q, p[1] + n[1] * 0.08 + d[1] * q, p[2] + n[2] * 0.08 + d[2] * q); if (e < 0.03) { k = clamp((q / far) ** 1.2, 0, 1) * 0.8; break; } k = Math.min(k, 0.35 + 1.6 * (e / q)); q += Math.max(0.2, e * 1.05); } s += Math.min(1, k) * c; w += c; } return s / w; }
 
 export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
+  if (p.grid) return bakeGrid(p, log);
   const t0 = Date.now(), f = field(p), near = p.near ?? [], all = near.length ? (x: number, y: number, z: number) => { let d = f(x, y, z); for (const g of near) d = Math.min(d, g(x, y, z)); return d; } : f, say = (s: string) => log(`${p.name}: ${s} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   const dense = crumbs(skin(p.hull ?? f, p.lo, p.hi, p.cell, p.keep), p.loose); say(`${dense.I.length / 3} dense triangles`);
   // simplify in two steps: the first is cheap and only removes what nobody can see

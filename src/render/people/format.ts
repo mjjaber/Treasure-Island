@@ -12,12 +12,12 @@ export const MAGIC = 0x31504c53;
 export const UNIT = 16000, MORPH = 4000;
 export interface PartHead {
   name: string; /** page within the set */ page: number; /** corners used by the near, mid and far mesh: each is the start of the next */ verts: [number, number, number]; /** triangles */ tris: [number, number, number];
-  slots: string[]; mirror?: boolean; morph?: boolean; /** garments that can hide triangles of this part, bit 0 first */ under?: string[]; /** special surface: 1 = eyeball */ kind?: number; /** worn on top: metres the middle mesh is pushed outwards (the far one twice that) */ lift?: number; /** hair: the first axis of the surface follows the strands instead of the picture */ grain?: boolean;
+  slots: string[]; mirror?: boolean; morph?: boolean; /** garments that can hide triangles of this part, bit 0 first */ under?: string[]; /** special surface: 1 = eyeball */ kind?: number; /** worn on top: metres the middle mesh is pushed outwards (the far one twice that) */ lift?: number; /** hair: the first axis of the surface follows the strands instead of the picture */ grain?: boolean; /** waves in the water: one more number per corner */ sway?: boolean;
 }
 export interface SetHead { name: string; pages: number; parts: PartHead[]; }
 export interface PartData extends PartHead {
   /** metres */ pos: Float32Array; nor: Float32Array; /** x y z and the side of the third axis */ tan: Float32Array; uv: Float32Array; /** 0..1 */ ao: Float32Array; /** bone a, bone b, share of b in 1/255 */ bind: Uint8Array;
-  /** smile and brow shapes, metres */ shape: Float32Array | null; index: [Uint16Array, Uint16Array, Uint16Array]; hide: [Uint8Array, Uint8Array, Uint8Array] | null;
+  /** smile and brow shapes, metres */ shape: Float32Array | null; index: [Uint16Array, Uint16Array, Uint16Array]; hide: [Uint8Array, Uint8Array, Uint8Array] | null; /** 0..255 */ wave: Uint8Array | null;
 }
 
 // ───────── numbers to bytes: differences between neighbours, high and low bytes apart, so that deflate finds patterns ─────────
@@ -38,7 +38,7 @@ export function readBlock(b: Uint8Array): { head: SetHead; parts: PartData[] } {
     const v = p.verts[0], f = (a: Int32Array, k: number) => Float32Array.from(a, (x) => x / k), pos = f(r.get(v, 3, true, true), UNIT), o = r.get(v, 2, false, true), nor = new Float32Array(v * 3); for (let i = 0; i < v; i++) ofOct(o[i * 2], o[i * 2 + 1], nor, i * 3);
     const uv = f(r.get(v, 2, true, false), 65535), ao = f(r.get(v, 1, false, false), 255), bind = Uint8Array.from(r.get(v, 3, false, false)), shape = p.morph ? f(r.get(v, 6, false, true), MORPH) : null, index = p.tris.map((t) => r.tris(t)) as PartData['index'], hide = p.under ? (p.tris.map((t) => Uint8Array.from(r.get(t, 1, false, false))) as PartData['hide']) : null;
     let tan: Float32Array; if (p.grain) { const g = r.get(v, 2, false, true); tan = new Float32Array(v * 4); for (let i = 0; i < v; i++) { ofOct(g[i * 2], g[i * 2 + 1], tan, i * 4); tan[i * 4 + 3] = 1; } } else tan = tangents(pos, nor, uv, index[0]);
-    return { ...p, pos, nor, uv, ao, bind, shape, index, hide, tan }; }) };
+    const wave = p.sway ? Uint8Array.from(r.get(v, 1, false, false)) : null; return { ...p, pos, nor, uv, ao, bind, shape, index, hide, tan, wave }; }) };
 }
 /** Direction of the texture's x axis at every corner. The baker and the game must agree on this to the last digit, so both call it on the stored numbers. */
 export function tangents(P: Float32Array, N: Float32Array, U: Float32Array, I: ArrayLike<number>) {

@@ -173,6 +173,8 @@ export interface MatOpt {
   frag?: string;
   /** GLSL that may `discard` (leaf cards). Runs in both looks and in the shadow pass. `vC`, `vT`, `vW` are available. */
   cut?: string;
+  /** GLSL expression for how dense the surface is (with `transparent`). */
+  alpha?: string;
   /** GLSL expression that lights the surface instead of `shade(...)`; may use everything `frag` may. */
   lit?: string;
   /** With side: DoubleSide. Leaves the normals of inner faces to `frag` (gl_FrontFacing). The usual test, which normal points at us, turns smooth outlines inside out. */
@@ -273,14 +275,14 @@ void main(){
     : kind === 'base' ? 'alb*=.88+.24*texture2D(uNoise,vec2(vW.x+vW.z,vW.y*1.7+vW.x*.3)*.23).g;' : ''}
   #endif
   ${o.flat ?? ''}
-  gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),1.);
+  gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),${o.alpha ?? '1.'});
   #else
   float t=uFogP.w; vec3 gn=normalize(vN+vec3(0.,1e-5,0.)); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
   ${kind === 'sail' ? SAIL_ALB : ''}
   ${kind === 'terrain' ? TERRAIN_FRAG : SURFACE_FRAG}
   ${kind === 'sail' ? SAIL_FRAG : ''}
   ${o.frag ?? ''}
-  gl_FragColor=vec4(outc(veil(${o.lit ?? 'shade(vW,n,gn,alb,gloss,ao,trans)'}+em,vW)),1.);
+  gl_FragColor=vec4(outc(veil(${o.lit ?? 'shade(vW,n,gn,alb,gloss,ao,trans)'}+em,vW)),${o.alpha ?? '1.'});
   #endif
   #endif
 }`;
