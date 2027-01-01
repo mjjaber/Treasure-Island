@@ -18,6 +18,9 @@ const CL = 9;
 type Cut = 'coat' | 'vest' | 'jacket';
 export interface Outfit { cut: Cut; main: number; lining: number; trim: number; under: number; shirt: number; stripe: '' | 'navy' | 'red'; pants: number; sash: number; scarf: number; boots: number; }
 /** Every coat colour is also its own cut, so two sailors rarely look alike. */
+/** Dyes for any outfit: the cloth, what it is lined with, and what it is tied with. The first is what the tailor chose. They travel in look[14]. */
+export const DYES: [string, number, number, number][] = [['As sewn', 0, 0, 0], ['Poppy', 0xd8402f, 0xf2c14a, 0x2f7f86], ['Tangerine', 0xf07f2a, 0x2c5f7a, 0xf6e3b4], ['Sunflower', 0xf0bc2c, 0x7a3f86, 0xc8402f], ['Parrot green', 0x4fa83a, 0xf0c04a, 0xd8503a], ['Lagoon', 0x1fa79a, 0xf4906a, 0xf2e6c0], ['Kingfisher', 0x2376c4, 0xf08a3c, 0xf0d488], ['Violet sea', 0x6c48c0, 0x58c8b4, 0xf0c04a], ['Orchid', 0xc84aa8, 0x3a3f7c, 0xa8e0d0], ['Flamingo', 0xf27a92, 0x2f8f8a, 0xfbeed2], ['Sea foam', 0xa4dcc4, 0xd8607a, 0x3a6a88], ['Pearl', 0xf0eadb, 0xc8963c, 0x3a5a8c], ['Squid ink', 0x1f1d2c, 0xa8283c, 0xe0b050]];
+export function dyed(o: Outfit, l: Look): Outfit { const d = DYES[l[14] ?? 0]; if (!d?.[1]) return o; const q = { ...o, main: d[1], lining: d[2] }; if (o.sash) q.sash = d[3]; if (o.scarf) q.scarf = d[3]; if (o.stripe || o.pants === 0xd8ccb0 || l[1] === 10 || l[1] === 11) q.pants = d[1]; return q; }
 export const OUTFITS: Outfit[] = [
   { cut: 'coat', main: COATS[0], lining: 0xc98a3c, trim: BRASS, under: 0xb9853e, shirt: CREAM, stripe: '', pants: 0x5a4c50, sash: 0, scarf: 0, boots: 0x6a452e },
   { cut: 'vest', main: COATS[1], lining: 0x7a2f2a, trim: BRASS, under: 0, shirt: CREAM, stripe: '', pants: 0x42506a, sash: 0xd8a23e, scarf: 0, boots: 0x5a3c2c },
@@ -51,7 +54,7 @@ export function sailor(l: Look, role: Role = ''): Figure {
 
 function model(l: Look, role: Role, q: number, fat: number, sx: number) {
   const g = new Sculpt(q), n = (v: number, m: number) => ((v % m) + m) % m, near = q > 0.7;
-  const o: Outfit = { ...OUTFITS[n(l[1], OUTFITS.length)] }, skin = SKINS[n(l[0], 6)], hair = HAIRS[n(l[2], 6)];
+  const o: Outfit = { ...dyed(OUTFITS[n(l[1], OUTFITS.length)], l) }, skin = SKINS[n(l[0], 6)], hair = HAIRS[n(l[2], 6)];
   if (role === 'shipwright' || role === 'keeper') { o.cut = 'vest'; o.scarf ||= 0; }
   const A: Ctx = { g, near, o, skin, hair, hat: n(l[3], 7), beard: [0, 1, 2, 3, 3, 1, 1][n(l[4], 7)], style: [0, 1, 2, 1, 0, 2][n(l[2], 6)], face: n(l[0] * 2 + l[2] + l[5], 3), fat, sx, role };
   // painted shade: under the chin, between the legs, under the arms and the coat

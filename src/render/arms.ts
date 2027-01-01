@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { AB, FORE, HK, UPPER } from './bones';
 import { hand } from './hand';
-import { loop, Look, OUTFITS, SKINS } from './sailor';
+import { loop, Look, OUTFITS, dyed, SKINS } from './sailor';
 import { Bind, Ring, Sculpt, tone, V3 } from './sculpt';
 
 /**
@@ -13,7 +13,7 @@ const BRASS = 0xdca548, LEATHER = 0x74482c, CL = 14;
 
 /** share: of the corners around every limb; the lowest quality level makes do with fewer. */
 export function armsGeo(l: Look, share = 1): THREE.BufferGeometry {
-  const g = new Sculpt(share), m = (v: number, n: number) => ((v % n) + n) % n, o = OUTFITS[m(l[1], OUTFITS.length)], skin = SKINS[m(l[0], 6)], fat = [0, 1, -0.45, 0.6, -0.2][m(l[5], 5)], k = 1 + (fat > 0 ? 0.1 : fat * 0.16), coat = o.cut !== 'vest';
+  const g = new Sculpt(share), m = (v: number, n: number) => ((v % n) + n) % n, o = dyed(OUTFITS[m(l[1], OUTFITS.length)], l), skin = SKINS[m(l[0], 6)], fat = [0, 1, -0.45, 0.6, -0.2][m(l[5], 5)], k = 1 + (fat > 0 ? 0.1 : fat * 0.16), coat = o.cut !== 'vest';
   for (const s of [-1, 1]) {
     const b = (s > 0 ? AB.n : 0), fo: Bind = [b + AB.fore, b + AB.fore, 0], el = (w: number): Bind => [b + AB.upper, b + AB.fore, w], wr = (w: number): Bind => [b + AB.fore, b + AB.hand, w], R = (y: number, r: number, bd: Bind, rz = r, col?: number): Ring => ({ y, x: r * k, z: rz * k, b: bd, col });
     hand(g, s, 0, 0, 0, HK, skin, { hand: b + AB.hand, fing: b + AB.fing, tip: b + AB.tip, index: b + AB.index, indexTip: b + AB.indexTip, thumb: b + AB.thumb, thumbTip: b + AB.thumbTip }, true);

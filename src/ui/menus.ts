@@ -12,7 +12,8 @@ import { EMBLEMS, HULLS, PROWS, SAILS } from '../render/shipModel';
 import { COATS, HAIRS, HATS, SKINS } from '../render/character';
 import { AT, BEARDS, choose, FACE_LIST, headOf, PATCHES, RINGS, SCARS, STYLES, TATTOOS } from '../render/people/looks';
 import { BUILDS, FITS } from '../render/people/outfits';
-import { OUTFITS } from '../render/sailor';
+import { DYES, OUTFITS } from '../render/sailor';
+import { CLOAKS, hasCloak, WRACK } from '../world/cloaks';
 import { FACS, Fac, level, levelAt, Voyage } from '../sim/types';
 import { offers } from '../sim/voyages';
 import { islands, islandAt, Npc } from '../world/world';
@@ -112,7 +113,10 @@ export class Menus {
         if (title) b.append(el('<span class="lab">Name</span>'), this.nameInput(), el('<div style="height:10px"></div>'));
         else { const has = save.own.tool.includes('scatter'); const t = el(`<article class="it" style="margin-bottom:12px"><b>Scattergun</b><p>Seven balls at once. Short range, large opinion.</p></article>`); t.append(has ? el('<span class="m">Owned. It is in your satchel.</span>') : this.btn('Buy for 500 gold', 'coin', () => this.buy(500, () => { save.own.tool.push('scatter'); g.player.setTool('scatter'); draw(); }), 's p')); b.append(t, el('<span class="lab">Fishing rods</span>'), this.fish.rack(draw)); }
         const r = row('Hat', '<div class="tabs" style="margin-top:5px"></div>'); HATS.forEach((h, k) => { const has = save.own.hat.includes(k); if (!has && title) return; r.append(this.btn(has ? h.name : `${h.name}, ${h.cost}`, '', () => this.buy(has ? 0 : h.cost, () => { if (!has) save.own.hat.push(k); set(3, k); }), 's ' + (save.look[3] === k ? 'on' : ''))); });
-        outfits(); tx('Build', BUILDS.map((q) => q.name), save.look[5], (k) => set(5, k)); if (!title) b.append(el(`<p class="small">You have ${save.gold.toLocaleString('en')} gold. More hats are sold in every haven.</p>`));
+        outfits(); const more = (i: number, k: number) => { for (let q = 12; q < 15; q++) save.look[q] ??= 0; set(i, k); };
+        { const d = row('Dye', '<div class="sws"></div>'); DYES.forEach(([m, a, l], k) => { const q = el(`<button aria-label="${m}" title="${m}" class="${(save.look[14] ?? 0) === k ? 'on' : ''}" style="background:${k ? `linear-gradient(135deg,${hex(a)} 0 62%,${hex(l)} 62%)` : 'repeating-linear-gradient(45deg,#d8c8a4 0 5px,#a98c62 5px 9px)'}"></button>`); q.addEventListener('click', () => more(14, k)); d.append(q); }); }
+        { const r = row('Cloak', '<div class="tabs fits" style="margin-top:5px"></div>'), now = save.look[13] ?? 0, far: string[] = []; CLOAKS.forEach((c, k) => { if (k === WRACK) return; const has = hasCloak(save, k); if (!has && c.how) { far.push(`${c.name}: ${c.how[0].toLowerCase() + c.how.slice(1)}`); return; } if (!has && title) return; const q = this.btn(has ? c.name : `${c.name}, ${c.cost}`, '', () => this.buy(has ? 0 : c.cost, () => { if (!has) save.cloaks.push(k); g.mirrorBack = k ? 7 : 0; more(13, k); }), 's ' + (now === k ? 'on' : '')); if (k) q.prepend(el(`<i style="background:linear-gradient(90deg,${hex(c.c[0])} 0 55%,${hex(c.c[1])} 55% 84%,${hex(c.c[2])} 84%)"></i>`)); r.append(q); }); if (now) b.append(el(`<p class="small">${esc(CLOAKS[now]?.what ?? '')}</p>`)); if (!title && far.length) b.append(el(`<p class="small">${far.map(esc).join('<br>')}</p>`)); }
+        tx('Build', BUILDS.map((q) => q.name), save.look[5], (k) => set(5, k)); if (!title) b.append(el(`<p class="small">You have ${save.gold.toLocaleString('en')} gold. More hats are sold in every haven.</p>`));
       } b.scrollTop = top; }; draw();
   }
   private tavern(n: Npc) {

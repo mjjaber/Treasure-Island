@@ -1,4 +1,4 @@
-import { COATS, Look, OUTFITS } from '../sailor';
+import { COATS, dyed, Look, OUTFITS } from '../sailor';
 import type { Shape } from './assemble';
 
 /**
@@ -30,7 +30,7 @@ export const BUILDS: { name: string; shape: Partial<Shape> }[] = [
   { name: 'Steady', shape: {} }, { name: 'Stout', shape: { fat: 1 } }, { name: 'Lean', shape: { fat: -1 } }, { name: 'Strong', shape: { strong: 1 } }, { name: 'Tall', shape: { fat: -0.35, tall: 1 } },
 ];
 const pick = <T>(a: T[], v: number) => a[((v % a.length) + a.length) % a.length] ?? a[0];
-export const fitOf = (l: Look) => pick(FITS, l[1]), coloursOf = (l: Look) => pick(OUTFITS, l[1]), buildOf = (l: Look) => pick(BUILDS, l[5]).shape;
+export const fitOf = (l: Look) => pick(FITS, l[1]), coloursOf = (l: Look) => dyed(pick(OUTFITS, l[1]), l), buildOf = (l: Look) => pick(BUILDS, l[5]).shape;
 /** Everything somebody wears, hands included. */
 export const wornBy = (l: Look) => { const f = fitOf(l); return ['hand', ...(f.jewels ? ['trinkets'] : []), ...f.wear]; };
 /** The files those parts come from. */

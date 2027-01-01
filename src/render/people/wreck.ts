@@ -27,7 +27,7 @@ export class Wreck {
   private p: Piece[] = []; private t = 0; done = false;
   /** push: the way the last blow went, in the space of the body */
   constructor(readonly ch: Character, push: { x: number; z: number }, private ground: (x: number, z: number) => number = () => 0) {
-    const R = ch.remains, rnd = () => Math.random() * 2 - 1; if (R.whole) { this.done = true; return; } R.ember.uWreck.value.x = 1;
+    const R = ch.remains, rnd = () => Math.random() * 2 - 1; ch.wrap(0); if (R.whole) { this.done = true; return; } R.ember.uWreck.value.x = 1;
     const add = (bones: number[], a: End, b: End, r: number, from: THREE.Matrix4[], held = false) => { const m = a.clone().add(b).multiplyScalar(0.5), out = V(m.x, 0, m.z + 0.02); if (out.lengthSq() > 1e-5) out.normalize(); const k = 0.5 + Math.random() * 0.9, v = V(out.x * k + push.x * (0.5 + m.y * 0.9) + rnd() * 0.35, 0.3 + Math.random() * 1.3 * m.y * 0.7, out.z * k + push.z * (0.5 + m.y * 0.9) + rnd() * 0.35), w = V(rnd(), rnd(), rnd()).multiplyScalar(0.9); this.p.push({ bones, a, b, va: v.clone().add(w), vb: v.clone().sub(w), len: a.distanceTo(b), r, m0: m.clone(), d0: b.clone().sub(a).normalize(), from, wait: 0.05 + Math.random() * 0.16 + (held ? 0.05 : 0), spin: rnd() * 5, roll: 0, held }); };
     for (const g of GROUPS) { const [a, b] = g.ends(R.j), m = R.bones[g.bones[0]]; add(g.bones, a.applyMatrix4(m), b.applyMatrix4(m), g.r, g.bones.map((i) => R.bones[i].clone())); }
     if (R.held) { const m = R.held.matrix; add([], V(0, 0.02, 0.04).applyMatrix4(m), V(0, 0.06, -0.7).applyMatrix4(m), 0.025, [m.clone()], true); }

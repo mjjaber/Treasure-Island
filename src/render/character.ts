@@ -19,6 +19,7 @@ import { personJoints, recipe } from './people/wardrobe';
 import { standIn } from './people/standin';
 import { clamp, damp, hyp, lerp, sat, smooth, wrapPi } from '../core/math';
 
+import { Cloak } from './cloak';
 export { COATS, HAIRS, SKINS } from './sailor';
 export type { Look, Role } from './sailor';
 export const HATS = [{ name: 'Bare head', cost: 0 }, { name: 'Headscarf', cost: 0 }, { name: 'Wool cap', cost: 120 }, { name: 'Straw brim', cost: 200 }, { name: "Captain's hat", cost: 600 }, { name: 'Lantern helm', cost: 1100 }, { name: 'Crab crown', cost: 1800 }];
@@ -98,6 +99,10 @@ export class Character {
     if (this.ghoul) { this.one = 'slam'; this.oneT = 0; return; } if (this.comboT > 1.1) this.combo = 0; this.one = 'cut' + (stroke >= 0 ? stroke % V.CUTS.length : this.combo++ % 3); this.oneT = 0; this.comboT = 0; if (this.act.startsWith('cut')) this.act = '';
   }
   hurt() { this.hurtT = 1; }
+  private cloak: Cloak | null = null;
+  /** Hangs a cloak on the shoulders, or takes it off (0). */
+  wrap(n: number) { if ((this.cloak?.kind ?? 0) === n) return; this.cloak?.dispose(); this.cloak = null; if (n) { this.cloak = new Cloak(n, !!this.rec?.parts.some((p) => /^(coat|oilskin|drift\.coat)$/.test(p))); this.root.add(this.cloak.group); } }
+  /** For the tests. */ get cape() { return this.cloak?.state; }
 
   /** speed: metres per second over ground; look: head pitch; wheel: helm -1..1, or seconds left to load at a gun */
   update(dt: number, a: Anim | (string & {}), speed: number, look = 0, wheel = 0) {
@@ -117,7 +122,7 @@ export class Character {
     if (this.mixT < 1) { this.mixT = Math.min(1, this.mixT + dt / this.mixIn); const e = this.mixT * this.mixT * (3 - 2 * this.mixT); this.cur.copy(this.from).mix(p, e); this.cur.arc(this.from.L, p.L, -1, e); this.cur.arc(this.from.R, p.R, 1, e); } else this.cur.copy(p);
     this.k.dt = this.fresh ? 9 : dt; this.k.solve(this.cur); this.dangle(dt); this.k.finish(this.cur); this.carry(dt, n); this.fresh = false;
     if (this.rec) { const e = this.mien; this.face3.uFace.value.set(clamp(this.rec.mood + this.cur.b.sm + e.smile, -0.9, 1.15), clamp(this.cur.b.wo + e.worry, -1, 1.1), this.cur.b.lid, sat(e.strain)); this.face3.uFace2.value.set(sat(e.puff), e.crook, e.brows, this.rec.shadow ?? 0); }
-    if (this.ember) this.burn(1);
+    if (this.ember) this.burn(1); if (this.cloak) { const c = G.uCam.value, r = this.root.position, on = hyp(c.x - r.x, c.z - r.z) < 90; this.cloak.group.visible = on; if (on) this.cloak.update(dt, this.k.J, m, a === 'swim', this.root.rotation.y); }
     const q = this.hurtT; this.uTint.value.setRGB(1 + q * 1.6, 1 + q * 0.25, 1 + q * 0.2);
   }
 
@@ -207,5 +212,5 @@ export class Character {
   along(t: number, out: THREE.Vector3) { if (!this.held?.visible) return false; out.set(0, 0.04 * t, -0.1 - 0.7 * t).applyMatrix4(this.held.matrix).applyMatrix4(this.root.matrixWorld); return true; }
   /** Where the tip of the held thing is, in the world (for smoke, lines and sparks). */
   tip(out: THREE.Vector3) { const g = gripOf(this.heldK); this.root.updateWorldMatrix(true, false); return this.held ? out.set(0, 0, -(g.blade ?? g.tip ?? 0.3)).applyMatrix4(this.held.matrix).applyMatrix4(this.root.matrixWorld) : out.setFromMatrixPosition(this.k.J[B.handR]).applyMatrix4(this.root.matrixWorld); }
-  dispose() { unwant(this.arrive); (this.mesh.material as THREE.Material).dispose(); this.trail?.dispose(); this.root.removeFromParent(); }
+  dispose() { unwant(this.arrive); this.cloak?.dispose(); (this.mesh.material as THREE.Material).dispose(); this.trail?.dispose(); this.root.removeFromParent(); }
 }
