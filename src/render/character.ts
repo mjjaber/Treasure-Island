@@ -13,14 +13,14 @@ import { clamp, damp, hyp, lerp, sat, smooth, wrapPi } from '../core/math';
 export { COATS, HAIRS, SKINS } from './sailor';
 export type { Look, Role } from './sailor';
 export const HATS = [{ name: 'Bare head', cost: 0 }, { name: 'Headscarf', cost: 0 }, { name: 'Wool cap', cost: 120 }, { name: 'Straw brim', cost: 200 }, { name: "Captain's hat", cost: 600 }, { name: 'Lantern helm', cost: 1100 }, { name: 'Crab crown', cost: 1800 }];
-export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit' | 'cast' | 'reel' | 'show' | 'climb';
+export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit' | 'cast' | 'reel' | 'show' | 'climb' | 'tow';
 
 type Move = (p: Pose, m: V.Mood, k: Solver) => void;
 /** What a body is doing: the movement, how long it takes to get into it, and for one-off actions when it ends. */
 interface Act { f: Move; in: number; len?: number; }
 const A = (f: Move, into = 0.2, len?: number): Act => ({ f, in: into, len });
 const SAILOR: Record<string, Act> = {
-  idle: A(V.idle, 0.24), air: A(V.air, 0.1), swim: A(V.swim, 0.3), helm: A(V.helm, 0.3), cannon: A(V.cannon, 0.3), dig: A(V.dig, 0.12), bail: A(V.bail, 0.14), dead: A(V.dead, 0.1), dance: A(V.dance, 0.2), wave: A(V.wave, 0.22), play: A(V.play, 0.25), fish: A(V.fish, 0.35), hoist: A(V.hoist, 0.2), climb: A(V.climb, 0.2), eat: A(V.eat, 0.12), cheer: A(V.cheer, 0.14), sit: A(V.sit, 0.45), cast: A(V.cast, 0.12), reel: A(V.reel, 0.25), show: A(V.show, 0.25), getup: A(V.getup, 0.06, V.GETUP),
+  idle: A(V.idle, 0.24), air: A(V.air, 0.1), swim: A(V.swim, 0.3), helm: A(V.helm, 0.3), cannon: A(V.cannon, 0.3), dig: A(V.dig, 0.12), bail: A(V.bail, 0.14), dead: A(V.dead, 0.1), dance: A(V.dance, 0.2), wave: A(V.wave, 0.22), play: A(V.play, 0.25), fish: A(V.fish, 0.35), hoist: A(V.hoist, 0.2), climb: A(V.climb, 0.2), eat: A(V.eat, 0.12), cheer: A(V.cheer, 0.14), sit: A(V.sit, 0.45), cast: A(V.cast, 0.12), reel: A(V.reel, 0.25), show: A(V.show, 0.25), tow: A(V.tow, 0.35), getup: A(V.getup, 0.06, V.GETUP),
   aim: A(V.aim(false, false), 0.16), aim2: A(V.aim(true, false), 0.16), shot: A(V.aim(false, true), 0.07), shot2: A(V.aim(true, true), 0.07), carryS: A(V.carry(0.12), 0.2), carryM: A(V.carry(0.24), 0.2), carryL: A(V.carry(0.34), 0.24),
   cut0: A(V.cut(0), 0.05, V.CUTS[0].len), cut1: A(V.cut(1), 0.05, V.CUTS[1].len), cut2: A(V.cut(2), 0.06, V.CUTS[2].len),
 };

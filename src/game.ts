@@ -28,6 +28,7 @@ export type Mode = 'title' | 'play';
 interface Hint { t: string; k: string; n: number; }
 const HINTS: Record<string, Hint> = {
   move: { t: 'Left thumb walks, right thumb looks around.', k: 'WASD to walk, mouse to look, Space to jump.', n: 1 },
+  run: { t: 'In a hurry? Push the left thumb past the ring to run.', k: 'In a hurry? Hold Shift to run.', n: 2 },
   aboard: { t: 'Your ship. The wheel is at the back, sails by the mast, anchor at the front.', k: 'Your ship. The wheel is at the back, sails by the mast, anchor at the front.', n: 1 },
   helm: { t: 'Left thumb steers. Hold More sail to speed up.', k: 'A and D steer. W lets out sail, S hauls it up. Space drops the anchor.', n: 2 },
   sails: { t: 'Push up for more sail. Left and right turn the yards to catch the wind.', k: 'W and S set the sail. A and D turn the yards to catch the wind.', n: 1 },
@@ -35,6 +36,8 @@ const HINTS: Record<string, Hint> = {
   anchor: { t: 'The anchor is down. Hold the anchor button to raise it.', k: 'The anchor is down. Hold Space to raise it.', n: 2 },
   swim: { t: 'Look down and push forward to dive.', k: 'Look down and press W to dive. Space swims up.', n: 2 },
   air: { t: 'Running out of breath. Surface, or swim through a bubble vent.', k: 'Running out of breath. Surface, or swim through a bubble vent.', n: 3 },
+  dolphin: { t: 'A dolphin! Stay close and hold its fin.', k: 'A dolphin! Stay close and press E to hold its fin.', n: 3 },
+  tow: { t: 'Steer with either thumb. Push up to go faster. Dive deep, then aim up to leap.', k: 'Steer with the mouse or A and D. W goes faster. Dive, then look up to leap. E lets go.', n: 3 },
   ray: { t: 'Far from home? A lantern ray will carry you back to the ship.', k: 'Far from home? A lantern ray will carry you back to the ship.', n: 2 },
   shovel: { t: 'Stand on the cross and dig three times in one spot.', k: 'Stand on the cross and dig three times in one spot.', n: 2 },
   cast: { t: 'Fish live here. Stand still by the water and tap Cast a line.', k: 'Fish live here. Stand still by the water and press E to cast a line.', n: 1 },
@@ -109,11 +112,11 @@ export class Game implements Scene3 {
     if (this.mode === 'title') { this.sim!.step(dt); this.sim!.events.length = 0; this.adopt(); this.titleCam(dt); }
     else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
     const t1 = performance.now(); this.simMs += (t1 - t0 - this.simMs) * 0.05; this.view.tackle.feed(this.players, this.meId, this.mode === 'play' ? this.player.angler.line : null, this.firstPerson && !this.mirror);
-    this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') this.hudStep(dt); this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
+    this.view.pals.feed(this.player.pal, this.mode === 'play' ? this.players : new Map(), this.meId); this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') this.hudStep(dt); this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
   }
   private advance(dt: number) { if (this.sim) { let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.sim.step(h); d -= h; } this.adopt(); this.pump(); } else this.glide(dt); }
   private pump() { const E = this.sim!.events; if (!E.length) return; const L = E.splice(0); for (const e of L) this.on(e); if (this.net.links.length) this.evq.push(...L); }
-  private pushMe() { const q = this.players.get(this.meId), p = this.player; if (!q) return; q.x = p.b.x; q.y = p.b.y; q.z = p.b.z; q.yaw = p.st?.t === 'helm' ? 0 : p.yaw; q.pitch = p.pitch; q.space = p.space; q.anim = p.anim; q.tool = p.inHand; q.fi = packLine(p.angler.line); q.hp = p.hp; q.sp = p.speed; q.dead = p.dead > 0; q.st = p.st ? (p.st.t === 'cannon' ? 'c' + p.st.i : p.st.t) : p.playing ? 'j' + p.song : ''; q.look = save.look; q.name = save.name; }
+  private pushMe() { const q = this.players.get(this.meId), p = this.player; if (!q) return; q.x = p.b.x; q.y = p.b.y; q.z = p.b.z; q.yaw = p.st?.t === 'helm' ? 0 : p.pal.riding ? p.pal.yaw : p.yaw; q.pitch = p.pal.riding ? p.pal.pitch : p.pitch; q.space = p.space; q.anim = p.anim; q.tool = p.inHand; q.fi = packLine(p.angler.line); q.hp = p.hp; q.sp = p.speed; q.dead = p.dead > 0; q.st = p.pal.riding ? 'fin' : p.st ? (p.st.t === 'cannon' ? 'c' + p.st.i : p.st.t) : p.playing ? 'j' + p.song : ''; q.look = save.look; q.name = save.name; }
   private titleCam(dt: number) { const s = this.ships[0]; if (!s) return; const c = this.view.cam; if (this.mirror === 'self' || this.mirror === 'ship') { this.mirrorCam(dt); return; } this.orbit += dt * 0.035; const a = s.yaw + 2.2 + Math.sin(this.orbit) * 0.35, R = 25; const wide = innerWidth > innerHeight; V.set(s.x + Math.sin(a) * R, 0, s.z + Math.cos(a) * R); V.y = Math.max(3.2, waveHeight(V.x, V.z, this.env.t) + 2.2); c.position.copy(V); const y = yawTo(s.x - V.x, s.z - V.z) + (wide ? 0.3 : 0); c.rotation.set(wide ? 0.13 : -0.02, y, 0, 'YXZ'); this.lookYaw = y; this.firstPerson = false; if (c.fov !== 62) { c.fov = 62; c.updateProjectionMatrix(); } if (hyp(s.x, s.z) > 900) { s.x = -190; s.z = -130; } }
   private mirrorCam(dt: number) {
     const c = this.view.cam, me = this.players.get(this.meId); this.orbit += dt; const wide = innerWidth > innerHeight; if (this.mirror === 'ship') { const s = this.myShip(); if (!s) return; const a = s.yaw + 2.4 + Math.sin(this.orbit * 0.12) * 0.5, R = spec(s).L * 1.15; c.position.set(s.x + Math.sin(a) * R, 6.5, s.z + Math.cos(a) * R); c.position.y = Math.max(6.5, ground(c.position.x, c.position.z) + 2); const y = yawTo(s.x - c.position.x, s.z - c.position.z) - (wide ? 0.3 : 0); c.rotation.set(-0.02 - (wide ? 0 : 0.16), y, 0, 'YXZ'); this.lookYaw = y; if (c.fov !== 60) { c.fov = 60; c.updateProjectionMatrix(); } return; }

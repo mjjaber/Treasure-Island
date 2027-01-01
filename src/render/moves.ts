@@ -20,12 +20,12 @@ export function stand(p: Pose, wide = 0.105, w = 0.2) { plant(p, -1, -wide, 0.03
 
 /** Standing, walking, running, stepping around: all one motion, so there is never a jump between them. */
 export const loco: Move = (p, m, k) => {
-  const b = p.b, run = smooth(2.1, 4.4, m.v), step = Math.abs(m.turn) > 0.5 ? Math.min(1.1, Math.abs(m.turn) * 0.3) : 0, v = Math.max(m.v, step), w = smooth(0.12, 0.75, v), br = Math.sin(m.T * 1.5 + m.seed * 6), sh = drift(m.T * 0.8, m.seed) * (1 - w);
+  const b = p.b, run = smooth(2.1, 4.4, m.v), dash = smooth(5.4, 7.4, m.v), step = Math.abs(m.turn) > 0.5 ? Math.min(1.1, Math.abs(m.turn) * 0.3) : 0, v = Math.max(m.v, step), w = smooth(0.12, 0.75, v), br = Math.sin(m.T * 1.5 + m.seed * 6), sh = drift(m.T * 0.8, m.seed) * (1 - w);
   // standing: breath, and weight that wanders from leg to leg
   stand(p, 0.1, 0.24); b.br = br; b.x += sh * 0.034; b.hz += -sh * 0.05; b.bz += sh * 0.075; b.y += -0.006 * Math.abs(sh) + br * 0.0015; b.bx += 0.02 + br * 0.012; b.hy += sh * 0.05; if (sh > 0.2) { p.FL.k = 0.12 + sh * 0.3; } else if (sh < -0.2) p.FR.k = 0.12 - sh * 0.3; b.sl = b.sr = br * 0.003;
   for (const s of S2) k.swing(p, s, 0.03 + br * 0.015 + sh * 0.02, 0.17 + 0.02 * s * sh + br * 0.01, 0.28, 0.35);
   if (w > 0.001) {
-    const rate = cadence(v), duty = lerp(0.62, 0.36, run), A = (m.v * duty) / rate / 2, lift = lerp(0.055, 0.2, run), c = Math.cos(m.ph * TAU), n = Math.sin(m.ph * TAU), wide = lerp(0.085, 0.055, run), side = clamp(m.dx, -1, 1), back = m.dz > 0.3 ? 1 : 0;
+    const rate = cadence(v), duty = lerp(0.62, 0.36, run) - 0.07 * dash, A = (m.v * duty) / rate / 2, lift = lerp(0.055, 0.2, run) + 0.09 * dash, c = Math.cos(m.ph * TAU), n = Math.sin(m.ph * TAU), wide = lerp(0.085, 0.055, run), side = clamp(m.dx, -1, 1), back = m.dz > 0.3 ? 1 : 0;
     for (const s of S2) {
       const f = fr(m.ph + (s > 0 ? 0.5 : 0)), leg = p.leg(s), hx = leg.x, hy = leg.y, hz = leg.z, hw = leg.w; let along: number, h = 0, pit = 0; if (f < duty) { const u = f / duty; along = lerp(A, -A, u); pit = u < 0.18 ? (1 - u / 0.18) * lerp(0.3, 0.06, run) : u > 0.58 ? -Math.pow((u - 0.58) / 0.42, 1.5) * lerp(0.62, 0.95, run) : 0; }
       else { const u = (f - duty) / (1 - duty); along = lerp(-A, A, ease(u) * 0.75 + u * 0.25); h = lift * Math.pow(Math.sin(u * Math.PI), 0.9) * (run > 0.5 ? 1 + 0.35 * Math.cos(u * Math.PI) : 1); pit = lerp(-lerp(0.62, 0.95, run), lerp(0.3, 0.06, run), up(u, 0.05, 0.85)); }
@@ -33,9 +33,9 @@ export const loco: Move = (p, m, k) => {
     }
     // hips: bob, sway over the standing foot, turn with the stride, drop on the free side
     const bob = lerp(-0.016 * Math.cos(2 * TAU * (m.ph - 0.04)), -0.038 * Math.cos(2 * TAU * (m.ph - duty / 2)), run), fw = -m.dz; b.y += w * (bob - lerp(0.012, 0.05, run)); b.x += w * -0.021 * n * (1 - run * 0.4); b.hy += w * (-0.17 * c * fw - side * 0.5 * (fw < -0.3 ? -1 : 1)); b.hz += w * (-0.055 * n); b.by += w * (0.36 * c * fw + side * 0.42 * (fw < -0.3 ? -1 : 1)); b.bz += w * 0.06 * n;
-    b.hx += w * -(0.035 + 0.05 * run) * fw; b.bx += w * -(0.02 + 0.1 * run + clamp(m.acc * 0.014, -0.12, 0.16)) * fw;
+    b.hx += w * -(0.035 + 0.05 * run + 0.1 * dash) * fw; b.bx += w * -(0.02 + 0.1 * run + 0.13 * dash + clamp(m.acc * 0.014, -0.12, 0.16)) * fw;
     // arms against the legs; the forearm whips a little late
-    const sw = lerp(0.42, 0.78, run) * Math.min(1, m.v / 1.2); for (const s of S2) { const a = Math.cos(m.ph * TAU) * s, l = Math.cos(m.ph * TAU - 0.5) * s, arm = p.arm(s), o = { ...arm }; k.swing(p, s, lerp(0.04, -0.06, run) + a * sw, lerp(0.16, 0.2, run), lerp(0.3, 1.45, run) + l * lerp(0.2, 0.42, run), lerp(0.3, 0.55, run)); for (const q of ['x', 'y', 'z', 'qx', 'qy', 'qz'] as const) arm[q] = lerp(o[q], arm[q], w); arm.g = w * run * 0.7; }
+    const sw = (lerp(0.42, 0.78, run) + 0.3 * dash) * Math.min(1, m.v / 1.2); for (const s of S2) { const a = Math.cos(m.ph * TAU) * s, l = Math.cos(m.ph * TAU - 0.5) * s, arm = p.arm(s), o = { ...arm }; k.swing(p, s, lerp(0.04, -0.06, run) + a * sw, lerp(0.16, 0.2, run), lerp(0.3, 1.45, run) + l * lerp(0.2, 0.42, run), lerp(0.3, 0.55, run)); for (const q of ['x', 'y', 'z', 'qx', 'qy', 'qz'] as const) arm[q] = lerp(o[q], arm[q], w); arm.g = w * run * 0.7; }
     b.sl += w * run * 0.012; b.sr += w * run * 0.012;
   }
   // lean into turns, keep the head level and looking where it goes
@@ -104,6 +104,16 @@ export const swim: Move = (p, m, k) => {
   p.copy(A); if (go > 0) { const M = C; if (under > 0) M.mix(D, under); p.mix(M, go); } p.b.br = 0;
 };
 const tmp3 = new Pose(), tmp4 = new Pose(), tmp5 = new Pose();
+
+/** Pulled along by a dolphin: one hand around its back fin, the body stretched out beside it, legs trailing. */
+export const tow: Move = (p, m, k) => {
+  const b = p.b, t = m.T, sd = m.seed * 3, go = smooth(1, 9, m.v), w = Math.sin(t * 2.1 + sd), sw = clamp(m.turn * 0.16, -0.35, 0.35);
+  b.hx = -lerp(0.95, 1.5, go) + 0.05 * w; b.hy = 0.1 + sw; b.hz = -0.12; b.x = -0.47; b.y = lerp(0, 0.14, go) + 0.02 * w; b.z = lerp(0.66, 1.05, go); b.bx = -0.05 + 0.08 * Math.sin(t * 2.1 + sd + 1); b.by = -0.12; b.bz = -0.2 + sw * 0.4; k.torso(p);
+  for (const s of S2) k.kick(p, s, 0.06 + 0.13 * Math.sin(t * 6.4 + (s > 0 ? 2.6 : 0)) * (0.5 + 0.5 * go) + 0.3 * (1 - go), 0.06 + 0.03 * w, 0.18 + 0.14 * Math.sin(t * 6.4 + (s > 0 ? 2.6 : 0) + 1.2), -1.05);
+  const R = p.arm(1); R.x = -0.035; R.y = 1.33; R.z = 0.03; R.qx = 0.3; R.qy = -0.5; R.qz = 0.6; R.a = 1; R.dx = 0.1; R.dy = 0.75; R.dz = -0.5; R.ux = -0.2; R.uy = -0.4; R.uz = 0.8; R.g = 1; R.bs = 1;
+  k.swing(p, -1, 0.35 + 0.16 * w, 0.42 + 0.14 * Math.sin(t * 1.7 + sd), 0.3 + 0.12 * w, 0.2); p.arm(-1).g = -0.8; k.toBody(p, -1);
+  b.nx = 1.0 - 0.1 * w; b.ny = -0.1 - sw; b.brow = 0.6; b.jaw = 0.22 + 0.1 * w; b.br = w;
+};
 
 /** Both hands on the rim of the wheel, walking hand over hand as it turns. */
 export const helm: Move = (p, m, k) => {
