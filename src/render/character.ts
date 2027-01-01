@@ -5,6 +5,8 @@ import { Look, Role, sailor } from './sailor';
 import { drifter, driftRecipe, glowOf, isCaptain } from './drifter';
 import { drift, Pose, Solver, Spring } from './motion';
 import * as V from './moves';
+import { folkRecipe } from './people/folk';
+import { HABITS } from './people/habits';
 import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
 import { Swoosh } from './swoosh';
@@ -28,6 +30,7 @@ const A = (f: Move, into = 0.2, len?: number): Act => ({ f, in: into, len });
 const SAILOR: Record<string, Act> = {
   idle: A(V.idle, 0.24), air: A(V.air, 0.1), swim: A(V.swim, 0.3), helm: A(V.helm, 0.3), cannon: A(V.cannon, 0.3), dig: A(V.dig, 0.12), bail: A(V.bail, 0.14), dead: A(V.dead, 0.1), dance: A(V.dance, 0.2), wave: A(V.wave, 0.22), play: A(V.play, 0.25), fish: A(V.fish, 0.35), hoist: A(V.hoist, 0.2), climb: A(V.climb, 0.2), eat: A(V.eat, 0.12), cheer: A(V.cheer, 0.14), sit: A(V.sit, 0.45), cast: A(V.cast, 0.12), reel: A(V.reel, 0.25), show: A(V.show, 0.25), tow: A(V.tow, 0.35), getup: A(V.getup, 0.06, V.GETUP),
   aim: A(V.aim(false, false), 0.16), aim2: A(V.aim(true, false), 0.16), shot: A(V.aim(false, true), 0.07), shot2: A(V.aim(true, true), 0.07), carryS: A(V.carry(0.12), 0.2), carryM: A(V.carry(0.24), 0.2), carryL: A(V.carry(0.34), 0.24),
+  ...HABITS,
   cut0: A(V.cut(0), 0.05, V.CUTS[0].len), cut1: A(V.cut(1), 0.05, V.CUTS[1].len), cut2: A(V.cut(2), 0.06, V.CUTS[2].len),
 };
 const DRIFTER: Record<string, Act> = { idle: A(H.shamble, 0.3), attack: A(H.wind(false), 0.1), attackB: A(H.wind(true), 0.14), slam: A(H.slam, 0.05, H.SLAM_LEN), aim: A(H.level, 0.16), dead: A(V.dead, 0.12) };
@@ -56,16 +59,17 @@ export class Character {
   // movement
   private px = NaN; private py = 0; private pz = 0; private yaw = 0; private lv = 0; private lx = NaN; private lz = 0; private lyaw = 0; private stray = 0; private fresh = true;
   // loose parts, face, blade
-  private tail = [new Spring(70, 7), new Spring(70, 7)]; private plume = new Spring(90, 7, 0.8); private chin = new Spring(110, 8, 0.7); private belt = new Spring(60, 3.2, 0.9); private hp = new THREE.Vector3(); private hv = new THREE.Vector3(); private cp = new THREE.Vector3(); private cv = new THREE.Vector3(); private blinkT = 1; private attend = 0; private trail: Swoosh | null = null;
+  private tail = [new Spring(70, 7), new Spring(70, 7)]; private plume = new Spring(90, 7, 0.8); private chin = new Spring(110, 8, 0.7); private belt = new Spring(60, 3.2, 0.9); private hp = new THREE.Vector3(); private hv = new THREE.Vector3(); private cp = new THREE.Vector3(); private cv = new THREE.Vector3(); private blinkT = 1; private attend = 0; private ay = 0; private ap = 0; /** what to look at: null = whoever comes by, false = the work in hand, or a place */ regard: THREE.Vector3 | null | false = null; private trail: Swoosh | null = null;
   /** Direction the body travels, for callers that know it better than we can guess: position and heading on whatever it stands on. */
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
   private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => this.dress(); /** the lantern in a drifter */ ember: Ember | undefined; private glow0 = new THREE.Color();
 
-  constructor(look: Look | number, scale = 1, role: Role = '') {
-    this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.rec = typeof look === 'number' ? driftRecipe(look) : recipe(look, role); if (typeof look === 'number') this.ember = { uHeart: { value: new THREE.Color() }, uWreck: { value: new THREE.Vector3() }, uPc: { value: PIECE } }, this.glow0.set(glowOf(look)); this.fig = typeof look === 'number' ? drifter(look) : this.rec ? standIn(this.rec, personJoints(this.rec.shape.fat)) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
-    this.mesh = new THREE.Mesh(EMPTY, figureMat(this.bones, this.uTint)); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale); this.size = scale; if (this.rec) { this.key = 'p' + this.rec.parts.join() + Object.values(this.rec.shape).join(); dye(this.face3, this.rec.dyes); }
+  /** `who`: somebody from people/folk.ts; `shift` turns the colours of their clothes. */
+  constructor(look: Look | number, scale = 1, role: Role = '', who = '', shift?: number) {
+    this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role || !!who; this.rec = typeof look === 'number' ? driftRecipe(look) : folkRecipe(who, shift) ?? recipe(look, role); if (typeof look === 'number') this.ember = { uHeart: { value: new THREE.Color() }, uWreck: { value: new THREE.Vector3() }, uPc: { value: PIECE } }, this.glow0.set(glowOf(look)); this.fig = typeof look === 'number' ? drifter(look) : this.rec ? standIn(this.rec, personJoints(this.rec.shape.fat)) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
+    this.mesh = new THREE.Mesh(EMPTY, figureMat(this.bones, this.uTint)); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale); this.size = scale; if (this.rec) { this.key = 'p' + this.rec.parts.join() + Object.values(this.rec.shape).join() + Object.values(this.rec.plain ?? {}).join(); dye(this.face3, this.rec.dyes); }
     const s = (++born * 0.618034) % 1; this.mood = { t: 0, T: s * 50, dt: 0, seed: s * 9 + 1, v: 0, dx: 0, dz: -1, ph: s, turn: 0, acc: 0, vy: 0, look: 0, wheel: 0, deep: 0, held: '', habit: Math.floor(s * 97), land: 0, stroke: s, rest: 1 }; if (role === 'keeper') this.hold('mug'); else if (role === 'harbour') this.hold('ledger');
   }
   /** The baked parts have arrived: put them on. */
@@ -88,8 +92,8 @@ export class Character {
   hurt() { this.hurtT = 1; }
 
   /** speed: metres per second over ground; look: head pitch; wheel: helm -1..1, or seconds left to load at a gun */
-  update(dt: number, a: Anim, speed: number, look = 0, wheel = 0) {
-    dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = this.heldK;
+  update(dt: number, a: Anim | (string & {}), speed: number, look = 0, wheel = 0) {
+    dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = this.heldK; m.say = damp(m.say ?? 0, this.sayT > 0 ? 1 : 0, 4, dt);
     // which action?
     if (a === 'attack' && this.lastA !== 'attack' && !this.ghoul && !this.one.startsWith('cut') && this.comboT > 0.3) this.swing(); // others are only told "attack"
     if (this.lastA === 'dead' && a !== 'dead' && this.deadT > 0.9 && !this.ghoul) { this.one = 'getup'; this.oneT = 0; } this.deadT = a === 'dead' ? this.deadT + dt : 0; if (a === 'dead') this.one = ''; if (this.one === 'getup' && speed > 0.6) this.one = ''; this.lastA = a;
@@ -137,8 +141,8 @@ export class Character {
   private face(p: Pose, dt: number, n: string) {
     const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
     if (this.rec && !this.ghoul) this.expression(b, dt, n);
-    if (!this.trader && !this.ghoul) return; const c = G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
-    const w = this.attend, y = clamp(yaw, -1.05, 1.05), pit = clamp(Math.atan2(c.y - r.y - 1.58 * this.size, d), -0.5, 0.5); b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
+    if (!this.trader && !this.ghoul) return; const g = this.regard, c = g || G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = g !== false && d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
+    if (see) { this.ay = damp(this.ay, clamp(yaw, -1.05, 1.05), 7, dt); this.ap = damp(this.ap, clamp(Math.atan2(c.y - r.y - (1.58 + this.cur.b.y) * this.size, d), -0.5, 0.5), 7, dt); } const w = this.attend, y = this.ay, pit = this.ap; /* from one face to the next without a jump */ b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul && !g) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
   }
 
   /** Smiles, frowns and talking. */

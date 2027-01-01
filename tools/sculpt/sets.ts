@@ -15,3 +15,5 @@ export const PARTS: Record<string, () => Part> = { 'head.a': headA, 'eye.a': eye
 export const SETS: Record<string, string[][]> = { sailor: [['head.a', 'eye.a', 'teeth.a', 'hair.short', 'hand.a', 'headscarf', 'kerchief'], ['shirt', 'sleeve.roll', 'waistcoat', 'trousers', 'boot', 'belt', 'sash']],
   drifter: [['drift.trunk', 'drift.heart', 'drift.arm', 'drift.leg', 'drift.skull', 'drift.skirt'], ['drift.rags', 'drift.splint', 'drift.helm', 'drift.stump', 'drift.yoke', 'drift.hoops', 'drift.gun', 'drift.crown', 'drift.coat', 'drift.cuff']],
   folk: [Object.keys(FOLK)] };
+/** How carefully the pictures of a set are packed, 0..1 (default: see pack.ts). Wood and cloth forgive more than faces. */
+export const QUALITY: Record<string, number> = { drifter: 0.66, folk: 0.68 };

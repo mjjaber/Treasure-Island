@@ -11,12 +11,12 @@ import { sat } from '../../core/math';
  */
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 /** sRGB hex to the linear colours of the shaders. */
-const lin = (h: number) => new THREE.Color(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255).convertSRGBToLinear();
-const dye = (h: number, feel: Feel, k = 1, glow = 0): Dye => ({ c: lin(h).multiplyScalar(k), feel, glow });
+export const lin = (h: number) => new THREE.Color(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255).convertSRGBToLinear();
+export const dye = (h: number, feel: Feel, k = 1, glow = 0): Dye => ({ c: lin(h).multiplyScalar(k), feel, glow });
 /** Dyes of their time: salt and sun take the edge off every colour. */
-const faded = (h: number, feel: Feel, k = 0.66, grey = 0.24): Dye => { const c = lin(h), l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15; return { c: new THREE.Color(l * 1.05, l, l * 0.9).lerp(c, 1 - grey).multiplyScalar(k), feel }; };
+export const faded = (h: number, feel: Feel, k = 0.66, grey = 0.24): Dye => { const c = lin(h), l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15; return { c: new THREE.Color(l * 1.05, l, l * 0.9).lerp(c, 1 - grey).multiplyScalar(k), feel }; };
 /** Blood under the skin: redder and darker, in step with the skin itself. */
-const blush = (c: THREE.Color) => { const l = (c.r + c.g + c.b) / 3; return new THREE.Color(c.r * 0.84 + 0.035, c.g * 0.4, c.b * 0.34 + l * 0.02); };
+export const blush = (c: THREE.Color) => { const l = (c.r + c.g + c.b) / 3; return new THREE.Color(c.r * 0.84 + 0.035, c.g * 0.4, c.b * 0.34 + l * 0.02); };
 const IRIS = [0x5f8ea0, 0x8a5a30, 0x5d7a52, 0x5a3a22, 0x6a7f8c, 0x9a7238];
 /** Faces: small changes to the sculpted head that make strangers of brothers. */
 const FACES: Partial<Shape>[] = [{}, { jaw: 0.7, nose: 0.7, brow: 0.6, chin: 0.5 }, { jaw: -0.8, nose: -0.6, hook: 0.5, cheek: 0.4, chin: -0.2 }, { nose: 0.4, hook: 1, cheek: 0.7, chin: 0.6 }, { jaw: 0.4, nose: -0.8, cheek: 0.9, chin: -0.5, brow: 0.3 }, { jaw: -0.3, nose: 1, brow: 0.9, chin: 0.9 }];

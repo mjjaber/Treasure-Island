@@ -12,7 +12,7 @@ export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], /** small metal things: a plain mirror would only show them black and white */ brass: [0.46, 0.4, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
 

@@ -7,7 +7,7 @@ export interface Mood {
   /** seconds since this action began, and since the body was made */ t: number; T: number; dt: number; /** a number that makes each body different */ seed: number;
   /** speed over the ground, eased; direction of travel seen from the body (0, -1 = ahead) */ v: number; dx: number; dz: number;
   /** step cycle, 0..1 per two steps */ ph: number; /** turning speed, rad/s, and change of speed, m/s2 along the body */ turn: number; acc: number; /** falling speed */ vy: number;
-  look: number; /** helm: wheel -1..1; at a cannon: seconds until it is loaded */ wheel: number; /** metres under the surface */ deep: number; held: string; /** how this body likes to stand */ habit: number; /** 0..1 squash after a landing */ land: number; /** runs faster the faster we swim; summed up step by step, so that a change of speed never makes the arms jump */ stroke: number; /** 0..1 standing still for a moment: fades the fidgets in and out */ rest: number;
+  look: number; /** helm: wheel -1..1; at a cannon: seconds until it is loaded */ wheel: number; /** metres under the surface */ deep: number; held: string; /** how this body likes to stand */ habit: number; /** 0..1 squash after a landing */ land: number; /** runs faster the faster we swim; summed up step by step, so that a change of speed never makes the arms jump */ stroke: number; /** 0..1 standing still for a moment: fades the fidgets in and out */ rest: number; /** 0..1 talking: hands join in */ say?: number;
 }
 type Move = (p: Pose, m: Mood, k: Solver) => void;
 const S2: Side[] = [-1, 1], fr = (x: number) => x - Math.floor(x), ease = (x: number) => x * x * (3 - 2 * x), up = (t: number, a: number, b: number) => smooth(a, b, t), pulse = (t: number, a: number, b: number, c: number, d: number) => smooth(a, b, t) * (1 - smooth(c, d, t));
@@ -54,7 +54,7 @@ const FIDGETS: [secs: number, f: (p: Pose, m: Mood, k: Solver, t: number, e: num
   [3.0, (p, m, k, t, e) => { for (const s of S2) if (s < 0 || !m.held) mixArm(p, s, e, () => hip(p, s)); p.b.bx += e * 0.2; p.b.bz += e * 0.08 * Math.sin(t * 2); p.b.br += e * 1.5; p.b.nx -= e * 0.1; }], // stretch the back
 ];
 const tmp = new Pose();
-function mixArm(p: Pose, s: Side, e: number, f: () => void) { tmp.mixArm(p, s, 1); f(); const q = p.arm(s), o = tmp.arm(s); const d = { ...q }; for (const k of Object.keys(q) as (keyof typeof q)[]) q[k] = lerp(o[k], q[k], e); if (o.bs === d.bs) p.arc(o, d, s, e); }
+export function mixArm(p: Pose, s: Side, e: number, f: () => void) { tmp.mixArm(p, s, 1); f(); const q = p.arm(s), o = tmp.arm(s); const d = { ...q }; for (const k of Object.keys(q) as (keyof typeof q)[]) q[k] = lerp(o[k], q[k], e); if (o.bs === d.bs) p.arc(o, d, s, e); }
 /** Fist on the hip. */
 const hip = (p: Pose, s: Side) => { const a = p.arm(s); a.x = s * 0.185; a.y = -0.215; a.z = -0.03; a.qx = s; a.qy = -0.1; a.qz = 0.55; a.a = 0; a.wx = -0.5; a.wz = -0.55; a.g = 0.7; };
 const behind = (p: Pose, s: Side) => { const a = p.arm(s); a.x = s * 0.05; a.y = -0.24 + s * 0.015; a.z = 0.19; a.qx = s; a.qy = -0.2; a.qz = 0.4; a.wz = 0.7; a.g = 0.3; };
@@ -71,12 +71,12 @@ export const idle: Move = (p, m, k) => {
   } else grip(p, m, k);
 };
 /** How the right hand carries a tool while nothing much happens. */
-function grip(p: Pose, m: Mood, k: Solver) {
+export function grip(p: Pose, m: Mood, k: Solver) {
   const a = p.R, run = smooth(2.1, 4.4, m.v), w = smooth(0.12, 0.75, m.v), c = Math.cos(m.ph * TAU) * w; if (!m.held) return; a.g = 1; switch (m.held) {
     case 'sword': k.swing(p, 1, 0.1 + c * 0.34, 0.22, 0.62 + run * 0.5, 0.15); Object.assign(a, { a: 0.85, dx: 0.1, dy: -0.36 + run * 0.5 + c * 0.1, dz: -0.92, ux: 0.1, uy: 1, uz: -0.25 }); break;
     case 'pistol': k.swing(p, 1, 0.05 + c * 0.3, 0.2, 0.75 + run * 0.5, 0.2); Object.assign(a, { a: 0.9, dx: 0, dy: 0.45, dz: -0.9, ux: 0.02, uy: 0.9, uz: 0.45 }); break;
     case 'scatter': Object.assign(a, { x: 0.2, y: -0.12 + c * 0.015, z: -0.12, qx: 0.6, qy: -0.5, qz: 0.7, a: 1, dx: 0.05, dy: 0.75, dz: -0.6, ux: 0.62, uy: -0.45, uz: 0.5 }); Object.assign(p.L, { x: -0.1, y: 0.02 + c * 0.015, z: -0.32, qx: -0.7, qy: -0.8, qz: 0.1, a: 1, dx: 0.55, dy: 0.5, dz: -0.4, ux: -0.3, uy: -0.4, uz: 0.85, g: 0.9 }); break;
-    case 'shovel': case 'rod': Object.assign(a, { x: 0.2, y: -0.02 + c * 0.015, z: -0.17, qx: 0.6, qy: -0.6, qz: 0.5, a: 1, dx: 0.1, dy: 0.86, dz: 0.5, ux: 0.1, uy: -0.45, uz: 0.9 }); break; // over the shoulder
+    case 'shovel': case 'rod': case 'broom': Object.assign(a, { x: 0.2, y: -0.02 + c * 0.015, z: -0.17, qx: 0.6, qy: -0.6, qz: 0.5, a: 1, dx: 0.1, dy: 0.86, dz: 0.5, ux: 0.1, uy: -0.45, uz: 0.9 }); break; // over the shoulder
     case 'squeezebox': for (const s of S2) Object.assign(p.arm(s), { x: s * 0.19, y: -0.13, z: -0.26, qx: s, qy: -0.6, qz: 0.4, a: 1, dx: 0, dy: 1, dz: 0, ux: s * 0.35, uy: 0, uz: 1, g: 0.6 }); break;
     case 'lantern': case 'core': case 'bosscore': case 'bucket': k.swing(p, 1, 0.25 + c * 0.12, 0.24, 0.7, 0.1); Object.assign(a, { a: 0.9, dx: 0, dy: 0, dz: -1, ux: 0.1, uy: 1, uz: 0.1 }); break;
     case 'mug': Object.assign(a, { x: 0.17, y: -0.02, z: -0.25, qx: 0.7, qy: -0.7, qz: 0.3, a: 1, dx: 0, dy: 1, dz: 0, ux: 0.4, uy: 0, uz: 1, g: 0.8 }); break;
