@@ -6,7 +6,7 @@ import { memo } from '../../../player/deeds';
 import { BRIDGES, CHAIN, CRAG, FORGE, inForge, KEYS, LAKE, LEGS, MOULDS, ORGAN, PERCH, PIPES, POT, GANGWAY, RAMP, RIVER, SLUICES, spanY, TEA, TOP, TUNE, VAULT } from '../../../world/isles/fire/kettle';
 import { from } from '../../../world/isles/fire/ground';
 import type { Ctx } from '../../ctx';
-import { bell, mixHex, Sculpt, tone, V3 } from '../../sculpt';
+import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { burn, lively, sign, Skin, Stuff } from '../stuff';
 import { MAT } from '../stuff/mats';
@@ -47,7 +47,7 @@ function cracks(s: Stuff, fine: boolean) { const { x, z } = s.k.isl, g = new Ski
 
 // ── the forge ──
 /** The great face at the back of the hall: brow, nose, moustache and a beard of basalt around a mouth of fire. */
-function face(s: Stuff) {
+function* face(s: Stuff): Generator<unknown, void> {
   const c = s.stone, g = new Sculpt(s.tier > 1 ? 1 : 0.6), ex = (a: number, b: number) => Math.exp(-a * a - b * b), sm = (a: number, b: number, v: number) => smooth(a, b, v);
   const soot = (x: number, y: number) => ex(x / 3.1, (y - 4.6) / 2.6) * 0.75;
   const rel = (x: number, y: number): number => {
@@ -61,8 +61,10 @@ function face(s: Stuff) {
     const mo = Math.max((a - 2.25) / 1, (y - 4.35 + a * a * 0.17) / 1, 0.7 - y); d -= 5.2 * sm(0.16, -0.35, mo); d += 0.55 * Math.exp(-(((mo - 0.32) / 0.25) ** 2)); // the mouth and its lip
     const cap = sm(12.2, 12.5, y - 0.02 * a * a); d += 0.55 * cap; d += 0.3 * Math.exp(-(((y - 12.9 - 0.02 * a * a) / 0.35) ** 2)); d -= 0.14 * cap * Math.pow(Math.abs(Math.sin(a * 1.1)), 18); return d + 0.1 * Math.sin(x * 2.1 + y * 1.3) * Math.sin(y * 2.7 - x) * (a > 2.4 || y > 5 ? 1 : 0);
   };
-  const N = s.tier > 1 ? 52 : s.tier ? 36 : 24, Wd = 8.35, Ht = 15.4; g.push(...hall(s.k)(0, 0, FORGE.l - 1.1), FORGE.yaw).mat('rock', 0.5).color(c);
-  g.patch((u, v) => { const x = (u * 2 - 1) * Wd, y = -0.6 + v * (Ht + 0.6) - 1.6 * (u * 2 - 1) ** 4 * v; return [x, y, rel(x, y)]; }, N, N, { col: (u, v) => { const x = (u * 2 - 1) * Wd, y = -0.6 + v * (Ht + 0.6) - 1.6 * (u * 2 - 1) ** 4 * v, d = rel(x, y), e = 0.28, av = (rel(x + e, y) + rel(x - e, y) + rel(x, y + e) + rel(x, y - e) + rel(x + 0.8, y) + rel(x - 0.8, y) + rel(x, y + 0.8) + rel(x, y - 0.8)) / 8, k = clamp(1 + (d - av) * 0.95, 0.34, 1.32); let q = tone(mixHex(c, 0x8a6c58, 0.35 + 0.2 * Math.sin(y * 1.9 + x * 0.4)), k * (0.8 + 0.3 * v)); q = mixHex(q, 0x1c1618, sat(soot(x, y))); return q; } }); g.pop(); s.stones(g, 0.12);
+  // the whole relief is worked out once on a grid, row by row; its own neighbours tell how deep each point lies
+  const N = s.tier > 1 ? 52 : s.tier ? 36 : 24, Wd = 8.35, Ht = 15.4, n = N + 1, D = new Float32Array(n * n), X = (u: number) => (u * 2 - 1) * Wd, Y = (u: number, v: number) => -0.6 + v * (Ht + 0.6) - 1.6 * (u * 2 - 1) ** 4 * v; for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) D[j * n + i] = rel(X(i / N), Y(i / N, j / N)); if (j % 9 === 8) yield; }
+  const d = (i: number, j: number) => D[clamp(j, 0, N) * n + clamp(i, 0, N)], far = Math.max(1, Math.round(N / 17)); g.push(...hall(s.k)(0, 0, FORGE.l - 1.1), FORGE.yaw).mat('rock', 0.5).color(c);
+  g.patch((u, v) => [X(u), Y(u, v), d(Math.round(u * N), Math.round(v * N))], N, N, { col: (u, v) => { const x = X(u), y = Y(u, v), i = Math.round(u * N), j = Math.round(v * N), av = (d(i + 1, j) + d(i - 1, j) + d(i, j + 1) + d(i, j - 1) + d(i + far, j) + d(i - far, j) + d(i, j + far) + d(i, j - far)) / 8, k = clamp(1 + (d(i, j) - av) * 0.95, 0.34, 1.32); return mixHex(tone(mixHex(c, 0x8a6c58, 0.35 + 0.2 * Math.sin(y * 1.9 + x * 0.4)), k * (0.8 + 0.3 * v)), 0x1c1618, sat(soot(x, y))); } }); g.pop(); s.stones(g, 0.12); yield;
   // inside the mouth: a bowl of fire
   const h = new Sculpt(s.q), at = hall(s.k); h.push(...at(0, 0, FORGE.l - 1.1), FORGE.yaw).mat('rock', 1).color(0xff6a1c, 0.8).patch((u, v) => { const x = (u * 2 - 1) * 2.5; return [x, 0.7 + v * 3.9, -2.9 - 0.9 * Math.sin(u * Math.PI)]; }, 8, 6, { col: (u, v) => mixHex(mixHex(0xffb040, 0xd83c0c, v), 0x3a1410, sat(Math.abs(u * 2 - 1) * 1.2 - 0.3 + v * 0.3)) }); h.pop(); s.put(h); const P = at(0, 1.25, FORGE.l - 2.2); s.draw('lava', { x: P[0], y: P[1], z: P[2], r: 2.3, speed: 0.1, crust: 0.1 }); const R = new Rng(3); for (let i = 0; i < 7; i++) { const q = at((i - 3) * 0.58, 1.2, FORGE.l - 1.7 - Math.abs(i - 3) * 0.12 + R.range(-0.2, 0.2)); burn(s, q[0], q[1], q[2], 1.2 + 1.5 * Math.cos((i - 3) * 0.4) * R.range(0.7, 1.1), { wide: 0.75, halo: i === 3 ? 7 : 0 }); } const L = at(0, 0, 18); s.glowAt(L[0], L[1], L[2], 8, 0xff6a1c, 0.55);
 }
@@ -151,9 +153,9 @@ function* vault(s: Stuff): Generator<unknown, void> { const at = hall(s.k), B = 
 export const KETTLE_ART: IsleArt = {
   far(k) { plain(k.tier); const s = new Stuff(k); for (const _ of s.all('far')); pot(s, false); for (const _ of basalt(s, false)); pull(s, false); cracks(s, false); for (const _ of s.done()); },
   *near(k) {
-    plain(k.tier); const s = new Stuff(k); yield* s.all(); yield* river(s, RIVER.map(([a, b, y], i) => [k.isl.x + a, y, k.isl.z + b, [5, 4.6, 4.4, 4.2, 3.8, 4.4, 4.8, 5.2, 5.4, 6, 6.6, 7.6, 9, 11][i]]), 0.8, 0.5); yield; pot(s, s.tier > 0); yield; yield* basalt(s, true); yield; pull(s, true); cracks(s, s.tier > 0); yield; yield* walls(s); yield; face(s); yield; anvil(s); yield; works(s); yield; hammer(s); yield; glass(s); yield; inside(s); yield; bridge(s, GANGWAY, 5); yield; for (let i = 0; i < TEA.length; i++) { tea(s, i); yield; } yield* vault(s);
+    plain(k.tier); const s = new Stuff(k); yield* s.all(); yield* river(s, RIVER.map(([a, b, y], i) => [k.isl.x + a, y, k.isl.z + b, [5, 4.6, 4.4, 4.2, 3.8, 4.4, 4.8, 5.2, 5.4, 6, 6.6, 7.6, 9, 11][i]]), 0.8, 0.5); yield; pot(s, s.tier > 0); yield; yield* basalt(s, true); yield; pull(s, true); cracks(s, s.tier > 0); yield; yield* walls(s); yield; yield* face(s); yield; anvil(s); yield; works(s); yield; hammer(s); yield; glass(s); yield; inside(s); yield; bridge(s, GANGWAY, 5); yield; for (let i = 0; i < TEA.length; i++) { tea(s, i); yield; } yield* vault(s);
     // five low pipes that answer
-    const R = new Rng(91), { x, z } = k.isl; KEYS.forEach(([a, b], i) => { const g = new Skin(), y = k.isl.height(x + a, z + b); pipe(g, R, 0, -0.5, 0, 0.84, 0.84, tone(BASALT, 1.12), { cut: 0, foot: 0.3 }); const q = new Skin(); pipe(q, R, 0, 0.3, 0, 0.5, 0.05, 0xff9a3c, { cut: 0, foot: 0.02, glow: 1 }); const c = new THREE.BufferGeometry(); void c; let v = 0; const set = (M: THREE.Matrix4, t: Ctx) => { const on = memo[`${K}key`] === i ? sat(1 - (t.t - (memo[K + 'keyAt'] || -1e5)) / 1.1) : 0; v = damp(v, on, 12, t.dt); put3(M, x + a, y - v * 0.1, z + b); return 0.12 + 0.88 * v; }; part(s, `${K}pipe${i}`, g, set, true); part(s, `${K}pipe${i}b`, q, set, true); });
+    const R = new Rng(91), { x, z } = k.isl; KEYS.forEach(([a, b], i) => { const g = new Skin(), y = k.isl.height(x + a, z + b); pipe(g, R, 0, -0.5, 0, 0.84, 0.84, tone(BASALT, 1.12), { cut: 0, foot: 0.3 }); const q = new Skin(); pipe(q, R, 0, 0.3, 0, 0.5, 0.05, 0xff9a3c, { cut: 0, foot: 0.02, glow: 1 }); let v = 0; const set = (M: THREE.Matrix4, t: Ctx) => { const on = memo[`${K}key`] === i ? sat(1 - (t.t - (memo[K + 'keyAt'] || -1e5)) / 1.1) : 0; v = damp(v, on, 12, t.dt); put3(M, x + a, y - v * 0.1, z + b); return 0.12 + 0.88 * v; }; part(s, `${K}pipe${i}`, g, set, true); part(s, `${K}pipe${i}b`, q, set, true); });
     yield* s.done();
   },
   live(k) {
@@ -168,4 +170,3 @@ export const KETTLE_ART: IsleArt = {
     };
   },
 };
-void bell; void hexa;

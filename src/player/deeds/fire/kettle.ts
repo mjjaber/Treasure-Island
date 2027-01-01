@@ -30,7 +30,7 @@ const say = (g: Game, mine: boolean, t: string, cls = '') => { if (mine) g.hud.t
 export const KETTLE_DEEDS: Record<string, Deed> = {
   /** A low pipe of the organ: it sings when one steps on it. The night song, played back, opens something. */
   kettlepipe: (g, s, i, mine) => { const n = s.n; set('key', n); set('keyAt', now(g)); set('hand', now(g)); sound.play('kettlepipe' + n, s.x, s.y + 3, s.z, 1.3); g.view.parts.smoke(s.x, s.y + 0.2, s.z, 0, 1, 0, 0.5); const at = ago(g, 'tuneAt') < 12 ? get('tune') : 0, ok = TUNE[at] === n ? at + 1 : TUNE[0] === n ? 1 : 0; set('tune', ok); set('tuneAt', now(g)); if (ok === TUNE.length) { set('tune', 0); sound.play('rise', s.x, s.y, s.z); if (mine) { secret(g, i, 0); g.hud.banner('The organ is pleased', 'Something slides out between the pipes.'); } } },
-  kettletablet: (g, s, i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); if (!mine) return; pages('kettle', TABLETS); page(g, 'kettle', s.n); void i; },
+  kettletablet: (g, s, _i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); if (!mine) return; pages('kettle', TABLETS); page(g, 'kettle', s.n); },
   /** Three breaths within half a minute make the fire hot enough. */
   kettlebellows: (g, s, _i, mine) => { if (ago(g, 'pump' + s.n) < 1.1) return; const h = Math.min(1.25, heat(g) + 0.36); set('pump' + s.n, now(g)); set('heat', h); set('heatAt', now(g)); sound.play('kettlebreath', s.x, s.y + 1, s.z, 1.2); if (h > 0.95) sound.play('kettlerumble', s.x, s.y + 2, s.z, 0.8); say(g, mine, h < 0.5 ? 'The fire opens one eye.' : h < 0.95 ? 'The fire sits up.' : 'The fire is wide awake. Now, quickly: a gate!'); },
   /** A gate lets the melt run into its mould, if it is hot enough. */
