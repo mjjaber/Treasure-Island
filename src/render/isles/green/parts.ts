@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lighten } from './light';
 import { Rng, noise2 } from '../../../core/rng';
 import { lerp, sat, smooth, TAU } from '../../../core/math';
 import { Flight, Horn, hornAt, Rungs, Span, spanAt } from '../../../world/isles/green/lay';
@@ -47,7 +48,7 @@ export function pillow(g: Skin, c: V3, x: V3, y: V3, n: V3, b: number, hex: numb
 }
 /** A wall of fitted stones from a to b (feet), up to `h`, leaning back by `lean` per metre. Its outside is to the right of a-b. `gap` leaves stones out. */
 export function courses(s: Stuff, g: Skin, R: Rng, a: V3, b: V3, h: number, o: { lean?: number; sh?: number; sw?: number; col?: number; gap?: (u: number, y: number) => boolean; worn?: number; b?: number; lite?: boolean } = {}) {
-  const d = sub(b, a), L = len(d), t = unit(d), n: V3 = [-t[2], 0, t[0]], lean = o.lean ?? 0.12, up = unit([-n[0] * lean, 1, -n[2] * lean]), nn = unit(add(n, [0, 1, 0], lean)), rows = Math.max(1, Math.round(h / (o.sh ?? 0.7))), rh = h / rows, sw = (o.sw ?? 1.35) * (s.tier > 1 ? 1 : 1.5), col = o.col ?? s.stone;
+  const d = sub(b, a), L = len(d), t = unit(d), n: V3 = [-t[2], 0, t[0]], lean = o.lean ?? 0.12, up = unit([-n[0] * lean, 1, -n[2] * lean]), nn = unit(add(n, [0, 1, 0], lean)), rows = Math.max(1, Math.round(h / ((o.sh ?? 0.7) * (s.tier ? 1 : 1.7)))), rh = h / rows, sw = (o.sw ?? 1.35) * (s.tier > 1 ? 1 : s.tier ? 1.5 : 2.3), col = o.col ?? s.stone;
   for (let j = 0; j < rows; j++) { let u = -R.range(0, 0.5) * sw; while (u < L) { const w = sw * R.range(0.65, 1.3), u0 = Math.max(0, u), u1 = Math.min(L, u + w); u += w; if (u1 - u0 < 0.12) continue; const m = (u0 + u1) / 2, y = (j + 0.5) * rh; if (o.gap?.(m / L, y)) continue; const out = R.range(-0.035, 0.05) - (R.chance((o.worn ?? 0.1) * 0.5) ? R.range(0.05, 0.16) : 0), c = add(add(add(a, t, m), up, y), nn, out), tilt = R.range(-0.012, 0.012); pillow(g, c, add([t[0] * (u1 - u0) / 2, 0, t[2] * (u1 - u0) / 2], [0, 1, 0], tilt), [up[0] * rh / 2, up[1] * rh / 2, up[2] * rh / 2], nn, o.b ?? 0.05, vary(tone(col, (0.82 + 0.18 * smooth(0, 1.2, y)) * (j === rows - 1 ? 1.06 : 1)), R.next(), R.next()), 0, o.lite ?? s.tier < 2); } }
 }
 /** Slabs over a level area: f(u, v) in metres from a corner, `skip` leaves places out. */
@@ -114,7 +115,7 @@ export type Part = ReturnType<typeof rigOf>['movers'][number];
 /** Something that moves: `set` may write its matrix (`m.B`, already about its own point through `turn`) and its light `gl(0..1)`. */
 export function part(s: Stuff, key: string, o: V3, geos: THREE.BufferGeometry[], set: (c: Ctx, first: boolean, turn: (x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, sy?: number) => void, light: (k: number) => void) => void) {
   const r = rigOf(s.k), i = r.movers.length, E = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), A = new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]), turn = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sy = 1) => { const k = 1 / Math.sqrt(sy); r.uB[i].compose(p.set(o[0] + x, o[1] + y, o[2] + z), q.setFromEuler(E.set(rx, ry, rz)), sc.set(k, sy, k)).multiply(A); }, light = (k: number) => { r.uGl[i] = k; };
-  r.movers.push({ o, yaw: 0, v: 0, key, g: 1, last: NaN, i, set: (_m, c, first) => { if (first) turn(0, 0, 0); set(c, first, turn, light); } }); for (const g of geos) r.geos.push(tag(g, 'bone', 1, () => [i]));
+  r.movers.push({ o, yaw: 0, v: 0, key, g: 1, last: NaN, i, set: (_m, c, first) => { if (first) turn(0, 0, 0); set(c, first, turn, light); } }); for (const g of geos) r.geos.push(tag(s.tier ? g : lighten(g, 0.9, 0), 'bone', 1, () => [i]));
 }
 /** Stone for a moving part. */
 export const stone = (s: Stuff, g: Skin | Sculpt, moss = 0.3) => dress(g instanceof Skin ? g.build() : g, moss, s.green);

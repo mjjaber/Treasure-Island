@@ -11,6 +11,7 @@ import type { IsleArt, Kit } from '../kit';
 import { brick, hexa, lash, leafCard, lively, plank, post, sign, Skin, Stuff, vary } from '../stuff';
 import { add, curve, sub, unit } from '../stuff/mesh';
 import { bird, board, climb, courses, fill, frame, frond, grain, hang, horn, line, HornLook, hornSkin, monkey, part, person, pillow, ring2, slabs, span, spiral, steps, stick, stone, stroke, toad, waves, wood } from './parts';
+import { Lean } from './light';
 
 const THORN: HornLook = { c: [0x4d4a4c, 0x716c76, 0xb9aa97], rings: 0.42, deep: 0.085, flutes: 5, flat: 0.84, seg: 16, rows: 24, rough: 0.2 };
 const at = (k: Kit, p: Horn, down = 0.6): Horn => ({ ...p, x: k.isl.x + p.x, z: k.isl.z + p.z, y: k.isl.height(k.isl.x + p.x, k.isl.z + p.z) - down });
@@ -200,12 +201,12 @@ function wrap(s: Stuff, p: Horn, R: Rng) { const g = new Sculpt(s.q), N = 22, a0
 
 export const THORNBACK_ART: IsleArt = {
   far(k) {
-    const s = new Stuff(k), L: HornLook = { ...THORN, seg: 7, rows: 9 }; for (const p of THORNS) horn(s, at(k, p), L, 0.45); for (const p of GATE) horn(s, at(k, p), L, 0.35); head(s, true);
+    const s = new Lean(k), L: HornLook = { ...THORN, seg: 7, rows: 9 }; for (const p of THORNS) horn(s, at(k, p), L, 0.45); for (const p of GATE) horn(s, at(k, p), L, 0.35); head(s, true);
     const F = framed(k.isl.x + TEMPLE.x, TEMPLE.y, k.isl.z + TEMPLE.z, TEMPLE.yaw), g = new Skin(), c = mixHex(0x9a8f7e, s.stone, 0.35), bx = (r: number, f: number, y: number, w: number, h: number, d: number) => { const p = F(r, y + h / 2, f); brick(g, () => 0.5, p[0], p[1], p[2], w, h, d, TEMPLE.yaw, c, { b: 0.1, taper: 0.97, skip: 'b' }); }; for (const [hf, hr, y0, y1, b] of TIERS) bx(0, b, y0, hr * 2, y1 - y0, hf * 2); bx(0, -1.5, 9.6, 6.6, 3.2, 6); bx(0, -1.5, 12.6, 8, 0.8, 7.4); for (let q = -2; q <= 2; q++) { const p = F(q * 1.05, 13.5, -1.5); horn(s, { x: p[0], y: p[1], z: p[2], h: 3.1 - Math.abs(q) * 0.65, r: 0.5, yaw: TEMPLE.yaw + (q > 0 ? -1 : 1) * Math.PI / 2, lean: Math.abs(q) * 0.24 }, { ...L, seg: 5, rows: 4 }, 0.4); } s.stones(g, 0.6);
     for (const _ of s.all('far')); for (const _ of s.done());
   },
   *near(k) {
-    const s = new Stuff(k), i = k.isl, X = i.x, Z = i.z, R = new Rng(2024); yield* s.all();
+    const s = new Lean(k), i = k.isl, X = i.x, Z = i.z, R = new Rng(2024); yield* s.all();
     for (const [n, p] of THORNS.entries()) { if (n === HOLLOW) { hollow(s); yield; continue; } const q = at(k, p); horn(s, q, { ...THORN, rows: Math.round(9 + p.h * 0.66), seg: p.r > 2.4 ? 16 : p.r > 1.6 ? 12 : 9 }, 0.72); if (p.r > 2) { wrap(s, q, R); wrap(s, q, R); } yield; for (let e = 0; e < (s.tier > 1 ? 8 : 4); e++) { const a = R.range(0, TAU), d = p.r * R.range(1.15, 1.5), x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; s.tuft(x, i.height(x, z), z, R.range(0.25, 0.6), R); } }
     for (const p of GATE) { const q = at(k, p, 0.5); horn(s, q, THORN, 0.5); wrap(s, q, R); yield; } head(s); yield; yield* temple(s); drums(s); yield; yield* woods(s); bridge(s); yield;
     for (const [n, [x, z, , c]] of PITCHERS.entries()) { pitcher(s, x, z, c, n); yield; }

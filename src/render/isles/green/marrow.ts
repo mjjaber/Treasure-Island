@@ -12,6 +12,7 @@ import type { IsleArt } from '../kit';
 import { leafCard, lively, plank, post, Skin, Stuff } from '../stuff';
 import { add, curve, dress, sub, unit } from '../stuff/mesh';
 import { board, climb, fill, frame, frond, grain, limb, Limb, line, part, person, ring2, sheet, span, spiral, stick, stroke, waves, wood } from './parts';
+import { Lean } from './light';
 
 /** Marrow Beach, the picture. Bone is stone to the shaders: ivory colours, a little moss, no texture of its own. */
 const IVORY: [number, number, number] = [0xb9aa86, 0xe0d4b6, 0xf6eeda], AMBER = 0xf09a2c, DEEP = 0xa8480c, INK = 0x3a2a22, PAPER = 0xeadfc2;
@@ -165,9 +166,9 @@ function breath(s: Stuff) {
 }
 
 export const MARROW_ART: IsleArt = {
-  far(k) { const s = new Stuff(k); for (const p of ribs(k.isl)) rib(s, p, true); for (const _ of skull(s, true)); hand(s, true); question(s, true); tap(s, true); { const g = new Sculpt(1), B = spine(k.isl); B.forEach((b, n) => { if (n % 3 === 0) vertebra(g, { ...b, s: b.s * 1.2 }, false); }); bone(s, g, 0.1); } for (const _ of s.all('far')); for (const _ of s.done()); },
+  far(k) { const s = new Lean(k); for (const p of ribs(k.isl)) rib(s, p, true); for (const _ of skull(s, true)); hand(s, true); question(s, true); tap(s, true); { const g = new Sculpt(1), B = spine(k.isl); B.forEach((b, n) => { if (n % 3 === 0) vertebra(g, { ...b, s: b.s * 1.2 }, false); }); bone(s, g, 0.1); } for (const _ of s.all('far')); for (const _ of s.done()); },
   *near(k) {
-    const s = new Stuff(k), i = k.isl; yield* s.all(); for (const [n, p] of ribs(i).entries()) { rib(s, p); if (n % 2) yield; } const B = spine(i); for (let a = 0; a < B.length; a += 12) { const g = new Sculpt(s.q); for (const b of B.slice(a, a + 12)) vertebra(g, b, s.tier > 1 ? b.n < 62 : false); bone(s, g, 0.22); yield; }
+    const s = new Lean(k), i = k.isl; yield* s.all(); for (const [n, p] of ribs(i).entries()) { rib(s, p); if (n % 2) yield; } const B = spine(i); for (let a = 0; a < B.length; a += 12) { const g = new Sculpt(s.q); for (const b of B.slice(a, a + 12)) vertebra(g, b, s.tier > 1 ? b.n < 62 : false); bone(s, g, 0.22); yield; }
     yield* skull(s); yield* museum(s); heart(s); yield; hand(s); yield; tap(s); question(s); yield; leg(s); yield; little(s); yield; crabs(s); yield; for (let n = 0; n < BLEACHED.length; n++) { bleached(s, n); if (n % 3 === 2) yield; } weeping(s); yield; yield* gallery(s); breath(s); yield;
     const R = new Rng(6), T = ribs(i); for (const p of T) for (let q = 0; q < (s.tier > 1 ? 4 : 2); q++) { const a = R.range(0, TAU), x = p.foot[0] + Math.cos(a) * 1.1, z = p.foot[2] + Math.sin(a) * 1.1; s.tuft(x, i.height(x, z), z, R.range(0.25, 0.55), R); } for (const b of B) if (b.n > 24) { const a = R.range(0, TAU), x = b.x + Math.cos(a) * 1.1 * b.s, z = b.z + Math.sin(a) * 1.1 * b.s; if (Math.hypot(x - i.x - 10.5, z - i.z + 1.6) > 11) s.tuft(x, i.height(x, z), z, R.range(0.25, 0.6), R); } yield; yield* s.done();
   },
