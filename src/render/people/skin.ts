@@ -40,7 +40,7 @@ vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
  
   float ga=dot(gn,uSunDir),sl=mix(smoothstep(-.2,.35,ga),1.,smoothstep(.05,.35,ga))*mix(1.,sunLit(wp,gn),smoothstep(.06,.36,ga)),sh=cloudLit(wp.xz)*sl; vec3 sun=uSunCol*sh*1.32; vec3 nn=mix(gn,n,.72); vec3 amb=mix(uAmbGnd,uAmbSky,nn.y*.5+.5)*1.06;
   if(wp.y<0.){ float d=min(-wp.y,30.); vec3 wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
-  float nl=dot(n,uSunDir),ng=dot(gn,uSunDir); vec3 wr=vec3(.135,.06,.04)*flesh+.04*fuzz; vec3 soft=mix(vec3(nl),vec3(mix(nl,ng,.65),mix(nl,ng,.35),mix(nl,ng,.2)),flesh); vec3 dif=clamp((soft+wr)/(1.+wr),0.,1.);
+  float nl=dot(n,uSunDir),ng=dot(gn,uSunDir); vec3 wr=vec3(.135,.06,.04)*flesh+.04*fuzz; vec3 soft=mix(vec3(nl),vec3(mix(nl,ng,.65),mix(nl,ng,.35),mix(nl,ng,.2)),flesh); vec3 dif=clamp((soft+wr)/(1.+wr),0.,1.); dif.r=min(dif.r,dif.g*1.2+.06); /* blood shows at the edge of a shadow, but never as a red stripe */
   vec3 aoc=mix(vec3(ao),pow(vec3(ao),vec3(.86,1.,1.05)),flesh); vec3 l=amb*aoc+sun*dif*mix(aoc,vec3(1.),.5)+vec3(uFlash); l+=(uAmbSky+uAmbGnd)*(.1+.28*flesh)*max(dot(n,V),0.)*ao; // a little light from where we look, so that faces against the sun can be read
   l+=sun*vec3(1.,.28,.12)*flesh*red*.55*pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),3.)*clamp(.6-ng,0.,1.); // ears and nostrils glow against the sun
   // shine: two lobes on skin, one elsewhere; along the strands on hair

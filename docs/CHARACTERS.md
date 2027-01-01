@@ -88,5 +88,7 @@ Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain
 | dark triangles | corners in a hole: make the hull calmer, or `focus` there |
 | bluish shine in a crease | `o.gloss` too high: wet-looking holes mirror the sky |
 | torn edges | a detail thinner than two `cell`s |
+| dark patches on a collar or cuff | its two sides have crossed on the light mesh: drop the unseen one with `keep` |
+| square holes | an early `return` in the sculpture that forgets a shape further out (`if (far from the shirt) return` cut off the collar), or distances that grow too fast |
 
 Talking: `character.say(seconds)` moves the mouth. Smile and brows follow the action (`expression()` in `character.ts`), on top of `mood` in the recipe.

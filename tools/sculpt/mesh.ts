@@ -17,8 +17,10 @@ export function slope(f: Sdf, x: number, y: number, z: number, e: number, o: V3)
 export function skin(f: Sdf, lo: V3, hi: V3, h: number, keep?: (x: number, y: number, z: number) => boolean): Mesh {
   const B = 8, W = B + 1, n = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / h / B)), at = new Map<number, number>(), P: number[] = [], sig: number[] = [], cells: number[] = [], V = new Float32Array(W * W * W), nx = n[0] * B + 2, ny = n[1] * B + 2, R = h * B * 0.87;
   const id = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+  // Far from the surface, says the middle of the block. Distances that grow too fast (soft cuts, folds) exaggerate: ask the corners and the faces too, or square holes appear.
+  const H = B * h, near = (X: number, Y: number, Z: number, c: number) => { if (Math.abs(c) > R * 5) return false; for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { if ((i === 1 ? 1 : 0) + (j === 1 ? 1 : 0) + (k === 1 ? 1 : 0) === 1) continue; const d = f(X + (i * H) / 2, Y + (j * H) / 2, Z + (k * H) / 2); if (d < 0 !== c < 0 || Math.abs(d) < R * 0.3) return true; } return false; };
   for (let bk = 0; bk < n[2]; bk++) for (let bj = 0; bj < n[1]; bj++) for (let bi = 0; bi < n[0]; bi++) {
-    const X = lo[0] + bi * B * h, Y = lo[1] + bj * B * h, Z = lo[2] + bk * B * h, c = f(X + (B * h) / 2, Y + (B * h) / 2, Z + (B * h) / 2); if (Math.abs(c) > R * 1.45) continue;
+    const X = lo[0] + bi * B * h, Y = lo[1] + bj * B * h, Z = lo[2] + bk * B * h, c = f(X + (B * h) / 2, Y + (B * h) / 2, Z + (B * h) / 2); if (Math.abs(c) > R * 1.45 && !near(X, Y, Z, c)) continue;
     for (let k = 0, q = 0; k < W; k++) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) V[q++] = f(X + i * h, Y + j * h, Z + k * h);
     for (let k = 0; k < B; k++) for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
       const q = i + W * (j + W * k), v = [V[q], V[q + 1], V[q + W], V[q + W + 1], V[q + W * W], V[q + W * W + 1], V[q + W * W + W], V[q + W * W + W + 1]]; let m = 0; for (let t = 0; t < 8; t++) if (v[t] < 0) m |= 1 << t; if (m === 0 || m === 255) continue;
