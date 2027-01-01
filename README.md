@@ -59,8 +59,8 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 ```sh
 npm install
 npm run dev        # play it locally
-npm test           # builds, then runs everything: rules, a full voyage by a bot, crews of two and three, every quality level, phone layouts
-npm run test:sim   # only the rules, in about a second
+npm test           # builds, then runs everything: rules, a full voyage by a bot, crews of two and three, every quality level, phone layouts, a lost connection, and playing offline
+npm run test:sim   # only the rules and what is saved, in a few seconds
 npm run bench      # frame rate with no graphics card (add: -- width height slowdown)
 npm run build      # the finished site, in dist/
 ```

@@ -1,9 +1,9 @@
-/** npm test: builds the game and runs every check, a few at a time. `node tests/run.mjs sim` runs only the quick one. */
+/** npm test: builds the game and runs every check, a few at a time. `node tests/run.mjs sim` runs only the quick ones. */
 import { spawn, execSync } from 'child_process'; import { build } from 'esbuild'; import fs from 'fs'; import os from 'os'; import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), only = process.argv[2]; const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'saltlight-'));
 const run = (name, args, env = {}) => new Promise((r) => { const c = spawn('node', args, { cwd: root, env: { ...process.env, ...env } }); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); const t = setTimeout(() => c.kill(), 600000); c.on('close', (code) => { clearTimeout(t); console.log(`\n── ${name} ${code ? 'FAILED' : 'passed'}\n${o.trim()}`); r(code ? 1 : 0); }); });
 await build({ entryPoints: [path.join(root, 'tests/sim.ts')], bundle: true, platform: 'node', format: 'esm', outfile: path.join(tmp, 'sim.mjs'), logLevel: 'error', alias: { three: path.join(root, 'node_modules/three/build/three.module.js') } });
-const sim = run('simulation', [path.join(tmp, 'sim.mjs')]), quick = [run('lines that drop', ['tests/net.mjs']), run('what is kept', ['tests/keep.mjs'])]; let close = () => {}, bad = 0;
+const sim = run('simulation', [path.join(tmp, 'sim.mjs')]), quick = [run('what is kept', ['tests/keep.mjs'])]; if (only !== 'sim') quick.push(run('lines that drop', ['tests/net.mjs'])); let close = () => {}, bad = 0;
 if (only !== 'sim') {
   execSync('npm run build', { cwd: root, stdio: 'inherit' }); const { serve } = await import('./lib.mjs'); const s = await serve(); close = s.close;
   // browsers without a graphics card are heavy: a few at a time, or the slow ones starve
