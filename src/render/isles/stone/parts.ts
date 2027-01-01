@@ -181,6 +181,9 @@ export class Glass {
 /** Smoke from a chimney. */
 export const smoke = (s: Stuff, x: number, y: number, z: number, size: number, col = 0x9a8f88, a = 0.22, n = 7) => { for (let i = 0; i < n; i++) s.puff([x, y, z], { size: size * (0.8 + 0.4 * ((i * 0.618) % 1)), rise: size * 7, speed: 0.1, seed: i / n, spread: size * 0.25, col, a, drift: 1 }); };
 
+/** The smoke of an island that is at work (or has been on fire): seen from far out at sea, it leans with the wind. */
+export const signal = (s: Stuff, x: number, y: number, z: number, size: number, rise: number, col: number, a: number, n = 12) => { for (let i = 0; i < n; i++) s.puff([x, y, z], { size: size * (0.75 + 0.5 * ((i * 0.618) % 1)), rise, speed: 0.032, seed: i / n, spread: size * 0.3, col, a, drift: 1.6, far: true }); };
+
 /** Paper lanterns that rise into the night sky: `n` of them, each let go from a place at a moment. One draw, moved in the shader. */
 export class SkyLanterns {
   readonly mesh: THREE.Mesh; private at: THREE.InstancedBufferAttribute; private k = 0;

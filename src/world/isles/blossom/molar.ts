@@ -40,9 +40,9 @@ const room = (i: Island, t: Tools, [x, z, hx, hz, y, h]: [number, number, number
 
 export const MOLAR: Isle = {
   line: 'Worn flat by ten thousand years of weather. It still has a bit of a bite.',
-  pal: { sand: 0xedcb98, sandWet: 0xc79a6c, grass: 0xd8b878, grass2: 0xa39a5e, rock: 0xdba87c, rock2: 0xa9624a },
+  pal: { sand: 0xe2bd88, sandWet: 0xb98a5e, grass: 0xc4a25e, grass2: 0x8f8c4e, rock: 0xcb9066, rock2: 0x984f3a },
   woods: { palms: 14, trees: 24, kinds: [['pine', 2], ['cypress', 1]], lush: 0.4, tropic: 0, high: 20 },
-  mood: { haze: 1.25, fog: [0xf2c48c, 0.36], fogNight: [0x4a3a5c, 0.26], sun: 0xfff0d4, sky: 0xfff0e0, calls: [['omflute', 3], ['ombird', 1.2], ['omdust', 4]], callsNight: [['omflute', 2.4], ['omdrum', 1.1], ['owl', 0.7], ['cricket', 5]] },
+  mood: { haze: 1, fog: [0xe8b47c, 0.24], fogNight: [0x4a3a5c, 0.26], sun: 0xfff0d4, sky: 0xfff0e0, calls: [['omflute', 3], ['ombird', 1.2], ['omdust', 4]], callsNight: [['omflute', 2.4], ['omdrum', 1.1], ['owl', 0.7], ['cricket', 5]] },
   shape(x, z, h) {
     { const k = (1 - sm(-19.5, -15.5, x)) * sm(-64, -56, x) * (1 - sm(32, 42, Math.abs(z))); if (h > 25.4) h += (25.4 - h) * k; }
     if (x > -15 && x < 38 && z > -44 && z < 36) h = Math.max(h, 39.2); for (const [cx, cz, r, y] of OM.cusps) { const d = Math.hypot(x - cx, z - cz) / r; if (d < 1) h += y * (1 - d ** 2.3) ** 1.15; }
@@ -64,7 +64,7 @@ export const MOLAR: Isle = {
     t.sight('dial', 'The Great Sundial', 'Twelve stones and one long finger. It is right twice a day, and proud of it.', dx, dz, 8, D.y); t.spot({ x: dx, z: dz + 2.6, y: D.y + 0.8, r: 1.9, label: 'Push the stone hand', icon: 'hand', deed: 'omhand' }); { const a = 2.88, x = dx + Math.sin(a) * 9.6, z = dz - Math.cos(a) * 9.6, s = t.site('gong', x, z, { yaw: -a, room: 1.4 }); t.solid(box(s.x, s.z, s.y - 1, s.y + 2.2, 0.9, 0.2, s.yaw)); const [u, v] = local(s, 0, -1.1); t.spot({ x: u, z: v, r: 1.7, label: 'Ring the hour', icon: 'bell', deed: 'omring' }); } t.secret('chest4', dx + 3.6, dz + 2.2, D.y + 0.8); t.secret('moonpearl', dx - 3.4, dz - 2.4, D.y + 0.8); t.riddle('the big sundial', dx, dz, 9); t.lamp(dx, D.y + 2.4, dz, { c: [0.5, 0.42, 0.6], r: 12, size: 0, day: 0 });
     // ── houses in the cliff ──
     for (const q of OM.rooms) room(i, t, q); t.site('houses', X - 12, Z + 5, { y: 26 }); t.keep(X - 14, Z + 5, 15); t.keep(X - 34, Z + 3, 7); t.keep(X - 47, Z + 3, 6); for (const [x, z, y, h] of OM.ladders) put(i, t, 'ladder', { x: X + x, z: Z + z, y, yaw: -Math.PI / 2, h });
-    put(i, t, 'rock', { bodies: [[-13.2, -6, 8, 6.6], [-13.6, 3.5, 7.6, 6.4], [-13.4, 13, 7.8, 6.6]].map(([x, z, rx, rz], k) => ({ x: X + x, y: 38 + (k % 2) * 0.3, z: Z + z, rx, ry: 2.3, rz, yaw: [0.06, -0.05, 0.08][k], e: 0.3, solid: true })), cell: 1.15, moss: 0.05, seed: 5, col: 0xecd5ae, col2: 0xc08a5e });
+    put(i, t, 'rock', { bodies: [[-13.2, -6, 8, 6.6], [-13.6, 3.5, 7.6, 6.4], [-13.4, 13, 7.8, 6.6]].map(([x, z, rx, rz], k) => ({ x: X + x, y: 38 + (k % 2) * 0.3, z: Z + z, rx, ry: 2.3, rz, yaw: [0.06, -0.05, 0.08][k], e: 0.3, solid: true })), cell: 1.15, moss: 0.05, seed: 5, col: 0xdcc39a, col2: 0xc08a5e });
     t.sight('houses', 'Houses in the Cliff', 'Seven rooms, no stairs, and nobody was ever burgled. Or visited.', X - 17, Z + 4, 7); t.sight('high', 'The Highest Room', 'The cradle hangs by the window, so that the first thing anyone saw was the sea.', X - 9.9, Z + 9.8, 2.2, 31.3); t.spot({ x: X - 9.6, z: Z + 10.4, y: 31.3, r: 1.4, label: 'Read the wall', icon: 'map', deed: 'omwall' }); t.riddle('the houses in the cliff', X - 17, Z + 4, 9);
     for (const [x, y, z] of [[-12, 27.6, 1.4], [-11, 30, 9.3], [-13.6, 27.4, 8.2]]) t.lamp(X + x, y, Z + z, { c: [0.95, 0.5, 0.18], r: 7, size: 0, day: 0.03 }); t.site('hearth', X - 21, Z + 4, { y: i.height(X - 21, Z + 4), room: 2.5 }); put(i, t, 'fire', { k: 'camp', x: X - 21, z: Z + 4, s: 0.9 }); t.spot({ x: X - 19.4, z: Z + 5.2, r: 1.6, label: 'Warm your feet', icon: 'fire', deed: 'rest' });
     // ── warm air ──

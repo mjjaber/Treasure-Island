@@ -176,8 +176,8 @@ void main(){
   body*=.80+.30*crest+clamp(dot(-g,su)*.9,-.25,.35); body+=glow*(crest*crest*(.06+.20*face)+crest*face*back*.60*(1.-.5*uSunDir.y)+thin*(.035+.05*crest)+roll*.34);
   body=mix(body,uShallow*1.25*(lw*1.1+uSunCol*lit*.12)+.02*lw,clamp(st.g*.72,0.,.8)); body=mix(body,vec3(.012,.006,.022),ink*.93);
   // a low line of sight can pass right over the falling sea floor: follow it down the beach, and close the surface where it gets deep (q*q: islands are round)
-  float over=0.; if(D<18.){ float tn=max(vy/max(length(V.xz),.05),.02),c=-dot(vh,sh.zw),k=1.15*clamp(dep/max(beachAt(D),.05),.8,1.7),q=max(dep/tn,3.); for(int i=0;i<6;i++) q=min(k*beachAt(D+q*c+q*q*.007)/tn,90.); over=max(smoothstep(.15,.7,q*tn-dep),smoothstep(.21,.12,tn));
-    q=min((max(dep,0.)+.9)/tn,40.); over=max(over,smoothstep(-.45,.15,shoreAt(p-vh*q).x-q*tn)*smoothstep(.7,.4,tn))*smoothstep(18.,10.,D)*smoothstep(.02,.16,vW.y+dep); }
+  float over=0.; if(D<54.){ float tn=max(vy/max(length(V.xz),.05),.02),c=-dot(vh,sh.zw),k=1.15*clamp(dep/max(beachAt(D),.05),.8,1.7),q=max(dep/tn,3.); for(int i=0;i<6;i++) q=min(k*beachAt(D+q*c+q*q*.007)/tn,90.); over=max(smoothstep(.15,.7,q*tn-dep),smoothstep(.21,.12,tn));
+    q=min((max(dep,0.)+.9)/tn,40.); over=max(over,smoothstep(-.45,.15,shoreAt(p-vh*q).x-q*tn)*smoothstep(1.5,1.,tn))*smoothstep(54.,46.,D)*smoothstep(.02,.16,vW.y+dep); }
   float solid=max(max(smoothstep(2.6,6.6,dep),over),smoothstep(90.,190.,L)*smoothstep(.2,1.3,dep)); solid=max(solid,max(ink*.95,clamp(st.g*.7,0.,.8))); solid=max(solid,roll*.38);
 
   // sun or moon on the water: every facet that happens to mirror it

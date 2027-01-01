@@ -5,7 +5,7 @@ import { mixHex, tone, V3 } from '../../sculpt';
 import { Skin, Stuff } from '../stuff';
 import { crack, jag, pipe, Sculpt, lean } from './bits';
 
-const IRON = 0x6a605e, RUST = 0x8a4a2a, BASALT = 0x8c7e7c;
+const IRON = 0x565a60, RUST = 0x77492f, BASALT = 0x8c7e7c;
 /** What the smiths would rather forget: a bell on its side that one can walk into, half a wheel, a sword that curled up, a fork, nails as long as a man. */
 export function* scrap(s: Stuff): Generator<unknown, void> {
   const { x, z } = s.k.isl, g = new Sculpt(s.q), R = new Rng(83), G = (a: number, b: number) => s.ground(x + a, z + b), fine = s.tier > 1, old = (a: number, b: number, k = 0) => mixHex(mixHex(IRON, RUST, sat(0.4 + 0.5 * Math.sin(a * 3 + b * 1.7 + k) * Math.sin(b * 2.3 - a))), 0x2e2728, sat(0.35 * Math.sin(b * 3.1 + a * 2)));
