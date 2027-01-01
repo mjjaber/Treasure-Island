@@ -13,7 +13,7 @@ import { diveGrowth, diveVents, prepareDives } from './dives';
 
 /** How far things reach, per quality level: near models, small things, everything (metres), cross-fade, share of plants, floor cells per tile, triangles that near models may use. */
 const REACH = [
-  { near: -20, small: 12, far: 30, fade: 2, dens: 0.5, cells: 12, load: 20e3 },
+  { near: -20, small: 15, far: 34, fade: 2, dens: 0.72, cells: 12, load: 20e3 },
   { near: 9, small: 14, far: 38, fade: 1.6, dens: 0.66, cells: 24, load: 70e3 },
   { near: 11, small: 19, far: 46, fade: 1.8, dens: 0.9, cells: 36, load: 120e3 },
   { near: 19, small: 30, far: 60, fade: 2.4, dens: 1, cells: 36, load: 320e3 },
@@ -24,7 +24,7 @@ const SPECIES: Species[] = ['stag', 'table', 'brain', 'fan', 'tube', 'soft', 'an
 const ROCKS: RockKind[] = ['arch', 'head', 'mound', 'spire', 'boulders'], FARS: Stand[] = ['fBush', 'fPlate', 'fDome', 'fTube', 'fFan', 'fKelp'];
 /** Near corals do not cast shadows themselves: the far model of the same size does it for them, in the shadow pass only, at a tenth of the cost. */
 const CAST = new Set<Key>(ROCKS);
-const ROOM: Partial<Record<Key, number>> = { grass: 1100, kelp: 90, fKelp: 320, fBush: 700, fPlate: 420, fDome: 520, fTube: 420, fFan: 420, starry: 90, shelly: 90, clam: 60 };
+const ROOM: Partial<Record<Key, number>> = { grass: 1100, kelp: 90, fKelp: 320, fBush: 800, fPlate: 800, fDome: 520, fTube: 420, fFan: 420, starry: 90, shelly: 90, clam: 60 };
 
 /** One kind of thing, drawn in one call. */
 interface Batch { mesh: THREE.InstancedMesh; m: Float32Array; c: Float32Array; n: number; cap: number; /** stands in for near models in the shadow pass */ shade?: Batch; }
@@ -40,7 +40,7 @@ export function reefSpots(x: number, z: number, r: number, want?: Species[]) { c
 
 /** The sea floor and everything that grows on it. */
 export class Reef implements Scenery {
-  group = new THREE.Group(); tiles = new Map<number, TileT>(); private bed = new SeabedView(); private batch = new Map<Key, Batch>(); private light = new ReefLight(); private tier = 2; private R = REACH[2]; private last = { x: 1e9, y: 0, z: 0, yaw: 0, pitch: 0, mode: -1 }; private dirty = true; private todo: Key[] = []; /** near models come closer in crowded places, slowly, so that the cross-fade hides it */ private crowd = 0.75; private pl = Array.from({ length: 4 }, () => new THREE.Vector3());
+  group = new THREE.Group(); tiles = new Map<number, TileT>(); private bed = new SeabedView(); private batch = new Map<Key, Batch>(); private light = new ReefLight(); private tier = 2; private R = REACH[2]; private last = { x: 1e9, y: 0, z: 0, yaw: 0, pitch: 0, mode: -1 }; private dirty = true; private todo: Key[] = []; /** near models come closer in crowded places, slowly, so that the cross-fade hides it */ private crowd = 0.75; private lush = 2; private pl = Array.from({ length: 4 }, () => new THREE.Vector3());
   constructor() {
     live = this; this.group.add(this.bed.group, this.light.group); reefMats();
     // models are made one by one in the first seconds of the game
@@ -50,10 +50,11 @@ export class Reef implements Scenery {
     const old = this.R; this.tier = tier; this.R = REACH[tier]; const R = this.R; reefU.uReef.value.set(R.near, R.small, R.far, R.fade); this.light.setTier(tier); this.dirty = true;
     if (old.cells !== R.cells) for (const [k, t] of this.tiles) { this.drop(t); this.tiles.delete(k); }
     for (const [k, b] of this.batch) b.mesh.castShadow = this.casts(k);
+    const g = this.batch.get('grass'); if (g && (tier > 0) !== (this.lush > 0)) { g.mesh.geometry.dispose(); g.mesh.geometry = tier ? grassGeo(20) : grassGeo(9, 2.6); } this.lush = tier;
   }
   private casts(k: Key) { return this.tier > 0 && CAST.has(k); }
   private make(k: Key) {
-    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? grassGeo(20) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'weed' || k === 'fFan' ? M.lace : M.solid;
+    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? (this.tier ? grassGeo(20) : grassGeo(9, 2.6)) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'weed' || k === 'fFan' ? M.lace : M.solid;
     const add = (g: THREE.BufferGeometry, cap: number): Batch => { const mesh = new THREE.InstancedMesh(g, mat, cap); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; this.group.add(mesh); return { mesh, m: mesh.instanceMatrix.array as Float32Array, c: mesh.instanceColor.array as Float32Array, n: 0, cap }; };
     const b = add(geo, ROOM[k] ?? (rock ? 70 : 220)); b.mesh.castShadow = this.casts(k); this.batch.set(k, b); if ((FARS as Key[]).includes(k)) { b.shade = add(k === 'fKelp' ? kelpGeo(true, CLS.rock) : coralGeo(k as FarShape, CLS.near), k === 'fKelp' ? 320 : 260); b.shade.mesh.castShadow = true; b.shade.mesh.layers.set(1); } this.dirty = true;
   }

@@ -23,7 +23,13 @@ export class ReefLight {
           vec3 p=c+side*position.x*w; float d=length(mid-uCam); float fl=p.y-max(texture2D(uMap,p.xz*${MAPUV}+.5).r*32.-24.,-28.);
           vA=uOn*smoothstep(1.2,6.,d)*smoothstep(B*.5,B*.5-11.,length(rel))*smoothstep(-.3,3.5,fl)*exp(-d*uFogP.x*.8); vS=vec3(position.x,s,w); vSeed=iA.w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
         fragmentShader: LIGHT_GLSL + /* glsl */ `uniform sampler2D uNoise; varying vec3 vS; varying float vA,vSeed; void main(){ float t=uFogP.w; float e=1.-vS.x*vS.x; e*=e; float a=texture2D(uNoise,vec2(vS.x*vS.z*.085+vSeed*7.,t*.012+vSeed*3.)).g; float b=texture2D(uNoise,vec2(vS.x*vS.z*.27+vSeed*5.,t*.021+vSeed)).g; float k=smoothstep(.40,.72,a)*(.45+1.1*smoothstep(.38,.66,b));
-          float l=smoothstep(0.,.16,vS.y)*pow(1.-vS.y,1.2); vec3 c=(uFogSun*.55+uSunCol*.16+vec3(0.,.02,.02))*k*e*l*vA; gl_FragColor=vec4(outc(c)*.5,1.); }` })); }
+          float l=smoothstep(0.,.16,vS.y)*pow(1.-vS.y,1.2); vec3 c=(uFogSun*.55+uSunCol*.16+vec3(0.,.02,.02))*k*e*l*vA; 
+          #ifdef HI
+          gl_FragColor=vec4(c*.5,1.);
+          #else
+          gl_FragColor=vec4(c*.38,1.);
+          #endif
+          }` })); }
     // plankton and marine snow: a cloud that wraps around the camera; tiny bright grains, a few big soft ones close by
     { const N = 620, a = new Float32Array(N * 4); for (let i = 0; i < N; i++) a.set([r.next(), r.next(), r.next(), r.next()], i * 4); this.gp.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4));
       this.snow = new THREE.Mesh(this.gp, rawMat({

@@ -158,7 +158,7 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.6
   #endif
   c4.a=0.;
   #ifndef HI
-  c4.rgb=mix(mix(c4.rgb,vec3(.34,.50,.30),aux.z*.8),vec3(.45,.33,.42),smoothstep(.25,.7,aux.y)); 
+  { float v=sin(wp.x*1.9+sin(wp.z*1.3)*1.7)*sin(wp.z*2.3+sin(wp.x*.9)); c4.rgb=mix(mix(c4.rgb,vec3(.42,.56,.34)*(1.+.14*v),aux.z*.55),mix(vec3(.45,.33,.42),v>0.?vec3(.62,.34,.46):vec3(.34,.40,.30),abs(v)*.7),smoothstep(.25,.7,aux.y)); }
   #endif
   }`,
     frag: /* glsl */ `

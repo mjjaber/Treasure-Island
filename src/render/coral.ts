@@ -143,8 +143,8 @@ export function rockModel(kind: RockKind, seed: number): RockModel {
 
 // ---------------------------------------------------------------- plants
 /** A tuft of seagrass about a metre wide. */
-export function grassGeo(blades: number, seed = 5) {
-  const s = new Shape(), r = R(seed); s.slot = 0; for (let i = 0; i < blades; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.3) / blades) * 0.66, x = Math.cos(a) * d + jitter(r, 0.07), z = Math.sin(a) * d + jitter(r, 0.07), h = r.range(0.34, 0.85) * (1.08 - d * 0.4), w = r.range(0.011, 0.019), y0 = r.range(0, TAU), c = Math.cos(y0), n = Math.sin(y0), b = r.range(0.12, 0.42), f = r.next(), N = 3, v0 = s.count;
+export function grassGeo(blades: number, wide = 1, seed = 5) {
+  const s = new Shape(), r = R(seed); s.slot = 0; for (let i = 0; i < blades; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.3) / blades) * 0.66, x = Math.cos(a) * d + jitter(r, 0.07), z = Math.sin(a) * d + jitter(r, 0.07), h = r.range(0.34, 0.85) * (1.08 - d * 0.4), w = r.range(0.011, 0.019) * wide, y0 = r.range(0, TAU), c = Math.cos(y0), n = Math.sin(y0), b = r.range(0.12, 0.42), f = r.next(), N = wide > 1 ? 2 : 3, v0 = s.count;
     for (let k = 0; k <= N; k++) { const t = k / N, q = w * (1 - 0.25 * t), o = b * t * t * h; s.rgb = [lerp(0.13, lerp(0.42, 0.74, f), t), lerp(0.28, lerp(0.74, 0.82, f), t), lerp(0.2, lerp(0.36, 0.3, f), t)]; const look = { k: 0.45 + 0.55 * t, sway: t * Math.min(1, h * 1.1) }, N3 = norm([n * 0.5, 0.8, c * 0.5]), y = t * h * (1 - b * 0.25 * t) - 0.04; if (k === N) { s.vert([x + n * o, y, z + c * o], N3, 0, t, look); s.ix.push(v0 + k * 2 - 2, v0 + k * 2 - 1, v0 + k * 2); } else { for (const e of [-1, 1]) s.vert([x + c * e * q + n * o, y, z - n * e * q + c * o], N3, e, t, look); if (k) { const e = v0 + (k - 1) * 2; s.ix.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); } } } }
   return s.build(CLS.small);
 }
