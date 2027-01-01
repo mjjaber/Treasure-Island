@@ -152,6 +152,10 @@ export interface MatOpt {
   frag?: string;
   /** GLSL that may `discard` (leaf cards). Runs in both looks and in the shadow pass. `vC`, `vT`, `vW` are available. */
   cut?: string;
+  /** GLSL expression that lights the surface instead of `shade(...)`; may use everything `frag` may. */
+  lit?: string;
+  /** GLSL for the look without a graphics card: may change `alb`, which already contains the light of the corner. */
+  flat?: string;
   /** Fixed shine and see-through-to-sun amounts for the whole material. */
   gloss?: number; trans?: number;
 }
@@ -245,13 +249,14 @@ void main(){
   if(vW.y<.3){ vec2 u=vW.xz*.085; float t=uFogP.w*.035; float k=min(texture2D(uNoise,u+t).r,texture2D(uNoise,u*1.2-t).r); alb+=k*k*uSunCol*.55*smoothstep(.3,-1.5,vW.y)*smoothstep(-19.,-3.,vW.y)*vec3(.7,1.,.9); }`
     : kind === 'base' ? 'alb*=.88+.24*texture2D(uNoise,vec2(vW.x+vW.z,vW.y*1.7+vW.x*.3)*.23).g;' : ''}
   #endif
+  ${o.flat ?? ''}
   gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),1.);
   #else
   float t=uFogP.w; vec3 gn=normalize(vN); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
   ${kind === 'sail' ? 'alb=mix(alb,uEmbC*uEmbC,emb);' : ''}
   ${kind === 'terrain' ? TERRAIN_FRAG : SURFACE_FRAG}
   ${o.frag ?? ''}
-  gl_FragColor=vec4(outc(veil(shade(vW,n,gn,alb,gloss,ao,trans)+em,vW)),1.);
+  gl_FragColor=vec4(outc(veil(${o.lit ?? 'shade(vW,n,gn,alb,gloss,ao,trans)'}+em,vW)),1.);
   #endif
   #endif
 }`;
