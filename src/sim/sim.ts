@@ -18,7 +18,7 @@ import { Tales } from './tales';
 import { restow } from './berth';
 import { num, place, sailorLook, shipKind, shipLook } from './door';
 import { reward } from './levels';
-import { alongside, elsewhere, holdPays, percent } from './trade';
+import { alongside, elsewhere, holdPays, percent, promised } from './trade';
 
 interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; ship: number; team: number; life: number; }
 const V = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(), P4 = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -127,7 +127,7 @@ export class Sim {
     const s = this.ships.find((q) => q.id === i.space); if (!s) return; const p = Math.sin(s.pitch), r = Math.sin(s.roll), tilt = Math.hypot(p, r); if (tilt < 0.13) return; const sp = spec(s), v = Math.min(2.6, (tilt - 0.13) * 11) * dt, z = clamp(i.z + (p / tilt) * v, -sp.L / 2 + 1.1, sp.L / 2 - 0.9), lim = Math.max(0.3, inner(sp, z, i.y - 0.2) - 0.42), x = clamp(i.x - (r / tilt) * v, -lim, lim), y = restHeight(x, i.y + 0.1, z, sp) + 0.28;
     if (y > i.y + 0.25) return; i.yaw += (x - i.x) * 0.5; i.x = x; i.z = z; i.y = y; // a step or a hatch rim holds it
   }
-  sell(L: Item[], more = 1, why = '') { let gold = 0; const rep: Record<string, number> = {}; for (const i of L) { const l = LOOT[i.k]; if (!l) continue; const due = !!i.voy && this.voyage?.kind === 'haul' && this.voyage.id === i.voy, bonus = due ? 1.8 : more; gold += Math.round(l.value * bonus * (0.92 + this.r.next() * 0.16)); rep[l.rep] = (rep[l.rep] ?? 0) + Math.round(l.value * 0.22); if (due) { this.voyage!.got++; if (this.voyage!.got >= this.voyage!.need) this.finish(); } } this.items = this.items.filter((i) => !L.includes(i)); const top = Object.entries(rep).sort((a, b) => b[1] - a[1])[0] ?? ['any', 0]; this.ev('rew', gold, top[0], top[1], L.length === 1 ? LOOT[L[0].k].name : `${L.length} pieces of cargo${why}`); }
+  sell(L: Item[], more = 1, why = '') { let gold = 0; const rep: Record<string, number> = {}; for (const i of L) { const l = LOOT[i.k]; if (!l) continue; const due = promised(i, this.voyage), bonus = due ? 1.8 : more; gold += Math.round(l.value * bonus * (0.92 + this.r.next() * 0.16)); rep[l.rep] = (rep[l.rep] ?? 0) + Math.round(l.value * 0.22); if (due) { this.voyage!.got++; if (this.voyage!.got >= this.voyage!.need) this.finish(); } } this.items = this.items.filter((i) => !L.includes(i)); const top = Object.entries(rep).sort((a, b) => b[1] - a[1])[0] ?? ['any', 0]; this.ev('rew', gold, top[0], top[1], L.length === 1 ? LOOT[L[0].k].name : `${L.length} pieces of cargo${why}`); }
 
   // ───────────────────────── voyages ─────────────────────────
   start(v: Voyage, h: Island) { this.endVoyage(); v = structuredClone(v); v.id = this.id(); this.voyage = v; this.ev('voy', v.title, v.where); const r = this.r; if (v.kind === 'haul') for (let i = 0; i < v.need; i++) this.spawnItem('crate', v.pts[0].x + r.range(-3.5, 3.5), h.dock.y, v.pts[0].z + r.range(-1.2, 1.2), 0, { voy: v.id }); if (v.kind === 'dive') { const d = DIVES.find((q) => q.name === v.where)!; for (let i = 0; i < v.need; i++) { const a = r.range(0, TAU), q = d.kind === 'ruin' ? r.range(3, 9) : r.range(0.5, 7); this.spawnItem(d.kind === 'ruin' ? 'relic2' : 'relic', d.x + Math.cos(a) * q * (d.kind === 'ruin' ? 1 : 0.4), -12, d.z + Math.sin(a) * q, 0, { voy: v.id }); } } if (v.kind === 'hunt') { const s = this.enemy(v.x, v.z, v.tier > 2 ? 'brig' : 'cutter', v.boss); this.ai.get(s.id)!.hunt = v.id; } }

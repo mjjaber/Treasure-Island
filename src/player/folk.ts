@@ -6,6 +6,7 @@ import type { Ev, Mob } from '../sim/types';
 import { FOLK, clearWay, folkHomes } from '../world/folk';
 import { deeps } from '../world/deep';
 import { SPARK } from '../world/tales';
+import { owed } from './harbour';
 import { I } from '../ui/icons';
 import { el, esc } from '../ui/dom';
 
@@ -40,7 +41,7 @@ export class Friends {
     if (!m.a && this.favours[m.v] > 0) { m.a = 1; g.act(['folk', m.id, 'calm']); }
   }
   uses(add: (x: number, z: number, r: number, u: { label: string; icon: string; hold?: number; run: () => void }) => void) {
-    const g = this.g, m = this.closest(4.2); if (!m || m.st === 'flee') return; const F = FOLK[m.v], w = F.wishes[this.favours[m.v]], k = g.player.carryK; if (g.player.carry && w && Array.isArray(w.want) && w.want.includes(k)) add(m.x, m.z, 4.2, { label: `Give it to ${F.name}`, icon: 'heart', run: () => g.act(['folk', m.id, 'gift', (w.want as string[]).join()]) }); else if (m.st !== 'lead') add(m.x, m.z, 4.2, { label: `Talk to ${F.name}`, icon: 'talk', run: () => this.talk(m) });
+    const g = this.g, m = this.closest(4.2); if (!m || m.st === 'flee') return; const F = FOLK[m.v], w = F.wishes[this.favours[m.v]], k = g.player.carryK; if (g.player.carry && w && Array.isArray(w.want) && w.want.includes(k)) add(m.x, m.z, 4.2, { label: `Give it to ${F.name}`, icon: 'heart', run: () => { const to = owed(g); if (to) g.hud.toast(`That one is promised to ${to}. ${F.name} would like one that is yours to give.`); else g.act(['folk', m.id, 'gift', (w.want as string[]).join()]); } }); else if (m.st !== 'lead') add(m.x, m.z, 4.2, { label: `Talk to ${F.name}`, icon: 'talk', run: () => this.talk(m) });
   }
   talk(m: Mob) {
     const g = this.g, F = FOLK[m.v], M = g.menus, n = this.favours[m.v], w = F.wishes[n]; g.act(['folk', m.id, 'bow']); sound.play('mer', m.x, m.y, m.z);
