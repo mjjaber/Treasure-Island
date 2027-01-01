@@ -36,7 +36,7 @@ export class Ground {
     const q = k * 4, put = (o: Uint8Array, c: number[], a: number, dim = ao) => { o[q] = clamp(c[0] * dim * 255, 0, 255); o[q + 1] = clamp(c[1] * dim * 255, 0, 255); o[q + 2] = clamp(c[2] * dim * 255, 0, 255); o[q + 3] = clamp(a * 255, 0, 255); };
     let c = blend(hex(pal.grass), hex(pal.grass2), smooth(0.34, 0.66, N)); c = blend(c, [c[0] * 1.08, c[1] * 1.01, c[2] * 0.86], smooth(0.55, 0.8, N3) * 0.8); if (volc) c = blend(c, hex(0x4a4448), smooth(18, 34, y));
     put(this.top, c, volc ? smooth(0.168, 0.12, dc / s.r) * smooth(33, 31, y) : 0);
-    c = blend(hex(pal.sand), hex(pal.sandWet), smooth(1.0, -0.4, y)); if (y < -2) c = blend(c, hex(0x93a58c), smooth(-2, -12, y) * 0.7); put(this.low, c, s.type === 'bloom' ? sat01(this.litter[k] * 1.3) : 0);
+    c = blend(hex(pal.sand), hex(pal.sandWet), smooth(1.0, -0.4, y)); if (y < -2) c = blend(c, hex(0x93a58c), smooth(-2, -12, y) * 0.7); put(this.low, matt(c, smooth(-0.3, 1.1, y)), s.type === 'bloom' ? sat01(this.litter[k] * 1.3) : 0);
     c = blend(hex(pal.rock), hex(pal.rock2), N2 * 0.55 + smooth(0.4, 0.7, N3) * 0.2); if (volc) c = blend(c, hex(0x2a2430), smooth(22, 42, y)); put(this.rock, c, sd % 2 ? 0 : 1);
     this.spl[q] = (1 - g) * (1 - dirt) * 255; this.spl[q + 1] = Math.max(0, g * (1 - dirt) - lit) * 255; this.spl[q + 2] = rk * 255; this.spl[q + 3] = dirt * 255; if (lit < 0.02) this.spl[q] = Math.max(this.spl[q], 255 - this.spl[q + 1] - this.spl[q + 3]); return k;
   }
@@ -49,5 +49,7 @@ export class Ground {
 /** Shade and leaf litter around things: radius in metres, darkness, litter. */
 const SHADE: Partial<Record<Prop['t'], [number, number, number]>> = { tree: [5.6, 0.34, 0.95], treeB: [8.5, 0.4, 1], bloom: [5, 0.28, 1], pine: [3.6, 0.28, 0.7], cypress: [2.6, 0.4, 0.5], palm: [3.4, 0.24, 0.16], palmB: [3.4, 0.24, 0.16], banana: [2.4, 0.3, 0.45], bush: [1.9, 0.4, 0.3], bushF: [1.9, 0.4, 0.25], monst: [1.6, 0.3, 0.4], rockL: [5.4, 0.42, 0], rockM: [2.9, 0.4, 0], log: [2.2, 0.3, 0.6] };
 const sat01 = (v: number) => Math.max(0, Math.min(1, v)), hex = (h: number) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255], blend = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** Dry sand gives back a little more than a third of the light. Any paler, and a beach at noon is one white blot without grain or footprints. */
+const MATT = 0.36, matt = (c: number[], k: number) => { const l = 0.21 * c[0] ** 2.2 + 0.72 * c[1] ** 2.2 + 0.07 * c[2] ** 2.2, f = l > MATT ? 1 + ((MATT / l) ** 0.4545 - 1) * k : 1; return [c[0] * f, c[1] * f, c[2] * f]; };
 const all = new Map<Island, Ground>();
 export const groundOf = (i: Island) => { let g = all.get(i); if (!g) all.set(i, (g = new Ground(i))); return g; };
