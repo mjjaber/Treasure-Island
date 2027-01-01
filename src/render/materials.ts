@@ -24,6 +24,7 @@ export const G = {
   /** The two nearest ships: world to ship, and (half beam, half length, a hand above the deck, draft); half beam 0 = none */
   uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
+  /** A lagoon without surf: middle x, z, its radius, how still 0..1. See mood.ts */ uStill: { value: new THREE.Vector4(0, 0, 1, 0) },
   uFlash: { value: 0 },
   /** What makes one ship's wear differ from another's: four numbers 0..1. Ships set it before they are drawn. */
   uSeed: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.8) },
@@ -83,7 +84,7 @@ float SEA=0.;
 float dry=0.;
 vec3 tone(vec3 c){ c=c/(1.+max(max(c.r,c.g),c.b)*.22)*1.16; return clamp(c,0.,1.); }
 /** Linear light to whatever the current target wants. */
-vec3 outc(vec3 c){
+vec3 outc(vec3 c){ c=max(c,0.); // at the rim of a tiny triangle colours can run below zero; the glow would spread that as a dark blot
 #ifdef HI
   return c;
 #else

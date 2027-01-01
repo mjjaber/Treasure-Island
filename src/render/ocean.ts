@@ -48,12 +48,14 @@ void main(){
 
 /** Shared by both looks: the ship-shaped hole, the painted foam map. */
 const FRAG_HEAD = /* glsl */ `
-uniform vec4 uInk,uFn,uFf; uniform sampler2D uFoam; uniform vec4 uOff[2]; uniform float uPix;
+uniform vec4 uInk,uFn,uFf,uStill; uniform sampler2D uFoam; uniform vec4 uOff[2]; uniform float uPix;
 varying vec3 vW; varying vec2 vG; varying vec4 vF,vB; varying vec3 vQ; varying vec3 vH0,vH1;
 /** What ships, rocks and splashes painted here: sharp half near by, coarse half further out. */
 vec4 stirred(vec2 p){
   if(uFn.w<.5) return vec4(0.); vec2 a=(p-uFn.xy)/uFn.z,b=(p-uFf.xy)/uFf.z; float m=max(abs(a.x),abs(a.y)),q=max(abs(b.x),abs(b.y)); if(q>=1.) return vec4(0.);
   return m<.98?texture2D(uFoam,vec2(a.x*.25+.25,a.y*.5+.5)):texture2D(uFoam,vec2(b.x*.25+.75,b.y*.5+.5))*smoothstep(1.,.8,q); }
+/** No surf and hardly a ripple, 0..1: a lagoon that holds its breath. */
+float stillAt(vec2 p){ return uStill.w*smoothstep(uStill.z,uStill.z*.86,distance(p,uStill.xy)); }
 float inkAt(vec2 p){ return uInk.w*(1.-smoothstep(uInk.z*.55,uInk.z,length(p-uInk.xy))); }
 `;
 
@@ -117,7 +119,7 @@ void main(){
   #ifdef SOFT
   if(L<46.) g+=(rip(R3*p/${LAYERS[2][0]}+uOff[1].xy)*R3)*.17*live*smoothstep(46.,14.,L);
   #endif
-  float calm=mix(.55,1.,smoothstep(.2,3.5,dep)); g*=calm;
+  float calm=mix(.55,1.,smoothstep(.2,3.5,dep)),stl=stillAt(p); calm*=1.-.78*stl; g*=calm; sw.xy*=1.-.7*stl;
   vec4 st=stirred(p); g+=sw.xy+st.ba;
 
   // 2. surf: rollers walk in, break, and run up the sand ------------------------------------------------------------
@@ -125,7 +127,7 @@ void main(){
   if(D<30.){
     float b=beat(p,t); vec2 ss=texture2D(uRip,p*.047).ba; float sc=(ss.y-.5)*3.2+(ss.x-.45)*1.1; // scallops
     const float LAM=11.5; float q=b+(D+sc)/LAM,f=fract(q),x=(f>.82?f-1.:f)*LAM; float seg=.35+.65*smoothstep(.3,.62,texture2D(uNoise,p*.021+floor(q+.18)*.37).g);
-    float brk=smoothstep(21.,8.,D)*smoothstep(5.5,2.4,dep)*smoothstep(-1.,1.5,D),bump=exp(-x*x*(x<0.?1.9:.16));
+    float brk=(1.-stl)*smoothstep(21.,8.,D)*smoothstep(5.5,2.4,dep)*smoothstep(-1.,1.5,D),bump=exp(-x*x*(x<0.?1.9:.16));
     roll=bump*brk*seg; g+=sh.zw*(x*(x<0.?-1.9:-.16)*bump*.34*brk*seg);
     amt=smoothstep(-.35,.15,x)*exp(-max(x,0.)*mix(.62,.3,brk))*brk*seg*1.15+.3*smoothstep(10.,1.,D)*smoothstep(0.,5.,x)*smoothstep(9.4,7.4,x)*brk;
     // the sheet that slides up the beach
@@ -145,7 +147,7 @@ void main(){
   if(vB.w>.02){ float bn=vB.z/9.,fs=-dot(vB.xy,vec2(.995,.05)); vec2 cu=p*.0115-fract(vec2(t*.196,t*.0098)); // walks along with the crests
     float seg=smoothstep(.42,.60,texture2D(uNoise,cu).g+(r1.a-.5)*.12),top=smoothstep(.62,1.05,bn+(r1.b-.46)*.3); roll=max(roll,top*seg*smoothstep(-.12,.1,fs)*.9);
     white=max(white,(top*smoothstep(-.14,.08,fs)*1.1+smoothstep(.25,.85,bn)*smoothstep(.05,.3,fs)*.62)*seg*rg0); white=max(white,smoothstep(0.,.8,bn)*smoothstep(.06,-.16,fs)*(.30+.25*seg)*rg0); }
-  amt=max(amt,white*smoothstep(3.,8.,dep)); amt=max(amt,min(st.r,.9+.1*st.r)+amt*.3*min(st.r*4.,1.)); float ink=inkAt(p); amt*=1.-ink*.85;
+  amt=max(amt,white*smoothstep(3.,8.,dep))*(1.-stl); amt=max(amt,min(st.r,.9+.1*st.r)+amt*.3*min(st.r*4.,1.)); float ink=inkAt(p); amt*=1.-ink*.85;
   float fo=0.,thick=0.;
   if(amt>.03){ vec2 lp=p+g*.55; float la=texture2D(uRip,lp*.127+uOff[1].zw).b;
     #ifdef SOFT
@@ -174,10 +176,10 @@ void main(){
   body*=.80+.30*crest+clamp(dot(-g,su)*.9,-.25,.35); body+=glow*(crest*crest*(.06+.20*face)+crest*face*back*.60*(1.-.5*uSunDir.y)+thin*(.035+.05*crest)+roll*.34);
   body=mix(body,uShallow*1.25*(lw*1.1+uSunCol*lit*.12)+.02*lw,clamp(st.g*.72,0.,.8)); body=mix(body,vec3(.012,.006,.022),ink*.93);
   // a low line of sight can pass right over the falling sea floor: follow it down the beach, and close the surface where it gets deep (q*q: islands are round)
-  float over=0.; if(D<18.){ float tn=max(vy/max(length(V.xz),.05),.02),c=-dot(vh,sh.zw),k=1.15*clamp(dep/max(beachAt(D),.05),.8,1.7),q=max(dep/tn,3.); for(int i=0;i<6;i++) q=min(k*beachAt(D+q*c+q*q*.007)/tn,90.); over=max(smoothstep(.15,.7,q*tn-dep),smoothstep(.21,.12,tn));
-    q=min((max(dep,0.)+.9)/tn,40.); over=max(over,smoothstep(-.45,.15,shoreAt(p-vh*q).x-q*tn)*smoothstep(.7,.4,tn))*smoothstep(18.,10.,D)*smoothstep(.02,.16,vW.y+dep); }
+  float over=0.; if(D<54.){ float tn=max(vy/max(length(V.xz),.05),.02),c=-dot(vh,sh.zw),k=1.15*clamp(dep/max(beachAt(D),.05),.8,1.7),q=max(dep/tn,3.); for(int i=0;i<6;i++) q=min(k*beachAt(D+q*c+q*q*.007)/tn,90.); over=max(smoothstep(.15,.7,q*tn-dep),smoothstep(.21,.12,tn));
+    q=min((max(dep,0.)+.9)/tn,40.); over=max(over,smoothstep(-.45,.15,shoreAt(p-vh*q).x-q*tn)*smoothstep(1.5,1.,tn))*smoothstep(54.,46.,D)*smoothstep(.02,.16,vW.y+dep); }
   // the same over the flats further out, where the floor is not a beach: two steps along the line of sight find the depth it really ends in
-  if(D>10.&&dep<6.6){ float tn=max(vy/max(length(V.xz),.05),.02); if(tn<.3){ float q=min(shoreAt(p-vh*min(max(dep,.3)/tn,90.)).x/tn,90.); q=max(q,min(shoreAt(p-vh*max(q,0.)).x/tn,90.)); over=max(over,max(smoothstep(.5,2.2,q*tn-dep),smoothstep(38.,70.,q))*smoothstep(10.,18.,D)*smoothstep(.02,.5,dep)); } }
+  if(D>44.&&dep<6.6){ float tn=max(vy/max(length(V.xz),.05),.02); if(tn<.3){ float q=min(shoreAt(p-vh*min(max(dep,.3)/tn,90.)).x/tn,90.); q=max(q,min(shoreAt(p-vh*max(q,0.)).x/tn,90.)); over=max(over,max(smoothstep(.5,2.2,q*tn-dep),smoothstep(38.,70.,q))*smoothstep(44.,52.,D)*smoothstep(.02,.5,dep)); } }
   float solid=max(max(smoothstep(2.6,6.6,dep),over),smoothstep(90.,190.,L)*smoothstep(.2,1.3,dep)); solid=max(solid,max(ink*.95,clamp(st.g*.7,0.,.8))); solid=max(solid,roll*.38);
 
   // sun or moon on the water: every facet that happens to mirror it
@@ -212,7 +214,7 @@ void main(){
   vec4 st=stirred(p); body=mix(body,uShallow*1.5*lw,clamp(st.g*.7,0.,.8)); float ink=inkAt(p); body=mix(body,vec3(.012,.006,.022),ink*.93);
   float film=1.,amt=smoothstep(.5,1.,hn)*smoothstep(.2,1.,vQ.y)*.6;
   if(D<24.){ float b=beat(p,t),f=fract(b+(D+(a.a-.5)*3.)/11.5); amt=max(amt,exp(-f*5.)*smoothstep(.0,.03,f)*smoothstep(18.,7.,D)*smoothstep(-1.,1.,D)*.9); float wd=vQ.x+dep+surfLift(p,dep)+(a.a-.5)*.06; film=smoothstep(0.,.05,wd); amt=max(amt,smoothstep(.34,.02,wd)*.85); }
-  amt=max(amt,st.r)*(1.-ink); float fo=0.; if(amt>.03){ float lace=mix(a.b,texture2D(uRip,p.yx*.21-uOff[0].yx*1.7).b,.6/(1.+L*.01)); fo=smoothstep(1.-amt,1.2-amt,lace)*smoothstep(.03,.2,amt); }
+  amt=max(amt*(1.-stillAt(p)),st.r)*(1.-ink); float fo=0.; if(amt>.03){ float lace=mix(a.b,texture2D(uRip,p.yx*.21-uOff[0].yx*1.7).b,.6/(1.+L*.01)); fo=smoothstep(1.-amt,1.2-amt,lace)*smoothstep(.03,.2,amt); }
   vec3 col=mix(body,sky,F); float s=max(dot(R,uSunDir),0.); s*=s; s*=s; s*=s; float s2=s*s; s2*=s2; s2*=s2; col+=uSunCol*(s*.05+s2*s2*.85);
   vec3 fc=min(uAmbSky+uSunCol*.75,vec3(1.1)); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); col=mix(col,fc,fo*.88/(1.+L*.002)); float al=max(mix(.22,1.,smoothstep(.1,6.5,dep)),max(F*1.1,fo)); if(D<20.) al=max(al,smoothstep(.34,.20,V.y)*smoothstep(.05,.3,vW.y+dep)); al=max(al,1.-exp(-L*.009))*film; // low sight lines pass over the falling sea floor: close the surface
   gl_FragColor=vec4(outc(mix(col,vF.rgb,vF.a))*al,al); }`;
