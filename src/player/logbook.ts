@@ -19,7 +19,7 @@ export class Logbook {
   clear(crew = false) { try { localStorage.removeItem(crew ? CREW : SEA); } catch { /* private mode */ } }
   write() {
     const g = this.g, s = g.sim; if (g.mode !== 'play') return; let P: Page;
-    if (!s) { if (!g.net.code) return; P = { v: PAGE, at: Date.now(), code: g.net.code, guest: true, uid: g.uid, text: `With the crew of ${g.net.code}` }; }
+    if (!s) { if (!g.net.code) return; P = { v: PAGE, at: Date.now(), code: g.net.code, guest: true, uid: g.uid, text: 'With your friend’s crew' }; }
     else {
       const m = s.mine, q = g.players.get(g.me), p = g.player; if (!m || !q) return; const loot = s.items.filter((i) => i.space === m.id && !i.holder).length, i = nearestIsland(m.x, m.z), sp = spec(m), lost = p.dead > 0;
       P = { v: PAGE, at: Date.now(), code: g.net.role === 'host' ? g.net.code : '', text: `${m.name}, near ${i.name}${loot ? `, ${loot} ${loot > 1 ? 'treasures' : 'treasure'} aboard` : ''}`, sea: freeze(s), me: lost ? { x: sp.spawn.x, y: sp.deckY + 0.1, z: sp.spawn.z, yaw: 0, space: m.id, hp: 100, tool: 'sword' } : { x: p.b.x, y: p.b.y, z: p.b.z, yaw: p.yaw, space: p.space, hp: p.hp, tool: p.tool }, memo: { ...memo }, mark: g.mark, orders: [...g.orders] };

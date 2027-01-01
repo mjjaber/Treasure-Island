@@ -33,7 +33,7 @@ Take a contract from a trader, raise the anchor, let out the sails, follow the r
 
 Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and offline.
 
-**Play with friends:** tap *Invite friends* and send the link, show the QR code, or read out the six-letter code. The game runs on the host's device, so the host should keep it on screen. Phones connect to each other directly; on strict networks the game switches to an encrypted relay by itself. Finding each other uses the free public PeerJS service and, for the relay, free public MQTT brokers.
+**Play with friends:** tap *Play with friends* and share the link. You are the host; whoever taps the link is in your crew. There is no code to type. The game runs on the host's device, so the host should keep it on screen. Phones connect to each other directly; on strict networks the game switches to an encrypted relay by itself. Finding each other uses the free public PeerJS service and, for the relay, free public MQTT brokers.
 
 ## What is in it
 
