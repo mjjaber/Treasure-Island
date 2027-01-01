@@ -18,6 +18,7 @@ export interface Part {
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
   /** sculpted once for +X, used for both sides with the same texture */ mirror?: boolean;
   /** smile and brow shapes: move a point, in cm */ morphs?: ((x: number, y: number, z: number) => V3)[];
+  /** which way strands run, for hair: light then lies across them as a band */ grain?: (x: number, y: number, z: number) => V3;
   /** other things that throw shade on this part */ near?: Sdf[];
   /** parts that hide this one when worn together: triangles deep inside them are dropped */ under?: Record<string, Sdf>;
   /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball */ kind?: number;

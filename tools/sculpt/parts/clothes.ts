@@ -8,7 +8,7 @@ import { handSkin } from './hand';
 
 const S = J.sho;
 /** How cloth ages: dirt settles in folds, edges and raised folds fade, and large patches differ a little. */
-export function worn(o: Paint, x: number, y: number, z: number, dirt = 0.4, fade = 0.3) { const big = fbm(x * 0.16 + 3, y * 0.13, z * 0.16, 3), fine = fbm(x * 0.9, y * 0.9, z * 0.9, 3); o.shade *= (0.9 + 0.28 * (big - 0.35)) * (1 + fade * o.edge) * (1 - dirt * o.deep) * (0.96 + 0.08 * fine); o.gloss = 0.3; }
+export function worn(o: Paint, x: number, y: number, z: number, dirt = 0.4, fade = 0.3) { const big = fbm(x * 0.16 + 3, y * 0.13, z * 0.16, 3), fine = fbm(x * 0.9, y * 0.9, z * 0.9, 3), slub = noise(x * 4.5, y * 0.7, z * 4.5) + noise(x * 0.6, y * 5, z * 0.6); o.shade *= (0.9 + 0.5 * (big - 0.45)) * (1 + fade * o.edge) * (1 - dirt * o.deep) * (0.94 + 0.12 * fine) * (0.93 + 0.07 * slub); o.gloss = 0.3; }
 
 // ───────── trunk ─────────
 /** Body with a shirt on: the surface other clothes are built on. */
@@ -17,7 +17,7 @@ export const trunk = (k: number): Sdf => { const c = column(rows(k)), sh = both(
 const body = trunk(0);
 
 // ───────── shirt ─────────
-const shirtFolds = (() => { const a = folds([0.25, 1, 0], 3.6, 15, 3.3), b = both(pull([17, 134, -6], [0.3, 0, 1], 11, 17, 2.2)), c = folds([0, 1, 0], 2.8, 9, 8.1); return (x: number, y: number, z: number) => -0.3 * b(x, y, z) - 0.2 * a(x, y, z) - 0.28 * c(x, y, z) * smooth(118, 108, y); })();
+const shirtFolds = (() => { const a = folds([0.25, 1, 0], 3.6, 15, 3.3), b = both(pull([17, 134, -6], [0.3, 0, 1], 11, 17, 2.2)), c = folds([0, 1, 0], 2.8, 9, 8.1); return (x: number, y: number, z: number) => -0.2 * b(x, y, z) - 0.2 * a(x, y, z) - 0.28 * c(x, y, z) * smooth(118, 108, y); })();
 /** Opening at the throat: -: open. */
 const throat = (x: number, y: number, z: number) => Math.max(Math.abs(x + 0.35) - 0.5 - (y - 131.5) * 0.235, 131.5 - y, z + 1.5);
 const stand = (x: number, y: number, z: number) => smax(Math.abs(neckSkin(x, y, z) - 1.0) - 0.28, Math.abs(y - 148.2 - 0.12 * z) - 2.3, 0.2);
@@ -33,7 +33,7 @@ const shirtHull: Sdf = (x, y, z) => { const c = shirtOuter(x, y, z) + (Math.abs(
 export function shirt(): Part { return {
   name: 'shirt', hull: shirtHull, depth: 0.7, lo: [-22, 96, -15], hi: [22, 153, 15], cell: 0.24, tris: [850, 300, 80], texel: 6.5, fine: 2, slots: ['shirt', 'thread', 'metal', 'dark'], near: [neckSkin, vestShell],
   layers: [{ f: shirtF, paint: (o, x, y, z) => { worn(o, x, y, z, 0.35, 0.1); o.b = 0.75 * shirtSeams.thread(x, y, z); o.gloss = 0.1; } }, { f: shirtButtons, paint: (o) => { o.d = 0.55; o.shade = 1.25; o.gloss = 0.6; } }],
-  keep: (x, y, z) => y > 100 && shirtOuter(x, y, z) > (throat(x, y, z) < 1.2 || y > 145 ? -0.9 : -0.42), bind: sided(trunkBind), under: { waistcoat: (x, y, z) => Math.max(vestCut(x, y, z) + 1.3, vestBody(x, y, z)) },
+  focus: (_x, y) => (y > 139 ? 2.4 : y < 122 ? 0.5 : 1), keep: (x, y, z) => y > 100 && shirtOuter(x, y, z) > (throat(x, y, z) < 1.2 || y > 145 ? -0.9 : -0.42), bind: sided(trunkBind), under: { waistcoat: (x, y, z) => Math.max(vestCut(x, y, z) + 0.25, vestBody(x, y, z)) },
   charts: [flat([0, 0, -1], [0, 1, 0], { where: (_x, y) => y > 124 }), flat([0, 0, -1], [0, 1, 0], { scale: 0.3, where: (_x, y) => y <= 124 }), flat([0, 0, 1], [0, 1, 0], { scale: 0.4 }), ...[1, -1].flatMap((s) => [flat([s, 0.35, 0], [0, 1, 0], { scale: 0.45, where: (x, y) => x * s > 0 && y > 124 }), flat([s, 0, 0], [0, 1, 0], { scale: 0.3, where: (x) => x * s > 0 })]), ...sixWays({ scale: 0.5 })] }; }
 const shirtButtons: Sdf = (() => { const P = onto(body, 'front', [[0.2, 129.5], [0.2, 124]], 1); return (x, y, z) => { let d = 9; for (const p of P) d = Math.min(d, egg(p, [0.6, 0.6, 0.35])(x, y, z)); return d; }; })();
 /** Trunk of shirt and waistcoat. Close to the arm they give way when it is lifted. */
@@ -57,9 +57,9 @@ const vestBody = (() => { const c = column(vestRows), sh = both(rod([8, 144.0, 1
 /** How far outside the cut of the waistcoat a place is (negative = cloth): neck, arms, hem and the slit below the belt. */
 const vestCut = (X: number, y: number, z: number) => {
   const x = Math.abs(X), front = z < 1.5, neck = front ? Math.min(mix(-0.6, 7.6, sat((y - 124.5) / 22.5) ** 0.8) - Math.abs(X - 0.3), y - 124) : y - 147.6 + 0.01 * x * x;
-  const arm = -smax(15.9 - 2.2 * bell(y - 136.5, 5.5) - x, 126.6 + 0.035 * (z - 1.2) ** 2 - y, 5), hem = mix(90.6 - 2.6 * bell(x - 6.5, 4.5), 92, smooth(-5, 2, z)) + 0.25 * Math.sin(X * 0.7) - y, slit = front && y < 101 ? (101 - y) * 0.26 - Math.abs(X - 1.0) : -9; return Math.max(neck, arm, hem, slit); };
+  const arm = -smax(15.3 - 1.9 * bell(y - 136.5, 5.5) - x, 126.6 + 0.035 * (z - 1.2) ** 2 - y, 5), hem = mix(90.6 - 2.6 * bell(x - 6.5, 4.5), 92, smooth(-5, 2, z)) + 0.25 * Math.sin(X * 0.7) - y, slit = front && y < 101 ? (101 - y) * 0.26 - Math.abs(X - 1.0) : -9; return Math.max(neck, arm, hem, slit); };
 /** Cloth of the waistcoat is stiff: few, broad folds. */
-const vestFolds = (() => { const v = both(folds([0.12, 1, 0], 3.4, 12, 4.7, 0.9)), w = folds([-0.3, 1, 0.1], 4.6, 16, 6.1), arm = both(pull([16.5, 127.5, -3], [0.2, 0, 1], 9, 13, 5.2)), fl = folds([0, 1, 0], 3.0, 26, 2.6, 0.6); return (x: number, y: number, z: number) => -0.5 * v(x, y, z) * bell(y - 107, 7) - 0.6 * fl(x, y, z) * smooth(101, 91, y) - 0.34 * w(x, y, z) * smooth(106, 116, y) - 0.4 * arm(x, y, z); })();
+const vestFolds = (() => { const v = both(folds([0.12, 1, 0], 3.4, 12, 4.7, 0.9)), w = folds([-0.3, 1, 0.1], 4.6, 16, 6.1), arm = both(pull([16.5, 127.5, -3], [0.2, 0, 1], 9, 13, 5.2)), fl = folds([0, 1, 0], 3.0, 26, 2.6, 0.6); return (x: number, y: number, z: number) => -0.5 * v(x, y, z) * bell(y - 107, 7) - 0.6 * fl(x, y, z) * smooth(101, 91, y) - 0.34 * w(x, y, z) * smooth(106, 116, y) - 0.18 * arm(x, y, z); })();
 const at = (x: number, y: number) => onto(vestBody, 'front', [[x, y], [x, y]], 1)[0];
 const BUTTONS = [121.2, 115.9, 110.6, 105.6].map((y) => at(2.35, y)).map(([x, y, z]): V3 => [x, y, z - 0.35]);
 const vestSeams = seam([

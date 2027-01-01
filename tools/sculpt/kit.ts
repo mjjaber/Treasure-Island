@@ -85,6 +85,8 @@ export function strokes(S: Stroke[], k = 0.15, grain?: (s: number, along: number
     d = smin(d, own, k); hit.d = d; return d; };
   return { f: ((x, y, z) => at(x, y, z, false)) as Sdf, /** the nearest stroke (the object is reused) */ mark: (x: number, y: number, z: number): Hit => { at(x, y, z, true); return hit; } };
 }
+/** Random dots, as freckles are: 0..1 (1 = middle of a dot), about `1 / size` of them per cm. `many` 0..1 is the share of places that have one. */
+export function specks(x: number, y: number, z: number, size = 0.5, many = 0.6) { x /= size; y /= size; z /= size; const a = Math.floor(x), b = Math.floor(y), c = Math.floor(z); let m = 0; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (let k = c - 1; k <= c + 1; k++) { if (hash(i, j, k) > many) continue; const d = Math.hypot(x - i - hash(i + 91, j, k), y - j - hash(i, j + 91, k), z - k - hash(i, j, k + 91)), r = 0.22 + 0.3 * hash(i + 17, j + 17, k); m = Math.max(m, smooth(r, r * 0.35, d) * (0.45 + 0.55 * hash(i, j + 33, k + 33))); } return m; }
 /** Raised or pressed lines on a surface: returns centimetres to add to the distance. Each: curve, half width, height (+ = groove, - = ridge). */
 export function lines(L: { p: V3[]; w: number; h: number; /** how the height fades along the line */ fade?: number[] }[]) { const S = L.map((l) => ({ p: l.p, r: [0.01] })), q = L.map((l) => ({ ...l, k: strokes([S[L.indexOf(l)]], 0.01, undefined, l.w + 0.3) })); return (x: number, y: number, z: number) => { let d = 0; for (const l of q) { const h = l.k.mark(x, y, z); if (h.i < 0) continue; const e = bump(h.d + 0.01, l.w); if (e) d += e * l.h * (l.fade ? ramp(l.fade, h.t) : 1); } return d; }; }
 
