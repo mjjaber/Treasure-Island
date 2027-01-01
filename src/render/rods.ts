@@ -81,7 +81,7 @@ export function held(root: THREE.Object3D, kind: string): THREE.Mesh | null { le
 /** Metres, as shown: small fish are made a little bigger, and giants a little smaller, so both read well. */
 export const shownLength = (s: number, g: number) => { const L = cmOf({ s, g }) / 100; return Math.min(1.5, 0.16 + L * 0.82); };
 /** How a caught fish is framed in first person: to the left of its card on a wide screen, above it on a tall one. */
-export function catchFrame(cam: THREE.PerspectiveCamera) { const d = 0.6, hh = Math.tan((cam.fov * Math.PI) / 360) * d, hw = hh * cam.aspect, wide = cam.aspect > 1; return { d, x: wide ? -hw * 0.34 : 0, y: wide ? -hh * 0.13 : hh * 0.34, max: wide ? hw * 0.94 : hw * 1.66 }; }
+export function catchFrame(cam: THREE.PerspectiveCamera) { const d = 0.6, hh = Math.tan((cam.fov * Math.PI) / 360) * d, hw = hh * cam.aspect, wide = cam.aspect > 1; return { d, x: wide ? -hw * 0.34 : 0, y: wide ? -hh * 0.13 : hh * 0.34, max: wide ? hw * 0.84 : hw * 1.66 }; }
 /** How long a fish is drawn when you hold it up yourself. */
 export const catchSize = (f: { max: number }, len: number) => clamp(0.34 + len * 0.46, 0.42, 0.92) * Math.min(1, f.max / 0.92);
 /** Lowest point of the body in the middle, for a fish one metre long. Fins are flat and do not count. */
@@ -89,6 +89,6 @@ const bellies = new Map<number, number>();
 export function belly(s: number) { let b = bellies.get(s); if (b === undefined) { b = 0; const P = speciesGeo(s).getAttribute('position'); for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) < 0.13 && Math.abs(P.getX(i)) > 0.012) b = Math.min(b, P.getY(i)); bellies.set(s, b); } return b; }
 let wetM: THREE.ShaderMaterial | null = null; export const flap = { value: 1 };
 /** Wet, shiny and wriggling. `flap` says how much. */
-export const wetFish = () => (wetM ??= makeMat('base', { side: THREE.DoubleSide, gloss: 0.5, uniforms: { uFlap: flap }, vhead: 'uniform float uFlap;', vert: 'float w=p.z+.5; p.x+=sin(t*(7.+9.*uFlap)-p.z*4.2)*(.012+.15*w*w)*uFlap;', frag: 'em+=alb*(.05+.08*uNight);' }));
+export const wetFish = () => (wetM ??= makeMat('base', { side: THREE.DoubleSide, gloss: 0.27, uniforms: { uFlap: flap }, vhead: 'uniform float uFlap;', vert: 'float w=p.z+.5; p.x+=sin(t*(7.+9.*uFlap)-p.z*4.2)*(.012+.15*w*w)*uFlap;', frag: 'alb*=.8; em+=alb*(.05+.1*uNight);' }));
 /** The plain fish of the items list, before anyone knows what it is. */
 export const anyFish = () => made('fish', () => { const k = shownLength(7, SPECIES[7].kg[0] * 1000); return speciesGeo(7).clone().scale(k, k, k); });

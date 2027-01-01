@@ -13,7 +13,7 @@ import { Mark, Rings } from './rings';
 import { FishShadows } from './shadows';
 import { waveHeight } from '../world/waves';
 import { SPECIES } from '../world/fish';
-import { RODS } from '../world/angling';
+import { clearWay, RODS } from '../world/angling';
 import { BACK_T, flyTime, LAND_T, LINE, LineState, noLine, readLine } from '../player/fishing';
 import { clamp, damp, fx, fz, hyp, lerp, sat, smooth, TAU, wrapPi, yawTo } from '../core/math';
 import { sound } from '../core/audio';
@@ -57,7 +57,7 @@ class Rig {
     if (L.leaps !== this.leaps) { this.leaps = L.leaps; if (L.st === LINE.reel) { this.leapT = 0; this.px = this.P.x; this.pz = this.P.z; this.wet(c, 0.9); } }
     const st = this.st, near = hyp(at.x - c.cam.x, at.z - c.cam.z) < 90;
     // where the fish is shown: in front of your own eyes, or in the angler's hands
-    if (fp) { const q = catchFrame(view.cam); this.hand.set(q.x, q.y, -q.d).applyMatrix4(view.cam.matrixWorld); } else this.hand.set(at.x + fx(yaw) * 0.42, at.y + 1.3, at.z + fz(yaw) * 0.42);
+    if (fp) { const q = catchFrame(view.cam); this.hand.set(q.x, q.y, -q.d).applyMatrix4(view.cam.matrixWorld); } else this.hand.set(at.x + fx(yaw) * 0.42, at.y + 1.2, at.z + fz(yaw) * 0.42);
 
     // rod tip: bend toward the float with a springy feel
     const shown = !!rod && near; if (rod) {
@@ -80,7 +80,7 @@ class Rig {
       const len = P.distanceTo(this.tip); sag = st === LINE.reel ? len * 0.05 * Math.max(0, 0.5 - L.k) : len * (st === LINE.bite ? 0.02 : 0.05); low = h + 0.03;
     } else if (st === LINE.back) { const k = smooth(0, 1, this.t / BACK_T); V.copy(this.tip); V.y -= 0.55; P.lerpVectors(this.A, V, k); P.y += Math.sin(k * Math.PI) * 0.9; sag = 0.3 * (1 - k); this.v.set(0, 0, 0); }
     else if (st === LINE.land) { const k = Math.min(1, this.t / LAND_T); this.arcTo(k); P.y += 0.22; sag = 0.3 * k; }
-    else if (st === LINE.free) this.dangle(dt, c); else P.copy(this.hand);
+    else if (st === LINE.free) { this.dangle(dt, c); lineOn = false; this.alpha = 0; /* the rod is put down for a moment */ } else P.copy(this.hand);
     const far = P.distanceTo(c.cam); this.size = damp(this.size, st >= LINE.wait && st <= LINE.reel ? clamp(far / 3.8, 1, 3.4) : 0.55, 5, dt); this.alpha = damp(this.alpha, lineOn ? 1 : 0, 12, dt); if (!shown && st < LINE.fly) this.alpha = 0;
     F.visible = near && this.alpha > 0.05 && !(st === LINE.show && fp) && st !== LINE.land; F.position.copy(P); F.scale.setScalar(this.size); if (st === LINE.fly) F.rotation.set(E.x, yaw, E.z); else if (st < LINE.wait || st > LINE.reel) { Q.setFromUnitVectors(UP, V.copy(this.tip).sub(P).normalize()); F.quaternion.slerp(Q, 1 - Math.exp(-14 * dt)); if (st < LINE.wait) F.position.y -= 0.2 * this.size; }
     const pin = W.set(0, 0.28 * this.size, 0).applyQuaternion(F.quaternion).add(F.position); if (st === LINE.land || (st === LINE.show && fp)) pin.copy(this.hand); this.line.set(this.tip, pin, sag, low, this.alpha * (st === LINE.show ? 0 : st === LINE.land ? 1 - this.t / LAND_T : 0.85), view.pipe.on ? 1.25 * Math.max(1, view.gov.px()) : 0.9, view.w * view.gov.px(), view.h * view.gov.px());
@@ -94,13 +94,15 @@ class Rig {
   }
   private enter(was: number, c: Ctx) {
     const st = this.st, R = this.T.rings, L = this.L; if (st === LINE.wait && was === LINE.fly) { R.add(L.x, L.z, 1.1, 0.8); R.add(L.x, L.z, 0.5, 0.7); this.T.spray(L.x, waveHeight(L.x, L.z, c.t), L.z, 0.3); sound.play('splash', L.x, 0, L.z, 0.45); this.orbit = Math.random() * TAU; this.sub = 0.25; }
-    if (st === LINE.bite) { this.wet(c, 0.45); R.add(L.x, L.z, 1.6, 0.9); R.add(L.x, L.z, 0.9, 0.8); } if (was === LINE.bite && st !== LINE.reel) this.fled = 0; if (was === LINE.reel && st !== LINE.land) this.fled = 0; if (st === LINE.land) this.wet(c, 1.2); if (was === LINE.show && st !== LINE.free) this.stow = 0; if (st === LINE.free) this.A.copy(this.hand); if (st === LINE.reel) { this.sx = L.x; this.sz = L.z; }
+    if (st === LINE.bite) { this.wet(c, 0.45); R.add(L.x, L.z, 1.6, 0.9); R.add(L.x, L.z, 0.9, 0.8); } if (was === LINE.bite && st !== LINE.reel) this.fled = 0; if (was === LINE.reel && st !== LINE.land) this.fled = 0; if (st === LINE.land) { this.wet(c, 1.2); this.over = clearWay(this.hand.x, this.hand.y, this.hand.z, L.x, L.z) ? 0 : 1.1; } if (was === LINE.show && st !== LINE.free) this.stow = 0; if (st === LINE.free) this.A.copy(this.hand); if (st === LINE.reel) { this.sx = L.x; this.sz = L.z; }
   }
   private wet(c: Ctx, k: number) { const L = this.L; this.T.spray(L.x, waveHeight(L.x, L.z, c.t), L.z, k); this.T.rings.add(L.x, L.z, 1.5 * k, 0.8); if (k > 0.8) sound.play('splash', L.x, 0, L.z, 0.8 * k); }
   /** The float swings from the tip like the small pendulum it is. */
   private dangle(dt: number, c: Ctx) { const P = this.P, len = 0.55; if (P.distanceToSquared(this.tip) > 9) { P.copy(this.tip); P.y -= len; this.v.set(0, 0, 0); } for (let h = dt; h > 1e-4; h -= 0.016) { const q = Math.min(h, 0.016); this.v.y -= 9 * q; this.v.x += Math.sin(c.t * 1.1) * c.env.windF * 0.12 * q; this.v.multiplyScalar(Math.exp(-1.6 * q)); P.addScaledVector(this.v, q); V.copy(P).sub(this.tip); const l = V.length() || 1; if (l > len) { W.copy(P); P.copy(this.tip).addScaledVector(V, len / l); this.v.add(W.copy(P).sub(W).multiplyScalar(0.9 / q)); this.v.clampLength(0, 7); } } }
   /** The way from the water to the hands. */
-  private arcTo(k: number) { const u = k * k * (3 - 2 * k); this.P.lerpVectors(this.A, this.hand, u); this.P.y += Math.sin(k * Math.PI) * (0.3 + this.A.distanceTo(this.hand) * 0.1); }
+  private arcTo(k: number) { const u = k * k * (3 - 2 * k); this.P.lerpVectors(this.A, this.hand, u); this.P.y += Math.sin(Math.min(1, k * 1.15) * Math.PI) * (0.3 + this.A.distanceTo(this.hand) * 0.1 + this.over); }
+  /** Extra height to clear a pier on the way. */
+  private over = 0;
 
   /** Shadows: circling before the bite, pulling after it, fleeing if you missed. */
   private swimmers(c: Ctx, near: boolean) {

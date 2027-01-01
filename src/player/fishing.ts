@@ -238,7 +238,7 @@ export class Angler {
   // ───────────── the catch ─────────────
   private show() {
     const f = this.fish!, old = save.log[f.s]; this.fresh = !old; this.best = !!old && f.g > old[1]; this.swap = -1; if (save.creel.length >= CREEL * 2) { let low = Infinity; for (let i = 0; i < save.creel.length; i += 2) { const c = { s: save.creel[i], g: save.creel[i + 1] }, w = worth(c); if (w < low) { low = w; this.swap = c.s; } } }
-    this.set(LINE.show); sound.play(this.fresh || SPECIES[f.s].rarity > 2 ? 'win' : 'coin', undefined, undefined, undefined, 0.8); this.g.hud.fish.card({ fish: f, heft: heft(f), fresh: this.fresh, best: this.best, swap: this.swap, touch: this.g.input.touch }, (keep) => this.choose(keep));
+    this.set(LINE.show); this.g.hud.tip(''); sound.play(this.fresh || SPECIES[f.s].rarity > 2 ? 'win' : 'coin', undefined, undefined, undefined, 0.8); this.g.hud.fish.card({ fish: f, heft: heft(f), fresh: this.fresh, best: this.best, swap: this.swap, touch: this.g.input.touch }, (keep) => this.choose(keep));
   }
   /** Keep it or let it go. */
   choose(keep: boolean) {

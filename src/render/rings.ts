@@ -60,7 +60,7 @@ export class Boil {
       fragmentShader: LIGHT_GLSL + `varying float vA; varying vec2 vP; varying vec4 vF;
         vec3 hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
         float pop(vec2 p,float t){ float o=0.; vec2 g=floor(p), f=fract(p); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=vec2(float(x),float(y)); vec3 h=hsh(g+c); float u=fract(t*(.45+.4*h.z)+h.z*7.), r=u*.5; float d=length(c+.2+h.xy*.6-f); o=max(o,(smoothstep(.1,.0,abs(d-r))*.8+smoothstep(.12,.02,d)*(1.-smoothstep(.0,.3,u)))*(1.-u)*(1.-u)); } return o; }
-        void main(){ float t=uFogP.w; float far=smoothstep(70.,25.,length(vec3(vP.x,0.,vP.y)-uCam)); float b=mix(.16,max(pop(vP*1.25,t),pop(vP*2.3+9.,t*1.2)*.8),far); float a=vA*(b*.95+.13);
+        void main(){ float t=uFogP.w; float far=smoothstep(70.,25.,length(vec3(vP.x,0.,vP.y)-uCam)); float b=mix(.16,max(pop(vP*1.25,t),pop(vP*2.3+9.,t*1.2)*.8),far); float a=vA*(b*.95+.13*vA);
         vec3 c=min(uAmbSky*1.05+uSunCol*.62,vec3(1.15)); gl_FragColor=vec4(outc(mix(c,vF.rgb,vF.a)),clamp(a,0.,.9)*(1.-vF.a)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
