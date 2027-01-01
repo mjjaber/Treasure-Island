@@ -12,7 +12,7 @@ type Area = keyof typeof AREA; type Pen = CanvasRenderingContext2D;
 const FACE = '"Grenze Gotisch", Georgia, serif', SIGNS = ['The Lazy Eel', 'Fresh Bread', 'No Swimming', 'Customs House', 'Mind the Dog', 'Harbour Tax'];
 
 /** Where the pictures in the cabin hang: along, height, side, tilt. Used by below.ts for the frames. */
-export const pictures = (s: ShipSpec) => { const z = lerp(s.zq, s.L / 2, 0.32), y = s.deckY + 0.42; return [[z - 0.42, y, -1, 0.05], [z + 0.34, y + 0.05, -1, -0.09], [z + 0.1, y + 0.12, 1, 0.06]] as [number, number, number, number][]; };
+export const pictures = (s: ShipSpec) => { let k = -s.L / 2 + 3; while (k < s.zq + 0.3) k += 1.4; /* between the ribs, see hold.ts */ const z = k + 0.7, y = s.deckY + 0.42; return [[z - 0.3, y, -1, 0.05], [z + 0.3, y + 0.05, -1, -0.09], [z + 0.05, y + 0.12, 1, 0.06]] as [number, number, number, number][]; };
 export const PIC = { w: 0.42, h: 0.54 };
 
 function paintAll(c: Pen, name: string, n: number) {

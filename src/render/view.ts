@@ -107,6 +107,12 @@ export class View {
   mark(x: number, y: number, z: number, ok: boolean) { const m = new THREE.Mesh(itemGeo('dirt')!, M.base); m.position.set(x, y - 0.06, z); m.scale.setScalar(ok ? 1.2 : 0.8); this.scene.add(m); this.digs.push(m); if (this.digs.length > 16) this.digs.shift()!.removeFromParent(); }
 
   /** Sky, sea, lights and everything that depends on where the camera ended up. */
+  private aside = 0;
+  /** While a card covers one side of the screen, the picture slides over, so that whoever is talking can be seen. */
+  lean(on: boolean, dt: number) {
+    const was = this.aside; this.aside = damp(was, on ? 1 : 0, 7, dt); if (this.aside < 0.002 && !on) { this.aside = 0; if (was) this.cam.clearViewOffset(); return; }
+    const w = this.w, h = this.h, k = this.aside; if (w > h) this.cam.setViewOffset(w, h, w * 0.23 * k, 0, w, h); else this.cam.setViewOffset(w, h, 0, h * 0.2 * k, w, h);
+  }
   render(s: Scene3, dt: number, yaw: number) {
     const e = s.env, c = this.cam.position, t = e.t; this.cam.updateMatrixWorld(); const wh = waveHeight(c.x, c.z, t), own = s.ships; let dry = false; this.camY = c.y - wh;
     let best: [number, ShipS][] = []; for (const q of own) { const d = hyp(q.x - c.x, q.z - c.z); best.push([d, q]); } best.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const q = best[i]?.[1], d = best[i]?.[0] ?? 999; const D = G.uHD.value[i]; if (!q || d > 90 || q.sink > 0.25) { D.set(0, 1, 0, 0); continue; } const sp = spec(q); G.uHI.value[i].copy(this.ships.get(q.id)!.mat).invert(); D.set(sp.B / 2, sp.L / 2, sp.deckY + 0.2, sp.draft); V.copy(c).applyMatrix4(G.uHI.value[i]); if (Math.abs(V.x) < sp.B / 2 && Math.abs(V.z) < sp.L / 2 && V.y > sp.holdY - 0.3 + q.water * (sp.deckY - sp.holdY)) dry = true; if (i === 0) this.inHold = damp(this.inHold, dry && V.y < sp.deckY + 0.3 ? 1 : 0, 5, dt); }

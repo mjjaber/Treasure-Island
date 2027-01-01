@@ -29,6 +29,11 @@ JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in verte
 - `ctx.ts`: a scenery module has `group`, `setTier(tier, T)` and `update(ctx)`.
 - `post.ts`: shadow map, HDR, glow, sun rays, grading.
 
+## Villages, forts and the animals in them
+- `world/village.ts` decides what stands where (`planHaven`, `planFort` fill `island.decor` and add what is solid); `render/town/` builds it. `town.ts` makes each place when somebody comes near, a few milliseconds per frame, in layers (`shell furn fine pave cloth water trim`) that disappear one after another with distance. `mesher.ts` is the builder: `to(layer)`, `mat()`, `color()`, `box/tube/lathe/grid/ball`, `lamp()` for glows, `hearth()` for fires. Jobs are generators: `yield` whenever a few hundred triangles are done.
+- `island.built(x, z)` says where there is floor or paving. Grass asks it; anything else that grows should too.
+- `render/life/`: gulls, pelicans, parrots, crabs, lizards, hens and the cat, all built with `rig.ts`; `heard.ts` and the animals themselves make the sounds. Sounds that never stop (fire, fountain, the murmur of the tavern) are entries in `island.noises`.
+
 ## Tales
 A tale is a chain of chapters that the whole crew lives through together. Each has four files: the words and places (`world/tales.ts`, `world/soup.ts`), the host's rules (`sim/`), the pirate's side with goals, buttons, menu and news (`player/`), and what it puts into the world (`render/tale.ts`, `render/soup.ts`). The host keeps where the crew has got to in `env.tale` as `name:chapter:...`, so somebody who joins late sees the right page. Only one tale is told at a time; `save.tale` remembers the last chapter reached, and 99 once it is done.
 

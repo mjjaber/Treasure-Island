@@ -7,7 +7,7 @@ const sim = run('simulation', [path.join(tmp, 'sim.mjs')]); let close = () => {}
 if (only !== 'sim') {
   execSync('npm run build', { cwd: root, stdio: 'inherit' }); const { serve } = await import('./lib.mjs'); const s = await serve(); close = s.close;
   // browsers without a graphics card are heavy: a few at a time, or the slow ones starve
-  const todo = [['two players', 'crew'], ['phone layouts', 'ui'], ['every quality level', 'levels'], ['a tale for two', 'pals'], ['a whole voyage', 'play'], ['a day of fishing', 'fish'], ['a diver’s day', 'deep'], ['the ninth lamp', 'tale'], ['soup for a kraken', 'soup']];
+  const todo = [['two players', 'crew'], ['phone layouts', 'ui'], ['every quality level', 'levels'], ['a tale for two', 'pals'], ['closed and opened again', 'back'], ['a whole voyage', 'play'], ['a day of fishing', 'fish'], ['a diver’s day', 'deep'], ['the ninth lamp', 'tale'], ['soup for a kraken', 'soup']];
   const turn = async () => { for (let t; (t = todo.shift()); ) bad += await run(t[0], [`tests/${t[1]}.mjs`], { URL: s.url }); }; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.availableParallelism() >> 1)) }, turn));
 }
 bad += await sim; close(); fs.rmSync(tmp, { recursive: true }); process.exit(bad ? 1 : 0);

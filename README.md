@@ -39,6 +39,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 
 - Two ships, the cutter and the brigantine: sails, wind, anchor, wheel, cannons, holes to patch and water to bail
 - Twenty islands and one that is hidden: three havens with traders and a tavern, two forts, jungles, atolls, a volcano and sandbars
+- Villages under upturned hulls, with shops, market carts, a tavern, hens, a cat, parrots on the notice board, and lanterns strung over the square at night
 - A sea made from a real wave spectrum: calm in harbours, and up to seventy feet from trough to crest in the worst storms, with sea legs to match
 - Coral gardens full of fish, with whales, rays, turtles and glowing jellyfish
 - Dolphins that let you hold their fin and will take you to treasure if you ask
@@ -50,14 +51,15 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 - Three companies to work for: treasure maps and riddles, bounties, and dives
 - Wrecks and sunken ruins to dive, sharks, the kraken, a giant shark, skeleton crews, raider ships, storms, fog and night
 - Cutlass, pistol, scattergun, shovel, spyglass, squeezebox, fishing rod and powder kegs
-- Looks for your pirate and your ship, reputation with each company, and a logbook, saved in the browser
+- Looks for your pirate and your ship, reputation with each company, all saved in the browser
+- A logbook that keeps the voyage: if the phone closes the page, the title screen offers the way back, with the ship, the loot, the tale and the crew as you left them
 
 ## Work on it
 
 ```sh
 npm install
 npm run dev        # play it locally
-npm test           # builds, then runs everything: rules, a full voyage by a bot, a crew of three, phone layouts
+npm test           # builds, then runs everything: rules, a full voyage by a bot, crews of two and three, every quality level, phone layouts
 npm run test:sim   # only the rules, in about a second
 npm run bench      # frame rate with no graphics card (add: -- width height slowdown)
 npm run build      # the finished site, in dist/
