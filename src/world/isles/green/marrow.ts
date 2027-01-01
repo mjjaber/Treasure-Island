@@ -55,8 +55,8 @@ export const MARROW: Isle = {
   woods: { palms: 78, trees: 88, giants: 4, kinds: [['tree', 4], ['palm', 2], ['palmB', 2]], lush: 1.25, tropic: 0.85, high: 99 },
   mood: { haze: 1.05, fog: [0xd9dccb, 0.24], fogNight: [0x1d3b46, 0.42], sun: 0xfff3da, sky: 0xe2eef2, calls: [['gull', 7], ['bonesong', 4], ['chirp', 6], ['rattle', 2.4], ['warble', 3]], callsNight: [['bonesong', 8], ['drip', 3], ['owl', 1.4], ['rattle', 2], ['frog', 4]] },
   shape(x, z, h) {
-    // the bank the skull lies on: its chin is in the sand, not over it
-    const sx = x - SKULL.x, sz = z - SKULL.z, sc = Math.cos(SKULL.yaw), ss = Math.sin(SKULL.yaw), bank = lerp(Math.min(h, 1.75), 1.75, smooth(1.62, 0.98, Math.hypot((sx * sc - sz * ss) / 8.2, (-sx * ss - sz * sc - 2) / 13.6)));
+    // the bank the skull lies on: its chin is in the sand, with a heap in the middle where feet go in
+    const sx = x - SKULL.x, sz = z - SKULL.z, sc = Math.cos(SKULL.yaw), ss = Math.sin(SKULL.yaw), side = sx * sc - sz * ss, ahead = -sx * ss - sz * sc, top = 1.3 + 0.42 * Math.exp(-((side / 2.4) ** 2)) * smooth(9, 12, ahead), bank = lerp(Math.min(h, top), top, smooth(1.62, 0.98, Math.hypot(side / 8.2, (ahead - 2) / 13.6)));
     if (h < 0.6) return Math.max(h, bank); const c = smooth(1, 5, h), n = noise2(x * 0.032 + 9, z * 0.032 + 3, 31), m = noise2(x * 0.1, z * 0.1, 6), d = Math.hypot(x + 37, z + 9); let y = 5 + 5.6 * n + 1.3 * m;
     y = Math.max(y, 27 * (1 - smooth(5, 47, d)) + 2 + 2.4 * m * smooth(4, 12, d)); { const q = Math.hypot(x - COVE.x, z - COVE.z); y += 6.5 * smooth(9, 14, q) * smooth(27, 15, q); } y = lerp(h, y, c);
     // the bay with the bones in it: sand as far as the pond
