@@ -18,6 +18,8 @@ const shape = (x: number, z: number, h: number) => {
   for (const o of [0, TAU]) { const u = (th + o) / UP; if (u > 1.12) continue; const t = track(sat(u)), w = Math.abs(d - t.r); y = lerp(y, t.h, smooth(4.2, 2.1, w) * smooth(-0.04, 0.02, u) * smooth(1.12, 1.02, u)); }
   return y + (d < 11 ? 0 : (n - 0.5) * 0.35);
 };
+/** Which crags are giants; every third one is small. */
+const BIG = [5, 12, 20, 24, 28];
 export const NINTH: Record<string, Isle> = {
   'The Ninth Lamp': {
     line: 'It is on no chart. Somebody scratched it off all of them.', bare: true,
@@ -35,8 +37,8 @@ export const NINTH: Record<string, Isle> = {
       t.sight('lamp', 'The dark lamp', 'Eight lamps are never out of sight of each other. This was the ninth. It had nobody to look at.', X, Z, 4.5, F);
       const put = (k: string, a: number, r: number, room: number, yaw = a) => t.site(k, i.x + Math.sin(a) * r, i.z + Math.cos(a) * r, { yaw, room });
       // crags all round, leaving the landing, the path and the top free; and stacks out in the surf
-      for (let k = 0; k < 30; k++) { const stack = k >= 23, th = stack ? 0.9 + (k - 23) * 0.72 + t.rng.range(-0.15, 0.15) : 0.5 + (k / 23) * (TAU - 1) + t.rng.range(-0.08, 0.08), a = COVE + th, u = th / UP, pr = u < 1.1 ? track(sat(u)).r : 12; const R = stack ? t.rng.range(1.6, 3.4) : t.rng.range(2.1, 3.9), low = pr + 3.1 + R, d = stack ? t.rng.range(38, 47) : Math.max(low, u < 1.1 ? low + t.rng.range(0, 1.5) : 13.5 + R + (k % 2) * 4.5), x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d, g = i.height(x, z); if (d > 50) continue;
-        const H = stack ? t.rng.range(3.5, 8) - g : Math.max(2.5, (u < 1.1 ? track(sat(u)).h + t.rng.range(-1.5, 2.5) : TOP + t.rng.range(-1, 4.5)) - g); t.site('crag', x, z, { y: g - 1, yaw: t.rng.range(0, TAU), s: R, n: H + 1, room: R * 0.8 }); t.solid(cyl(x, z, g - 1, g + H * 0.86, R * 0.84)); }
+      for (let k = 0; k < 30; k++) { const stack = k >= 23, th = stack ? 0.9 + (k - 23) * 0.72 + t.rng.range(-0.15, 0.15) : 0.5 + (k / 23) * (TAU - 1) + t.rng.range(-0.08, 0.08), a = COVE + th, u = th / UP, pr = u < 1.1 ? track(sat(u)).r : 12, big = BIG.includes(k) ? 1.5 : k % 3 === 1 ? 0.6 : 1; const R = (stack ? t.rng.range(1.6, 3.4) : t.rng.range(2.1, 3.6)) * (big > 1 ? 1.3 : big), low = pr + 3.1 + R, d = stack ? t.rng.range(38, 47) : Math.max(low, u < 1.1 ? low + t.rng.range(0, 1.5) : 13.5 + R + (k % 2) * 4.5), x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d, g = i.height(x, z); if (d > 50) continue;
+        const H = stack ? t.rng.range(3.5, 7) * big - g : Math.max(2.2, ((u < 1.1 ? track(sat(u)).h + t.rng.range(-1.5, 2.5) : TOP + t.rng.range(-1, 3)) - g) * big); t.site('crag', x, z, { y: g - 1, yaw: t.rng.range(0, TAU), s: R, n: H + 1, room: R * 0.8 }); t.solid(cyl(x, z, g - 1, g + H * 0.86, R * 0.84)); }
       const house = put('house', 0.9, 10.2, 3); t.solid(box(house.x, house.z, house.y - 0.5, house.y + 1.5, 2.3, 0.3, house.yaw), box(house.x + Math.sin(house.yaw - Math.PI / 2) * 2.2, house.z + Math.cos(house.yaw - Math.PI / 2) * 2.2, house.y - 0.5, house.y + 2.3, 0.3, 1.5, house.yaw));
       t.sight('house', 'The keeper’s house', 'Two walls, one stove, and a hook for a coat that somebody took along.', house.x, house.z, 4);
       const book = put('book', 1.35, 9.4, 1); t.solid(cyl(book.x, book.z, book.y - 0.3, book.y + 0.85, 0.42)); t.spot({ x: book.x, z: book.z, r: 2.1, label: 'Read the lamp log', icon: 'map', deed: 'ninthlog' });

@@ -38,7 +38,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 ## What is in it
 
 - Two ships, the cutter and the brigantine: sails, wind, anchor, wheel, cannons, holes to patch and water to bail
-- Twenty islands: three havens with traders and a tavern, two forts, jungles, atolls, a volcano and sandbars
+- Twenty islands and one that is hidden: three havens with traders and a tavern, two forts, jungles, atolls, a volcano and sandbars
 - A sea made from a real wave spectrum: calm in harbours, and up to seventy feet from trough to crest in the worst storms, with sea legs to match
 - Coral gardens full of fish, with whales, rays, turtles and glowing jellyfish
 - Dolphins that let you hold their fin and will take you to treasure if you ask
@@ -46,6 +46,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 - Treasure on the sea floor: giant clams with pearls, buried chests, and three guarded hoards
 - Fishing with a rod, rare fish, cook's orders, and a stove on board
 - An atlas that fills up as you find each island's places and secrets
+- Two tales with chapters, told by the tavern keepers: *The Ninth Lamp*, a voyage through a storm to a lighthouse that is on no chart, and *Soup for a Kraken*, in which somebody finally brings it lunch
 - Three companies to work for: treasure maps and riddles, bounties, and dives
 - Wrecks and sunken ruins to dive, sharks, the kraken, a giant shark, skeleton crews, raider ships, storms, fog and night
 - Cutlass, pistol, scattergun, shovel, spyglass, squeezebox, fishing rod and powder kegs
