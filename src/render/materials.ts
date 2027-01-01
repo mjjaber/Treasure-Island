@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MAP_HALF, heightMap, MAP_N } from '../world/world';
 import { NW } from '../world/waves';
 import { SURF_GLSL } from './surf';
+import { TIDE_GLSL } from './shore';
 
 /** Uniforms shared by every material; updated once per frame. */
 export const G = {
@@ -15,6 +16,7 @@ export const G = {
   uWave: { value: Array.from({ length: NW }, () => new THREE.Vector4()) }, uWaveL: { value: new Float32Array(NW) },
   uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uSea: { value: 0.5 },
   uMap: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null },
+  /** Sea ripples and foam lace, see watertex.ts */ uRip: { value: null as THREE.Texture | null },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
   uFlash: { value: 0 },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
@@ -90,7 +92,7 @@ vec3 lightAt(vec3 wp,vec3 n){
 `;
 /** Fragment-only part of the HI look. Needs LIGHT_GLSL first. */
 export const SHADE_GLSL = /* glsl */ `
-uniform sampler2D uNoise; uniform highp sampler2DArray uSurf; uniform highp sampler2DShadow uShadow; uniform mat4 uShM; uniform vec4 uShP;
+uniform sampler2D uNoise,uRip; uniform highp sampler2DArray uSurf; uniform highp sampler2DShadow uShadow; uniform mat4 uShM; uniform vec4 uShP;
 ${SURF_GLSL}
 /** 0 in the shadow of a drifting cloud, 1 in the sun. */
 float cloudLit(vec2 xz){ vec2 u=(xz-uCloud.xy)*.00115; float k=texture2D(uNoise,u).g*.65+texture2D(uNoise,u*2.3+.37).g*.35; return 1.-uFogP.y*smoothstep(.62-uCloud.z*.28,.78-uCloud.z*.2,k); }
@@ -106,7 +108,7 @@ float sunLit(vec3 wp,vec3 gn){
   #endif
   return mix(1.,v,f); }
 /** Dancing light nets on anything under water. */
-float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.11; float t=uFogP.w*.028; vec2 w=(texture2D(uNoise,u*.5+t*.6).ba-.5)*.18; float a=texture2D(uNoise,u+w+vec2(t,t*.6)).r, b=texture2D(uNoise,u*1.23-w-vec2(t*.7,-t)).r; float k=min(a,b)+.25*a*b; return k*k*2.6; }
+float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.105; float t=uFogP.w*.022; vec2 w=(texture2D(uNoise,u*.5+t*.6).ba-.5)*.16; float a=texture2D(uRip,u+w+vec2(t,t*.6)).b, b=texture2D(uRip,u.yx*1.27-w-vec2(t*.7,-t)).b; float k=min(a,b)*1.3+.2*a*b; k*=k; return k*k*3.1; }
 /**
  * Light a surface. wp: world position, n: shading normal, gn: true surface normal, alb: colour,
  * gloss 0..1, ao 0..1, trans: how much sun glows through from behind (leaves, sails, fins).
@@ -124,7 +126,8 @@ vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
 vec3 veil(vec3 c,vec3 wp){
   vec3 d=wp-uCam; float L=length(d);
   if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(2.1,.95,.8)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
-  if(wp.y<-.02){ float k=L*clamp(-wp.y/max(uCam.y-wp.y,.05),0.,1.); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.11))*(uAmbSky*.55+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.12,.11))); }
+  // light bends down as it enters the sea, so even far away you look steeply into the shallows: they stay clear and turquoise
+  if(wp.y<-.02){ float vy=d.y/max(L,.01),k=min(L,-wp.y/sqrt(1.-(1.-vy*vy)*.565)); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.085))*(uAmbSky*.6+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.15,.14))); }
   vec4 f=fogAt(wp); return mix(c,f.rgb,f.a); }
 /** One surface texture with its own scale; d1,d2 are the screen derivatives of uv. */
 vec4 surfTex(float l,vec2 uv,vec2 d1,vec2 d2){ float k=surfInfo(l).x; return textureGrad(uSurf,vec3(uv*k,l),d1*k,d2*k); }
@@ -228,6 +231,7 @@ varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT;
 #ifndef HI
 varying vec4 vF;
 #endif
+${kind === 'terrain' ? TIDE_GLSL : ''}
 ${kind === 'sail' ? 'varying vec2 vS; uniform sampler2D uEmb; uniform vec3 uEmbC; uniform vec4 uSail;' : ''}${kind === 'terrain' ? 'varying vec4 vSpl;' : ''}
 ${o.fhead ?? ''}
 void main(){
@@ -276,7 +280,9 @@ const TERRAIN_FRAG = /* glsl */ `
     a/=max(tw,.001); g=(a.ba-.5)*2.*step(.001,tw); n=normalize(gn+vec3(g.x,0.,g.y)*.55);
     if(w.z>.02){ vec3 q=abs(gn); vec4 s; vec2 r; if(q.y>.8){ s=surfTex(3.,w0,dx,dy); r=(s.ba-.5)*2.; s.ba=r; n=mix(n,normalize(gn+vec3(r.x,0.,r.y)*.8),w.z); } else { vec3 px=dFdx(vW),py=dFdy(vW); if(q.x>q.z){ s=surfTex(4.,vW.zy,px.zy,py.zy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(0.,r.y,r.x)*.9),w.z); } else { s=surfTex(4.,vW.xy,px.xy,py.xy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(r.x,r.y,0.)*.9),w.z); } } float k=smoothstep(.25,.75,w.z+(s.g-.5)*.5); a=mix(a,s,k); }
     alb*=a.r*2.15*(.8+.24*mac+.18*mid); ao*=.7+.36*a.g; h=a.g; }
-  if(vW.y<1.1){ float wv=sin(t*.55+vW.x*.05+vW.z*.04)*.22; float wet=smoothstep(.95+wv,.35+wv,vW.y+(h-.5)*.25); alb*=1.-.36*wet; gloss=max(gloss,wet*step(-.3,vW.y)*.5); }`;
+  if(vW.y<.9&&vW.y>-1.){ // wet sand, in step with the surf (see shore.ts): dark and shining where the last wave has been, with a little lace left at its highest point
+    float b=beat(vW.xz,t),pb=fract(b),y=vW.y+(h-.5)*.05; vec2 sw=swash(b)*RUNUP-.04; float wet=smoothstep(.15,-.01,y-sw.y),shine=wet*smoothstep(-.35,-.02,vW.y); alb*=1.-.42*wet; n=normalize(mix(n,gn,wet*.65)); gloss=max(gloss,shine*.62);
+    float lace=smoothstep(.5,.68,texture2D(uRip,vW.xz*.36).b)*smoothstep(.055,.0,abs(y-sw.y+.03))*smoothstep(.3,.5,pb)*smoothstep(1.,.6,pb); alb=mix(alb,vec3(.9,.93,.92),lace*.75); }`;
 /** The workhorse materials. */
 export const M = { base: null as never as THREE.ShaderMaterial, two: null as never as THREE.ShaderMaterial, sway: null as never as THREE.ShaderMaterial, terrain: null as never as THREE.ShaderMaterial };
 export function initMaterials() { M.base = makeMat('base'); M.two = makeMat('base', { side: THREE.DoubleSide }); M.sway = makeMat('sway', { side: THREE.DoubleSide }); M.terrain = makeMat('terrain'); }
