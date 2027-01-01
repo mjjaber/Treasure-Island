@@ -1,3 +1,4 @@
+import { freeze, thaw } from '../src/sim/logbook';
 import { reach } from './isles';
 /** Checks on the Reefborn: they are where they should be, keep their manners, lead the way and take presents. */
 import { sound } from '../src/core/audio';
@@ -42,4 +43,13 @@ export function folkTests({ ok, test, mk, run }: Kit) {
   });
   test('every village has a fire, a crowd after dark and room to walk', () => { for (const i of islands.filter((q) => q.type === 'haven')) { const K = i.noises.map((n) => n.k); ok(K.includes('fire') && K.includes('crowd'), `${i.name} can be heard: ${K.join()}`); ok(i.noises.every((n) => hyp(n.x - i.plaza.x, n.z - i.plaza.z) < 40), 'near the square'); const can = reach(i); for (const n of i.npcs) ok(can(n.x, n.y, n.z, 2.4, 2), `${n.role} on ${i.name} can be walked to`); } });
   test('nothing grows through floors and paving', () => { for (const i of islands.filter((q) => q.type === 'haven')) { for (const n of i.npcs) if (n.role !== 'harbour') ok(i.built(n.x, n.z) === 1, `${n.role} stands on a floor`); ok(i.built(i.plaza.x, i.plaza.z) === 1, 'the square is paved'); ok(i.built(i.plaza.x + i.dock.dx * 16, i.plaza.z + i.dock.dz * 16) === 1, 'so is the lane'); ok(i.built(i.plaza.x - i.dock.dx * 40, i.plaza.z - i.dock.dz * 40) === 0, 'the hill is wild'); } });
+  test('the logbook: a sea written down is the same sea when it is read', () => {
+    const { s, p } = mk(); const m = s.mine!; p.space = m.id; p.x = 0; p.y = spec(m).deckY; p.z = 1; s.step(0.05); m.anchorDown = false; m.anchor = 0; m.sailT = 0.7; m.look = [2, 1, 1, 0];
+    const a = s.spawnItem('chest1', 0.6, spec(m).deckY, 2, m.id), b = s.spawnItem('skull', 0, 0, 0, 0); b.holder = p.id; s.act(p.id, ['tale', 'begin', 0]); run(s, 20); const voy = s.env.tale;
+    const page = JSON.parse(JSON.stringify(freeze(s))); ok(b.holder === p.id, 'writing changes nothing: what is carried stays in the hand'); ok(JSON.stringify(page).length < 60000, `a page is small (${JSON.stringify(page).length} letters)`);
+    const t = thaw(page)!; ok(t, 'it can be read'); ok(Math.abs(t.mine!.x - m.x) < 0.001 && Math.abs(t.mine!.yaw - m.yaw) < 0.001 && t.mine!.look.join() === '2,1,1,0', 'the ship is where she was, in her colours'); ok(t.items.some((i) => i.id === a.id && i.space === m.id) && t.items.some((i) => i.id === b.id && !i.holder && i.space === m.id), 'the loot is aboard'); ok(t.env.tale === voy && t.tales.k === s.tales.k, 'the tale goes on'); ok(t.tales !== s.tales && t.tales.soup instanceof Object && typeof t.tales.step === 'function', 'its parts work'); ok(t.players.size === 0, 'nobody is aboard yet');
+    t.join({ ...p, space: t.mine!.id }); const ids = new Set(t.items.map((i) => i.id)), n = t.spawnItem('skull', 0, 0, 0, 0); ok(!ids.has(n.id) && !t.ships.some((q) => q.id === n.id), 'numbers are not given out twice'); run(t, 60); ok(t.ships.every((q) => Number.isFinite(q.x + q.y + q.yaw)) && hyp(t.mine!.x - m.x, t.mine!.z - m.z) > 1, 'and she sails on');
+    for (const bad of [null, {}, { ships: [] }, { ships: 5 }, 'x', { ...page, ships: [{ team: 0, x: null }] }]) ok(thaw(bad) === null, 'a torn page is refused');
+  });
+  test('the logbook: every kind of trouble can be written down', () => { const { s, p } = mk(); const m = s.mine!; for (const k of ['kraken', 'storm', 'shark', 'enemy'] as const) s.act(p.id, ['dev', k]); p.space = m.id; run(s, 15); const t = thaw(JSON.parse(JSON.stringify(freeze(s))))!; ok(t && t.mobs.length === s.mobs.length && t.ships.length === s.ships.length, `${s.mobs.length} creatures, ${s.ships.length} ships`); t.join({ ...p }); run(t, 30); ok(t.mobs.every((q) => Number.isFinite(q.x + q.y + q.z)), 'and it goes on'); });
 }

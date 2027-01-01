@@ -113,7 +113,7 @@ export class Sim {
   }
   mob(type: MobType, x: number, z: number, v: number, o: Partial<Mob> = {}) { const hp = o.mhp ?? { d: [50, 50, 60, 45, 190][v] ?? 50, s: 60, m: 520, k: 340, t: 84, c: 12, f: 1 }[type]; const m: Mob = { id: this.id(), type, v, x, y: 0, z, yaw: 0, hp, mhp: hp, st: 'go', t: 0, space: 0, tx: 0, tz: 0, cd: 0.6, vy: 0, ...o }; if (type === 'd' && !m.space) m.y = ground(x, z); this.mobs.push(m); return m; }
   spawnItem(k: string, x: number, y: number, z: number, space: number, o: Partial<Item> = {}) { const i: Item = { id: this.id(), k, x, y, z, yaw: this.r.range(0, TAU), space, holder: 0, fl: false, fuse: 0, ...o }; this.dropAt(i, x, y, z, space); this.items.push(i); return i; }
-  private dropAt(i: Item, x: number, y: number, z: number, space: number) {
+  dropAt(i: Item, x: number, y: number, z: number, space: number) {
     i.holder = 0; i.x = x; i.z = z; i.space = space; i.fl = false; i.bag = false; const s = space ? this.ships.find((q) => q.id === space) : null; if (s) { const sp = spec(s); i.x = clamp(x, -halfW(sp, z) + 0.5, halfW(sp, z) - 0.5); i.y = restHeight(i.x, y + 0.4, z, sp) + 0.28; return; } i.space = 0; const g = restHeight(x, y + 0.5, z, null); if (g < -0.4 && y > -2.5) { i.fl = true; i.y = 0; } else i.y = g + 0.28;
   }
   /** On a steep deck, loot that nobody holds slides downhill until something stops it. */

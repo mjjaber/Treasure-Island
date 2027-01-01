@@ -30,6 +30,7 @@ import { Friends } from './player/folk';
 import { Beasts } from './player/beasts';
 import { Tale } from './player/tales';
 import { memo } from './player/deeds';
+import { Logbook } from './player/logbook';
 import { ISLES } from './world/isle';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(); const LOCK = new Set(['scatter']), OPEN = new Set<string>();
@@ -95,10 +96,13 @@ export class Game implements Scene3 {
   start() {
     this.sim = new Sim(); this.sim.spawnShip(save.kind, save.ship, this.shipName(), 0); this.meId = 1; this.nextPid = 2; this.sim.join(this.mkPlayer(1, save.name, 0, 0, 0, 0)); this.adopt(); this.begin(); const h = islands[0]; const P = h.plaza, D = h.dock; this.player.place(D.x + D.dx * 5, 1.5, D.z + D.dz * 5, 0, yawTo(P.x - D.x, P.z - D.z)); syncDoors(this.env); this.hint('move');
   }
+  /** Go on with a sea from the logbook. */
+  carryOn(s: Sim) { this.sim = s; s.players.clear(); this.meId = 1; this.nextPid = 2; s.join(this.mkPlayer(1, save.name, 0, 0, 0, 0)); this.adopt(); this.begin(); setStorm(this.env); syncDoors(this.env); }
   shipName() { return `${save.name.split(' ')[0]}'s Lantern`; }
-  steps = new Steps(this); undersea = new Undersea(this); explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this); tale = new Tale(this); private beasts = new Beasts();
+  steps = new Steps(this); undersea = new Undersea(this); explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this); tale = new Tale(this); private beasts = new Beasts(); log = new Logbook(this);
   private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = false; p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'calm'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); this.tale.begin(); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
-  quit(msg = '') { this.net.stop(); this.roster.clear(); this.audio.forEach((a) => a.remove()); this.audio.clear(); this.rejoin = 0; this.away = false; clearTimeout(this.joinT); this.stopTimer(); this.player.unstation(); this.player.angler.stop(); this.view.tackle.feed(new Map(), 0, null, false); this.showTitle(); this.menus.title(msg); }
+  /** The voyage stays in the logbook, unless there is nothing left to go back to. */
+  quit(msg = '', over = false) { if (over) this.log.clear(); else this.log.write(); this.net.stop(); this.roster.clear(); this.audio.forEach((a) => a.remove()); this.audio.clear(); this.rejoin = 0; this.away = false; clearTimeout(this.joinT); this.stopTimer(); this.player.unstation(); this.player.angler.stop(); this.view.tackle.feed(new Map(), 0, null, false); this.showTitle(); this.menus.title(msg); }
   async keepAwake() { try { await (navigator as unknown as { wakeLock?: { request(t: string): Promise<unknown> } }).wakeLock?.request('screen'); } catch { /* optional */ } }
 
   // ───────────── input routing ─────────────
@@ -127,7 +131,7 @@ export class Game implements Scene3 {
     if (this.mode === 'title') { this.sim!.step(dt); this.sim!.events.length = 0; this.adopt(); this.titleCam(dt); }
     else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
     const t1 = performance.now(); this.simMs += (t1 - t0 - this.simMs) * 0.05; this.view.tackle.feed(this.players, this.meId, this.mode === 'play' ? this.player.angler.line : null, this.firstPerson && !this.mirror);
-    this.view.pals.feed(this.player.pal, this.mode === 'play' ? this.players : new Map(), this.meId); this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') this.hudStep(dt); this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
+    this.view.pals.feed(this.player.pal, this.mode === 'play' ? this.players : new Map(), this.meId); this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') { this.hudStep(dt); if (!this.paused) this.log.step(dt); } this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
   }
   private advance(dt: number) { if (this.sim) { let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.sim.step(h); d -= h; } this.adopt(); this.pump(); } else this.glide(dt); }
   private pump() { const E = this.sim!.events; if (!E.length) return; const L = E.splice(0); for (const e of L) this.on(e); if (this.net.links.length) this.evq.push(...L); }
@@ -213,14 +217,14 @@ export class Game implements Scene3 {
   private rep(f: Fac, n: number) { const a = level(save.rep[f]); save.rep[f] += Math.round(n); const b = level(save.rep[f]); if (b > a) { this.hud.banner(`Level ${b}`, { map: 'The Mapwrights know your name', lamp: 'The Lamplighters raise a wick to you', tide: 'The Tidekeepers nod as you pass' }[f]); sound.play('win'); } }
 
   // ───────────── multiplayer ─────────────
-  async openCrew() { if (this.online) return this.net.code; this.roster.clear(); this.netStatus = 'wait'; const c = await this.net.host(newCode()); this.startTimer(); return c; }
+  async openCrew(code = newCode()) { if (this.online) return this.net.code; this.roster.clear(); this.netStatus = 'wait'; const c = await this.net.host(code); this.startTimer(); return c; }
   closeCrew() { this.net.stop(); for (const id of [...this.players.keys()]) if (id !== this.meId) this.sim?.leave(id); this.roster.clear(); this.stopTimer(); this.netStatus = ''; this.menus.refresh(); }
   join(code: string) { this.quitNet(); this.rejoin = 1; this.netStatus = 'search'; void this.net.join(code); }
   cancelJoin() { clearTimeout(this.joinT); this.rejoin = 0; this.net.stop(); this.netStatus = ''; }
   private quitNet() { clearTimeout(this.joinT); this.net.stop(); this.roster.clear(); }
   private status(s: string) { this.netStatus = s; if (s === 'fail' && this.net.role === 'client') { const c = this.net.code; this.net.stop(); this.netStatus = 'retry'; if (this.rejoin && this.rejoin++ < 14) this.joinT = window.setTimeout(() => void this.net.join(c), 900); else { this.netStatus = 'gone'; if (this.mode === 'play') { this.quit('Lost touch with the crew.'); return; } } this.net.code = c; } this.menus.refresh(); }
   private linkOpen(l: Link) { if (this.net.role === 'client') l.send(['hi', { v: PROTO, name: save.name, look: save.look, peer: this.net.peerId, uid: UID }]); }
-  private linkClose(l: Link, why: string) { if (this.net.role === 'host') { const r = this.roster.get(l.pid); if (l.pid) { this.sim?.leave(l.pid); this.roster.delete(l.pid); if (r) this.hud.toast(`${r.name} has gone ashore.`); this.metaK = ''; } } else if (this.net.role === 'client') { const c = this.net.code; if (why === 'left') { this.quit('The host has ended the voyage.'); return; } if (why === 'no') return; if (this.mode === 'play') { this.away = true; this.hud.toast('Lost the host. Reconnecting.'); } this.rejoin = 1; this.net.stop(); this.joinT = window.setTimeout(() => void this.net.join(c), 700); } this.menus.refresh(); }
+  private linkClose(l: Link, why: string) { if (this.net.role === 'host') { const r = this.roster.get(l.pid); if (l.pid) { this.sim?.leave(l.pid); this.roster.delete(l.pid); if (r) this.hud.toast(`${r.name} has gone ashore.`); this.metaK = ''; } } else if (this.net.role === 'client') { const c = this.net.code; if (why === 'left') { this.quit('The host has ended the voyage.', true); return; } if (why === 'no') return; if (this.mode === 'play') { this.away = true; this.hud.toast('Lost the host. Reconnecting.'); } this.rejoin = 1; this.net.stop(); this.joinT = window.setTimeout(() => void this.net.join(c), 700); } this.menus.refresh(); }
   private linkMsg(l: Link, m: any[]) {
     const S = this.sim; if (this.net.role === 'host' && S) { switch (m[0]) {
       case 'hi': { if (m[1].v !== PROTO) { l.send(['no', 'Your games are different versions. Both of you, reload the page.']); return; } if (m[1].probe) { l.send(['yo']); return; } if (l.pid) return; for (const [pid, r] of [...this.roster]) if (r.uid && r.uid === m[1].uid) { const o = this.net.links.find((q) => q.pid === pid); if (o) this.net.drop(o, 'replaced'); } if (this.players.size >= MAX_CREW) { l.send(['no', 'That crew is full.']); return; } const id = this.nextPid++; l.pid = id; const name = String(m[1].name ?? 'Sailor').slice(0, 18), look = (Array.isArray(m[1].look) ? m[1].look : save.look).slice(0, 6).map((q: unknown) => Math.abs(Math.floor(+(q as number) || 0))); const s = S.mine, q = this.mkPlayer(id, name, 0, 2, 0, s?.id ?? 0); q.look = look; if (s) { const sp = spec(s); q.x = sp.spawn.x; q.y = sp.deckY; q.z = sp.spawn.z; } S.join(q); this.roster.set(id, { name, peer: String(m[1].peer ?? ''), kind: l.kind, uid: String(m[1].uid ?? '') }); l.send(['ok', { id, code: this.net.code }]); this.metaK = this.itemK = this.voyK = ''; this.netSend(1); this.hud.toast(`${name} has come aboard!`, 'gold'); sound.play('win'); this.menus.refresh(); this.ringAll(); break; }
@@ -229,7 +233,7 @@ export class Game implements Scene3 {
       case 'me': { const q = this.players.get(l.pid), r = this.roster.get(l.pid); if (q && r) { q.look = m[1].look; q.name = String(m[1].name).slice(0, 18); r.name = q.name; r.peer = String(m[1].peer ?? r.peer); this.metaK = ''; } break; }
     } return; }
     if (this.net.role !== 'client') return; switch (m[0]) {
-      case 'no': this.rejoin = 0; clearTimeout(this.joinT); this.net.drop(l, 'no'); this.net.stop(); this.netStatus = ''; if (this.mode === 'play') this.quit(String(m[1])); else { this.showTitle(); this.menus.title(String(m[1])); } break;
+      case 'no': this.rejoin = 0; clearTimeout(this.joinT); this.net.drop(l, 'no'); this.net.stop(); this.netStatus = ''; if (this.mode === 'play') this.quit(String(m[1]), true); else { this.log.clear(); this.showTitle(); this.menus.title(String(m[1])); } break;
       case 'ok': { const again = this.mode === 'play' && this.away; l.pid = m[1].id; this.meId = m[1].id; this.rejoin = 1; this.away = false; this.netStatus = l.kind; this.sim = null; this.ships = []; this.mobs = []; this.items = []; this.voyage = null; this.players = new Map(); this.players.set(this.meId, this.mkPlayer(this.meId, save.name, 0, 2, 0, 0)); this.tgt.ships.clear(); this.tgt.mobs.clear(); this.tgt.players.clear(); this.snapAt = 0; this.lastSeq = -1; this.wantSpawn = !again || !!this.player.space; if (!again) { this.begin(); this.fade(true); } else this.player.carry = 0; break; }
       case 'm': this.meta(m[1]); break; case 's': this.snap(m); break; case 'e': for (const e of m[1] as Ev[]) this.on(e); break; case 'i': { const L = m[1] as any[]; this.items = L.map((a) => ({ id: a[0], k: a[1], x: a[2], y: a[3], z: a[4], yaw: a[5], space: a[6], holder: a[7], fl: !!(a[8] & 1), bag: !!(a[8] & 2), fuse: a[9], voy: a[10] })); break; } case 'v': this.voyage = m[1]; break;
     }

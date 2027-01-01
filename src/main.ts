@@ -21,7 +21,8 @@ async function boot() {
   game.frame(16); try { await view.pipe.warm(view.scene, view.cam, (k) => prog(0.92 + 0.07 * k, 'Trimming the lamps')); } catch (e) { console.warn(e); }
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); game.menus.title(); const wake = () => sound.start(); addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
   let last = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - last; last = now; if (ms <= 0) return; game.frame(ms); }; requestAnimationFrame((n) => { last = n - 16; loop(n); }); prog(1, 'Ready'); setTimeout(() => { $('boot').style.opacity = '0'; setTimeout(() => $('boot').remove(), 650); }, 120);
-  $('c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => location.reload(), 800); });
+  $('c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (game.mode === 'play') sessionStorage.setItem('saltlight.back', '1'); setTimeout(() => location.reload(), 800); }); // phones take the graphics away when they need the room
+  if (sessionStorage.getItem('saltlight.back')) { sessionStorage.removeItem('saltlight.back'); game.log.resume(); }
   (window as unknown as { saltlight: unknown }).saltlight = game;
   if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {})); if (document.readyState === 'complete' && 'serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
