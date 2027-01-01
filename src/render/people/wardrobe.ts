@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { COATS, Look } from '../sailor';
 import { joints, Joints } from '../rig';
 import type { V3 } from '../sculpt';
-import { PLAIN, Recipe, RISE, Shape, WIDER } from './assemble';
+import { GROW, PLAIN, Recipe, RISE, Shape, WIDER } from './assemble';
 import { buildOf, coloursOf, fitOf, setsFor, wornBy } from './outfits';
 import type { Dye, Feel, Ink, Tint } from './skin';
 import { FACE_LIST, HeadChoice, headOf } from './looks';
@@ -23,10 +23,12 @@ export const TONES: [number, number, number][] = [[0xddb9a2, 0xc26c5e, 0xa47254]
 export function skinDyes(tone: number, tattooed = false): Recipe['dyes'] { const [a, b, c] = TONES[mod(tone, TONES.length)], skin = lin(a); return { skin: { c: skin, feel: 'skin' }, blush: dye(b, 'skin'), mole: dye(c, 'skin'), ink: { c: tattooed ? new THREE.Color(0.012, 0.022, 0.03).lerp(skin, 0.13) : skin, feel: 'skin' } }; }
 const IRIS = [0x5a7884, 0x7c5230, 0x5a6e4e, 0x56381f, 0x66767e, 0x86663a], DARK_IRIS = [0x5a3a20, 0x6e4828, 0x46301e, 0x52381f, 0x6b5430, 0x4e3420];
 
-/** Joints of everybody made from the baked parts (metres). Taller shoulders and a smaller head than the older bodies. */
+/** How much larger than life heads are. */
+export const HEAD_UP = 0.14;
+/** Joints of everybody made from the baked parts (metres). */
 export function personJoints(shape: number | Partial<Shape> = 0): Joints {
-  const s: Partial<Shape> = typeof shape === 'number' ? { fat: shape } : shape, t = s.tall ?? 0, sx = 0.195 + WIDER(s), up = (p: V3, arm = false): V3 => [p[0], p[1] + RISE(t, p[1], arm), p[2]];
-  return joints({ hips: up([0, 0.9, 0]), waist: up([0, 1.03, 0.008]), chest: up([0, 1.223, 0.012]), head: up([0, 1.493, 0.012]), sho: up([sx, 1.408, 0.012], true), elb: up([sx, 1.128, 0.012], true), wri: up([sx, 0.878, 0.012], true), knu: up([sx, 0.786, 0.012], true), thi: up([0.092, 0.86, 0]), kne: up([0.092, 0.475, 0]), ank: up([0.092, 0.105, 0.01]), tail: up([0.08, 0.99, 0.1]), plume: up([0, 1.68, 0.15]), beard: up([0, 1.44, -0.1]), swing: up([0.14, 0.98, -0.06]), jaw: up([0, 1.638, -0.008]), brow: up([0, 1.69, -0.1]), eye: up([0.03786, 1.655, -0.0808]), blink: 0.62, shut: 0.084 });
+  const s: Partial<Shape> = typeof shape === 'number' ? { fat: shape } : shape, t = s.tall ?? 0, h = 1 + (s.head ?? 0), sx = 0.195 + WIDER(s), up = (p: V3, arm = false): V3 => [p[0], p[1] + RISE(t, p[1], arm), p[2]], big = (p: V3): V3 => up([p[0] * h, GROW.y + (p[1] - GROW.y) * h, GROW.z + (p[2] - GROW.z) * h]);
+  return joints({ hips: up([0, 0.9, 0]), waist: up([0, 1.03, 0.008]), chest: up([0, 1.223, 0.012]), head: up([0, 1.493, 0.012]), sho: up([sx, 1.408, 0.012], true), elb: up([sx, 1.128, 0.012], true), wri: up([sx, 0.878, 0.012], true), knu: up([sx, 0.786, 0.012], true), thi: up([0.092, 0.86, 0]), kne: up([0.092, 0.475, 0]), ank: up([0.092, 0.105, 0.01]), tail: up([0.08, 0.99, 0.1]), plume: big([0, 1.68, 0.15]), beard: up([0, 1.44, -0.1]), swing: up([0.14, 0.98, -0.06]), jaw: big([0, 1.638, -0.008]), brow: big([0, 1.69, -0.1]), eye: big([0.03786, 1.655, -0.0808]), blink: 0.62, shut: 0.084 });
 }
 
 /** Colours of skin and clothes. */
@@ -66,5 +68,5 @@ export function headDyes(l: Look): Recipe['dyes'] { const h = headOf(l), H = HAT
 /** Everybody has a recipe: what a player chose, from head to foot. */
 export function recipe(l: Look): Recipe {
   const worn = wornBy(l), H = headParts(headOf(l), mod(l[3], 7));
-  return { sets: ['heads', ...setsFor(worn)], parts: [...H.parts, ...worn], dyes: { ...bodyDyes(l), ...headDyes(l) }, shape: { ...PLAIN, skew: H.skew, ...buildOf(l) }, mood: H.mood, lid: H.lid, shadow: H.shadow, ink: H.ink };
+  return { sets: ['heads', ...setsFor(worn)], parts: [...H.parts, ...worn], dyes: { ...bodyDyes(l), ...headDyes(l) }, shape: { ...PLAIN, head: HEAD_UP, skew: H.skew, ...buildOf(l) }, mood: H.mood, lid: H.lid, shadow: H.shadow, ink: H.ink };
 }

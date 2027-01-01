@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, look as quality } from './materials';
 import { merMesh } from './mer';
 import { assemble } from './people/assemble';
-import { unwant, want } from './people/pages';
+import { ready, seen, unwant, want } from './people/pages';
 import { dye, newSkin } from './people/skin';
 import { MPose, MerRig } from './mer/rig';
 import * as V from './mer/moves';
@@ -29,7 +29,7 @@ export class Merfolk {
   root = new THREE.Group(); readonly who: Who; private mesh: THREE.Mesh | null = null; private stand: THREE.Object3D | null; private k: MerRig; private skin = newSkin(); private flow = newFlow(); private tint = { value: new THREE.Color(1, 1, 1) }; private lod = -1; private asked = false;
   private cur = new MPose(); private from = new MPose(); private tgt = new MPose(); private act: MerAnim | '' = ''; private mixT = 1; private m: V.MerMood; private sayT = 0; private blinkT = 2; private lit = 1;
   private at = new THREE.Vector3(NaN, 0, 0); private vel = new THREE.Vector3(); private yaw = 0; private roll = 0; private goal: THREE.Vector3 | null = null; private see = new THREE.Vector3(); private attend = 0;
-  private readonly arrive = () => this.dress();
+  private readonly arrive = () => { if (ready('mer')) this.dress(); else want('mer', this.arrive); };
 
   /** v: which of them (order of FOLK): 0 Ondri the scout, 1 Kessrin the warden, 2 old Sellin the singer, 3 Pim the gatherer. */
   constructor(readonly v: number, scale = 1) {
@@ -39,7 +39,7 @@ export class Merfolk {
   private dress() { if (this.mesh) return; const g = this.body(quality.hi ? 1 : 2, true); if (!g) return; this.mesh = new THREE.Mesh(g, merMat(this.k.skin, this.tint, this.skin, this.flow)); this.mesh.castShadow = true; this.mesh.renderOrder = -1; /* their fins are see-through, and the sea must come after them */ this.root.add(this.mesh); this.stand?.removeFromParent(); this.stand = null; this.lod = quality.hi ? 1 : 2; }
   private body(lod: 0 | 1 | 2, now = false) { const key = this.who.key + lod, had = made[lod].get(key); if (had) return had; const t = performance.now(); if (t < rest && !now) return null; const g = assemble(recipeOf(this.who), lod); if (!g) return null; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 2.6); made[lod].set(key, g); const e = performance.now(); rest = e + 20 + (e - t) * 3; return g; }
   /** Close up, across a reef, and far away. */
-  private detail() { if (!this.asked) { this.asked = true; want('mer', this.arrive); } if (!this.mesh) return; const c = G.uCam.value, d = A.setFromMatrixPosition(this.root.matrixWorld).distanceTo(c) / this.root.scale.x, q = quality.hi ? [6, 22] : [0, 7], w = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (w === this.lod) return; const g = this.body(w as 0 | 1 | 2); if (!g) return; this.lod = w; this.mesh.geometry = g; }
+  private detail() { if (!this.asked) { this.asked = true; want('mer', this.arrive); } if (!this.mesh) return; this.mesh.visible = seen(['mer']); const c = G.uCam.value, d = A.setFromMatrixPosition(this.root.matrixWorld).distanceTo(c) / this.root.scale.x, q = quality.hi ? [6, 22] : [0, 7], w = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (w === this.lod) return; const g = this.body(w as 0 | 1 | 2); if (!g) return; this.lod = w; this.mesh.geometry = g; }
 
   /** Look at a place in the world (null: nowhere in particular). */
   lookAt(x: number | null, y = 0, z = 0) { if (x === null) this.goal = null; else (this.goal ??= new THREE.Vector3()).set(x, y, z); }

@@ -6,7 +6,7 @@ import { part } from './pages';
 import { Dye, Ink, SLOT, Tint } from './skin';
 
 /** How a wearer differs from the sculpt. All 0 = exactly as sculpted; useful range about -1..1. */
-export interface Shape { /** belly and limbs: -1 thin, 1 stout */ fat: number; /** width of the jaw, length of the chin */ jaw: number; chin: number; /** size of the nose, and how far it hooks down */ nose: number; hook: number; /** heavy brow */ brow: number; cheek: number; /** 0..1: broad shoulders and thick arms */ strong?: number; /** 0..1: a hand's breadth more, most of it in the legs */ tall?: number; /** nobody has two equal halves: nose and jaw a little to one side, one brow higher */ skew?: number; }
+export interface Shape { /** belly and limbs: -1 thin, 1 stout */ fat: number; /** width of the jaw, length of the chin */ jaw: number; chin: number; /** size of the nose, and how far it hooks down */ nose: number; hook: number; /** heavy brow */ brow: number; cheek: number; /** 0..1: broad shoulders and thick arms */ strong?: number; /** 0..1: a hand's breadth more, most of it in the legs */ tall?: number; /** nobody has two equal halves: nose and jaw a little to one side, one brow higher */ skew?: number; /** share by which the head is larger than sculpted: among wide sleeves and coats a head of true size looks lost */ head?: number; }
 export const PLAIN: Shape = { fat: 0, jaw: 0, chin: 0, nose: 0, hook: 0, brow: 0, cheek: 0 };
 /** Somebody to draw: which baked parts, in which colours, in what shape. */
 export interface Recipe { /** files the parts come from, see pages.ts */ sets: string[]; parts: string[]; /** things on the head that hide hair, if not parts themselves */ cover?: string[]; /** surfaces of a part that lie under something else and are left out, by their place (m) */ cut?: (part: string, x: number, y: number, z: number) => boolean; dyes: Partial<Record<Tint, Dye>>; shape: Shape; /** the face at rest, -1 grim .. 1 beaming */ mood: number; /** how far the upper lids hang, 0..1 */ lid?: number; /** skin darkened by the roots of a beard: 1 all of it, 2 chin, 3 sides, 4 upper lip */ shadow?: number; /** scars and tattoos */ ink?: Ink[]; }
@@ -22,9 +22,14 @@ export const WIDER = (s: Partial<Shape>) => (s.fat ?? 0) * (s.fat! > 0 ? 0.02 : 
 export const RISE = (tall: number, y: number, arm = false) => tall * (arm ? 0.0592 - 0.045 * Math.min(0.53, Math.max(0, 1.408 - y)) : y < 0.9 ? 0.055 * Math.max(0, y - 0.1) : 0.044 + 0.03 * Math.min(0.593, y - 0.9));
 /** Where the middle of an arm hangs in the sculpt. */
 const ARM_X = 0.195;
-const o: [number, number, number] = [0, 0, 0];
+const o: [number, number, number] = [0, 0, 0]; /* what bend() answers with */
+/** Heads grow from the joint of the neck. What hangs from a beard far below the chin, and kerchiefs, stay where they are. */
+export const GROW = { y: 1.49, z: 0.012 }; const SKULL = new Set<number>([...FACE, B.eyeL, B.eyeR]);
 /** Move a point of the body (metres, modelling pose) for somebody of shape `s`; `b` is the bone it hangs on. */
 function bend(s: Shape, b: number, x: number, y: number, z: number) {
+  mould(s, b, x, y, z); if (!s.head || !SKULL.has(b)) return; const k = s.head * (b === B.beard ? smooth(1.44, 1.53, y) : smooth(1.485, 1.545, y) /* the neck keeps fitting its collar */); o[0] += (x + o[0]) * k; o[1] += (y + o[1] - (s.tall ? RISE(s.tall, y) : 0) - GROW.y) * k; o[2] += (z + o[2] - GROW.z) * k;
+}
+function mould(s: Shape, b: number, x: number, y: number, z: number) {
   const f = s.fat, m = s.strong ?? 0, limb = f * (f > 0 ? 0.13 : 0.12) + m * 0.08; o[0] = o[1] = o[2] = 0; if (s.tall) o[1] = RISE(s.tall, y, ARMS.has(b)); if (ARMS.has(b)) { const sd = x < 0 ? -1 : 1, k = f * (b === B.handL || b === B.handR || b === B.fingL || b === B.fingR ? 0.04 : f > 0 ? 0.15 : 0.15) + m * (0.17 - 0.11 * smooth(0.92, 0.84, y)); o[0] = (x - sd * ARM_X) * k + sd * WIDER(s); o[2] = (z - 0.012) * k; return; }
   if (LEGS.has(b)) { const sd = Math.max(-1, Math.min(1, x / 0.03)) /* no jump from one leg to the other, or the cloth on the middle seam is turned inside out */, k = limb * smooth(0.02, 0.3, y); o[0] = (x - sd * 0.092) * k + sd * f * 0.006 * smooth(0.4, 0.85, y); o[2] = z * k; return; }
   if (FACE.has(b)) { const Y = y - 1.655, F = -z, ax = Math.abs(x), low = smooth(-0.03, -0.1, Y) * smooth(-0.2, -0.12, Y); o[0] = x * (s.jaw * 0.13 * low + f * 0.05 * smooth(0.02, -0.07, Y) * smooth(-0.2, -0.12, Y) + s.cheek * 0.07 * bell(Y + 0.04, 0.035) + m * 0.1 * smooth(1.57, 1.51, y)); o[1] -= s.chin * 0.014 * smooth(-0.085, -0.13, Y) * smooth(0.02, 0.07, F) * smooth(-0.18, -0.14, Y);

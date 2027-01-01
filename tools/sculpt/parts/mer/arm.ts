@@ -3,7 +3,7 @@ import type { Part } from '../../part';
 import { around, flat, sixWays } from '../../unwrap';
 import { B } from '../../../../src/render/bones';
 import { armBind, J, limb } from '../../body';
-import { handA, handSkin } from '../hand';
+import { hand, handSkin } from '../hand';
 import { scaleAt, scaleUp } from './scales';
 
 const X = J.wri[0], Z = J.wri[2], at = (u: number, v: number, w: number): V3 => [X - u, J.wri[1] - v, Z - w];
@@ -20,7 +20,7 @@ const SC = 1.02, where = (x: number, y: number, z: number) => { const a = Math.a
 const scale = (x: number, y: number, z: number) => { if (y < 82) return null; const a = Math.atan2(x - X, -(z - Z)), q = scaleAt((a * 4.1) / SC + 20, (150 - y) / (SC * 0.72)), cy = 150 - (q.j + 0.7) * SC * 0.72, ca = ((q.i + (q.j & 1 ? 0.5 : 0) - 20) * SC) / 4.1, r = Math.hypot(x - X, z - Z), m = where(X + Math.sin(ca) * r, cy, Z - Math.cos(ca) * r); return m > 0.14 + 0.84 * q.r ? { q, m } : null; };
 const full: Sdf = (x, y, z) => { const d = skin(x, y, z); if (Math.abs(d) > 0.7) return d; const s = scale(x, y, z); return s ? d - 0.13 * scaleUp(s.q) * smooth(0.1, 0.4, s.m) : d; };
 
-export function arm(): Part { const old = handA(), paint = old.layers[0].paint!, cut = (y: number) => y > 92.5; return {
+export function arm(): Part { const old = hand(), paint = old.layers[0].paint!, cut = (y: number) => y > 92.5; return {
   name: 'mer.arm', mirror: true, lo: [11, 66, -8], hi: [27, 149, 9], cell: 0.15, tris: [900, 250, 70], texel: 7, slots: ['skin', 'blush', 'scale', 'white'], hull: skin, keep: (_x, y) => y < 146,
   layers: [{ f: full, paint: (o, x, y, z, n) => { paint(o, x, y, z, n); o.c = 0; if (y > 108) { o.b = 0.1 + 0.2 * fbm(x * 0.6, y * 0.6, z * 0.6, 3) + 0.25 * bell(y - 112, 3) * smooth(0, 3, z - Z); o.shade = 0.92 + 0.14 * (fbm(x, y, z, 3) - 0.5); o.gloss = 0.3; } const w = y < 88 && webs(x, y, z) < handSkin(x, y, z) ? 1 : 0; if (w) { o.c = 0.8; o.b = 0.2; o.shade = 1.0 + 0.3 * noise(x * 3, y * 1.2, z * 3); o.gloss = 0.6; }
     const s = scale(x, y, z); if (s && o.d < 0.05) { o.c = (0.5 + 0.5 * s.m) * smooth(0, 0.1, s.q.e); o.b *= 1 - o.c; o.shade *= (0.74 + 0.36 * s.q.t) * (0.84 + 0.34 * s.q.r); o.gloss = 0.7; } o.c = sat(o.c); void mix; void smax; } }],

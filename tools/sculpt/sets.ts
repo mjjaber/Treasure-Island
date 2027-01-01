@@ -13,6 +13,7 @@ import { MER_PARTS, MER_PAGES } from './parts/mer';
 import { bust, eyeB, face, FACES, teethB } from './parts/faces';
 import { STRIPS } from './parts/strips';
 import { HAIR, hairPart } from './parts/hairs';
+import { cropPart, curlsPart } from './parts/curls';
 import { BEARD, beardPart } from './parts/beards';
 import { feather, HATS3, strapOver } from './parts/hats';
 import { hand as byHand, headF } from './parts/hairs';
@@ -22,7 +23,7 @@ const named = (names: object, f: (n: string) => Part) => Object.fromEntries(Obje
 /** What is worn below the chin. */
 const CLOTHES = { hand, trinkets, shirt, laces, waistcoat, trousers, boot, kerchief, sash, 'sleeve.full': sleeveFull, 'sleeve.roll': sleeveRoll, coat, 'sleeve.coat': sleeveCoat, frill, oilskin, 'sleeve.oil': sleeveOil, jacket, 'sleeve.jacket': sleeveJacket, jersey, 'sleeve.jersey': sleeveJersey, 'trousers.roll': trousersRoll, skirt, foot: footPart, shoe, belt, 'gear.belt': gearBelt, 'gear.sea': gearSea };
 /** Everything on the shoulders: faces, hair, beards, hats, trinkets, and the pictures of strands they share. */
-const HEADS = { 'eye.b': eyeB, 'teeth.b': teethB, bust, ...named(FACES, face), ...STRIPS, ...named(HAIR, hairPart), ...named(BEARD, beardPart), ...named(HATS3, (n) => HATS3[n](strap())), ...TRINKETS, 'hat.feather': () => byHand('hat.feather', feather, { slots: ['hat', 'metal', 'thread', 'dark'] }) };
+const HEADS = { 'eye.b': eyeB, 'teeth.b': teethB, bust, ...named(FACES, face), ...STRIPS, ...named(HAIR, hairPart), 'hair.curls': curlsPart, 'hair.crop': cropPart, ...named(BEARD, beardPart), ...named(HATS3, (n) => HATS3[n](strap())), ...TRINKETS, 'hat.feather': () => byHand('hat.feather', feather, { slots: ['hat', 'metal', 'thread', 'dark'] }) };
 /** Every part the sculptor knows, by name. */
 export const PARTS: Record<string, () => Part> = { ...CLOTHES, ...HEADS, 'drift.trunk': driftTrunk, 'drift.heart': driftHeart, 'drift.arm': driftArm, 'drift.leg': driftLeg, 'drift.skull': driftSkull, ...WEAR, ...FOLK, ...MER_PARTS };
 /**
@@ -31,12 +32,16 @@ export const PARTS: Record<string, () => Part> = { ...CLOTHES, ...HEADS, 'drift.
  * `folk` the tools and aprons of the people on land.
  */
 export const SETS: Record<string, string[][]> = {
-  heads: [[...Object.keys(FACES), 'eye.b', 'teeth.b', 'bust'], [...Object.keys(STRIPS), ...Object.keys(HAIR), ...Object.keys(BEARD), ...Object.keys(HATS3), 'hat.feather', ...Object.keys(TRINKETS)]],
+  heads: [[...Object.keys(FACES), 'eye.b', 'teeth.b', 'bust', 'hair.crop'], [...Object.keys(STRIPS), ...Object.keys(HAIR), 'hair.curls', ...Object.keys(BEARD), ...Object.keys(HATS3), 'hat.feather', ...Object.keys(TRINKETS)]],
   wear: [['hand', 'trinkets', 'shirt', 'laces', 'sleeve.full', 'sleeve.roll', 'waistcoat', 'kerchief', 'sash', 'belt', 'gear.belt', 'gear.sea'], ['trousers', 'trousers.roll', 'boot', 'shoe', 'foot', 'skirt', 'jersey', 'sleeve.jersey']],
   coats: [['coat', 'sleeve.coat', 'frill', 'jacket', 'sleeve.jacket', 'oilskin', 'sleeve.oil']],
   folk: [Object.keys(FOLK)],
   drifter: [['drift.trunk', 'drift.heart', 'drift.arm', 'drift.leg', 'drift.skull', 'drift.skirt'], ['drift.rags', 'drift.splint', 'drift.helm', 'drift.stump', 'drift.yoke', 'drift.hoops', 'drift.gun', 'drift.crown', 'drift.coat', 'drift.cuff']],
   mer: MER_PAGES,
 };
-/** How carefully the pictures of a set are packed, 0..1 (default: see pack.ts). Wood and cloth forgive more than faces. */
-export const QUALITY: Record<string, number> = { drifter: 0.38, folk: 0.55 };
+/**
+ * How carefully the pictures of a set are packed (q, 0..1) and the texels along a page in the file. Phones show 768 even at
+ * level 2, so only faces, which people look at from close by, are kept finer for the best level. All files together should
+ * stay near 4 MB.
+ */
+export const QUALITY: Record<string, { q: number; size: number }> = { heads: { q: 0.55, size: 1024 }, wear: { q: 0.6, size: 768 }, coats: { q: 0.6, size: 768 }, folk: { q: 0.55, size: 768 }, drifter: { q: 0.42, size: 768 }, mer: { q: 0.6, size: 768 } };

@@ -18,5 +18,5 @@ export function sample(t: Tex, u: number, v: number, lod: number, o: number[]) {
 export function open(root: string, names: string[]) { for (const name of names) { const b = fs.readFileSync(path.join(root, 'src/render/people', name + '.bin')); if (b.readUInt32LE(0) !== MAGIC) throw new Error(name + ': not a people file'); const z = b.readUInt32LE(4), n = b.readUInt32LE(8), { parts } = readBlock(new Uint8Array(inflateRawSync(b.subarray(12 + n * 4, 12 + n * 4 + z)))); sets.push({ base: relief.length, parts: new Map(parts.map((p) => [p.name, p])) }); for (let i = 0; i < n; i++) (i & 1 ? paint : relief).push(tex(path.join(root, 'tools/sculpt/.cache', `${name}-${i}.png`))); } }
 
 export const PAGES = { uRelief: { value: null }, uPaint: { value: null } };
-export const setPages = () => {}, want = (_n: string, then?: () => void) => then?.(), ready = () => true, unwant = () => true;
+export const setPages = () => {}, want = (_n: string, then?: () => void) => then?.(), ready = () => true, unwant = () => true, seen = () => true;
 export function part(name: string): { d: PartData; page: number } | null { for (const s of [...sets].reverse()) { const d = s.parts.get(name); if (d) return { d, page: s.base + d.page }; } return null; }

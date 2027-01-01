@@ -11,7 +11,7 @@ import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
 import { Swoosh } from './swoosh';
 import { assemble, Recipe } from './people/assemble';
-import { part as baked, ready, unwant, want } from './people/pages';
+import { part as baked, ready, seen, unwant, want } from './people/pages';
 import { drowned, dye, Ember, ink, SLOT, newSkin, personMat } from './people/skin';
 import { PIECE } from './people/wreck';
 import { personJoints, recipe } from './people/wardrobe';
@@ -124,6 +124,7 @@ export class Character {
     const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.size, u = this.mesh.userData; if (this.trader) this.root.scale.setScalar(this.size * Math.max(0.001, smooth(74, 66, d))); // traders grow in at the edge of sight
     if (this.rec && !this.asked) { this.asked = true; this.arrive(); }
     if (this.baked) { // three baked models: close up, across a deck, and far away
+      this.mesh.visible = seen(this.rec!.sets); // false for a moment when their pages had to make room for others
       const q = quality.hi ? [6, 25] : [0, 5], lod = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (lod === this.lod) return; const g = body(PEOPLE[lod], this.key, () => assemble(this.rec!, lod as 0 | 1 | 2) ?? EMPTY); if (!g) return; this.lod = lod; u.near = lod === 0; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, lod > 0)!; return; }
     const fine = quality.hi && d < 45 && u.far ? body(near, this.key, this.fig.near) : null, n = !!fine && d < (u.near ? 21 : 18); if (u.far && n === u.near) return;
     const g = n ? fine : body(far, this.key, this.fig.far); if (!g) return; u.far = true; u.near = n; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, !n)!;
@@ -145,7 +146,7 @@ export class Character {
     const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); if (!this.rec) b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
     if (this.rec && !this.ghoul) this.expression(b, dt, n);
     if (!this.trader && !this.ghoul) return; const g = this.regard, c = g || G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = g !== false && d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
-    if (see) { this.ay = damp(this.ay, clamp(yaw, -1.05, 1.05), 7, dt); this.ap = damp(this.ap, clamp(Math.atan2(c.y - r.y - (1.58 + this.cur.b.y) * this.size, d), -0.5, 0.5), 7, dt); } const w = this.attend, y = this.ay, pit = this.ap; /* from one face to the next without a jump */ b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul && !g) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
+    if (see) { this.ay = damp(this.ay, clamp(yaw, -1.05, 1.05), 7, dt); this.ap = damp(this.ap, clamp(Math.atan2(c.y - r.y - (1.58 + this.cur.b.y) * this.size, d), -0.5, 0.5), 7, dt); } const w = this.attend, y = this.ay, pit = this.ap; /* from one face to the next without a jump */ b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul && !g) { b.sm += 0.22 * w * smooth(3.5, 2, d); b.brow += 0.12 * w * smooth(4, 2.5, d); } /* a friendly face, mouth closed: open it shows teeth and looks like a threat */
   }
 
   /** What the face does: effort, pain, joy, surprise, talking, and what sun, rain and salt water do to it. Everything glides, nothing snaps. */
