@@ -122,7 +122,7 @@ float sunLit(vec3 wp,vec3 gn){
   if(uShP.y<.5) return 1.; float sl=1.-clamp(dot(gn,uSunDir),0.,1.); vec3 s=(uShM*vec4(wp+gn*uShP.x*(.8+1.9*sl),1.)).xyz; vec2 e=abs(s.xy-.5)*2.; float f=smoothstep(1.,.82,max(e.x,e.y)); if(f<=0.||s.z>.999) return 1.;
   float v=0.; float p=uShP.z; s.z-=.0006;
   #ifdef SOFT
-  float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; vec2 r=vec2(cos(a),sin(a))*p*1.6; vec2 q=vec2(-r.y,r.x);
+  float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; vec2 r=vec2(cos(a),sin(a))*p*1.2; vec2 q=vec2(-r.y,r.x);
   v=texture(uShadow,vec3(s.xy+r,s.z))+texture(uShadow,vec3(s.xy-r,s.z))+texture(uShadow,vec3(s.xy+q,s.z))+texture(uShadow,vec3(s.xy-q,s.z))+texture(uShadow,vec3(s.xy+(r+q)*.35,s.z)); v*=.2;
   #else
   p*=.75; v=(texture(uShadow,vec3(s.xy+vec2(p,p*.4),s.z))+texture(uShadow,vec3(s.xy+vec2(-p*.4,p),s.z))+texture(uShadow,vec3(s.xy+vec2(-p,-p*.4),s.z))+texture(uShadow,vec3(s.xy+vec2(p*.4,-p),s.z)))*.25;

@@ -31,13 +31,16 @@ export const SAIL_VERT = /* glsl */ `
   #endif
   { float u=ext.x,v=ext.y; float H=ext.w-ext.z; vS=vec4(u,v,position.x,position.y); vSn=ext2.w*200.;
   if(ext2.z>.5&&ext2.x<.5){ // headsails roll up round their stay
-    float o=max(uSail.x,.04); p.x+=ext2.y*(1.-o); float k=sin(3.14159*v); float s=uSailC.w; p.z=-s*(uSail.y*4.*u*(1.-.6*u)*k*.55*(1.+.05*sin(t*.9))+sin(u*11.-t*8.3+v*6.)*(.02+uSail.z*.12)*u)*o+sin(u*25.)*.07*(1.-o)*step(.01,1.-o); n=normalize(vec3(.35*(u-.35)*uSail.y*s,0.,s>0.?-1.:1.)); }
+    float o=max(uSail.x,.04); p.x+=ext2.y*(1.-o); float k=sin(3.14159*v); float s=uSailC.w; p.z=position.z-s*(uSail.y*4.*u*(1.-.6*u)*k*.55*(1.+.05*sin(t*.9))+sin(u*11.-t*8.3+v*6.)*(.02+uSail.z*.12)*u)*o+sin(u*25.)*.07*(1.-o)*step(.01,1.-o); n=normalize(vec3(.35*(u-.35)*uSail.y*s,0.,s>0.?-1.:1.)); }
   else if(ext2.x<1.5){ float d=sDrop(v); p.y+=(d-v)*H; float z0=sOut(u,v,t); p.z+=z0;
     float k=min(floor(v*6.),5.),f=v*6.-k; p.y-=sqrt(max(0.,1.-sOpen(k)*sOpen(k)))*.16*sin(3.14159*f);
     if(ext2.x<.5){ float e=.02; float u1=u<.5?u+e:u-e,v1=min(v+e,1.),v2=max(v-e,0.); vec3 tu=vec3((u1-u)*uSailC.x,0.,sOut(u1,v,t)-z0),tv=vec3(0.,-(sDrop(v1)-sDrop(v2))*uSailC.y,sOut(u,v1,t)-sOut(u,v2,t)); n=normalize(cross(tv,tu))*(u1>u?1.:-1.); } sLean(p,ext2.w); }
   else { // sheets: position = (x of the batten end, how far along, angle round the rope)
     float s=position.y; float mid=mix(ext.z,ext.w,sDrop(.62)); vec3 a=vec3(position.x,mix(ext.z,ext.w,sDrop(v)),sOut(1.,v,t)); sLean(a,uv.y); float c=cos(uSail.w),q=sin(uSail.w); vec3 dk=ext2.yzw; dk.xz=vec2(dk.x*c-dk.z*q,dk.x*q+dk.z*c); vec3 bl=mix(vec3(uSailC.x*.6,mid,0.),dk,.62);
-    vec3 A=ext2.x<2.5?a:bl,B=ext2.x<2.5?bl:dk; p=mix(A,B,s); p.y-=sin(s*3.14159)*(.08+.5*(1.-uSail.x)+.2*uSail.z); p.x+=sin(t*1.9+s*3.)*.03*sin(s*3.14159); vec3 o=vec3(cos(position.z),sin(position.z),sin(position.z+.8)); p+=o*(ext2.x<2.5?.014:.022); n=normalize(o); } }`;
+    vec3 A=ext2.x<2.5?a:bl,B=ext2.x<2.5?bl:dk; p=mix(A,B,s); p.y-=sin(s*3.14159)*(.08+.5*(1.-uSail.x)+.2*uSail.z); p.x+=sin(t*1.9+s*3.)*.03*sin(s*3.14159); vec3 o=vec3(cos(position.z),sin(position.z),sin(position.z+.8)); p+=o*(ext2.x<2.5?.014:.022); n=normalize(o); } }
+  #ifdef HI
+  if(abs(ext2.x-.25)<.05) p=vec3(0.); // close to the eye the patches are painted, see SAIL_FRAG
+  #endif`;
 export const SAIL_FHEAD = /* glsl */ `varying vec4 vS; varying float vSn; uniform sampler2D uEmb; uniform vec4 uSeed;
 #define SEED (uSeed+floor(vSn+.5)*vec4(.137,.291,.223,.317)) // every mast's sail has its own holes and patches
  uniform vec3 uEmbC; uniform vec4 uSail,uEmbP; uniform vec4 uPatA,uPatB;

@@ -10,7 +10,7 @@ export const stoveAt = (s: { L: number; deckY: number }) => ({ x: 0, y: s.deckY,
 /** Without textures the planks are real strips, each in its own tone. */
 function planks(g: Forge, zs: number[], yy: number, x0: (z: number) => [number, number], x1: (z: number) => [number, number], w = 0.36) {
   const a = zs.map((z) => x0(z)), b = zs.map((z) => x1(z)), lo = Math.min(...a.map((q) => q[0])), hi = Math.max(...b.map((q) => q[0])); for (let k = Math.floor(lo / w); k * w < hi; k++) { const n = zs.length, l = (i: number) => Math.min(Math.max(k * w, a[i][0]), b[i][0]), r = (i: number) => Math.min(Math.max((k + 1) * w, a[i][0]), b[i][0]); let i0 = 0, i1 = n - 1; while (i0 < n - 1 && r(i0) - l(i0) < 1e-3 && r(i0 + 1) - l(i0 + 1) < 1e-3) i0++; while (i1 > 0 && r(i1) - l(i1) < 1e-3 && r(i1 - 1) - l(i1 - 1) < 1e-3) i1--; if (i1 <= i0) continue;
-    const tone = [0.84, 1, 0.92, 1.05, 0.88, 0.97][((k % 6) + 6) % 6] * (Math.abs(k + 0.5) * w > hi - 0.5 ? 0.85 : 1); g.sheet(1, i1 - i0, (i, j, o) => { o[0] = i ? r(i0 + j) : l(i0 + j); o[1] = yy; o[2] = a[i0 + j][1]; o[3] = o[2]; o[4] = o[0]; o[5] = tone; }, { flip: true }); }
+    const r0 = Math.sin(k * 12.99 + 4.1) * 437.5, h = r0 - Math.floor(r0), tone = (0.8 + 0.24 * h) * (Math.abs(k + 0.5) * w > hi - 0.5 ? 0.85 : 1); g.sheet(1, i1 - i0, (i, j, o) => { o[0] = i ? r(i0 + j) : l(i0 + j); o[1] = yy; o[2] = a[i0 + j][1]; o[3] = o[2]; o[4] = o[0]; o[5] = tone * (0.93 + 0.14 * (((i0 + j) * 0.618 + h * 3) % 1)); }, { flip: true }); }
 }
 /** Planked floor between two curves; the edges are darker, where little light gets in. */
 function floor(g: Forge, zs: number[], yy: number, x0: (z: number) => [number, number], x1: (z: number) => [number, number], cols: number[], dark: number[], up = true) {
