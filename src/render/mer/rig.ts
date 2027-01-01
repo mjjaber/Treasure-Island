@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Joints, Side } from '../rig';
 import { Pose, Solver, Spring } from '../motion';
 import { MB, NMB, TAIL_Y } from './bones';
-import { clamp, sat } from '../../core/math';
+import { clamp, sat, smooth } from '../../core/math';
 
 /**
  * The body of a Reefborn: back, arms, hands and face are solved like those of sailors (motion.ts); on top of that come a tail
@@ -53,6 +53,8 @@ export class MerRig extends Solver {
     this.finish(p.p); const at = (b: number, o: ArrayLike<number>, g = 1) => { const M = this.skin[b].copy(this.J[b]); if (g !== 1) M.multiply(L.makeScale(g, 1, g)); M.multiply(L.makeTranslation(-o[0], -o[1], -o[2])); };
     for (let i = 0; i < TAIL; i++) at(MB.tail[i], [0, TAIL_Y[i], 0], 1 + (this.girth - 1) * sat(1 - i / 7)); for (const c of this.chains) c.bones.forEach((b, i) => at(b, c.at[i])); for (const s of [-1, 1]) { at(s < 0 ? MB.earL : MB.earR, [s * 0.0735, 1.645, 0.013]); at(s < 0 ? MB.hipL : MB.hipR, [s * 0.155, 0.75, 0]); }
     const a = this.armth, j = this.j; if (a !== 1) for (const s of [-1, 1] as Side[]) for (const [b, o] of s < 0 ? ([[MB.uarmL, j.sho], [MB.farmL, j.elb], [MB.twistL, j.wri]] as const) : ([[MB.uarmR, j.sho], [MB.farmR, j.elb], [MB.twistR, j.wri]] as const)) at(b, [o[0] * s, o[1], o[2]], a);
+    // a closing lid is stretched flat over the eye: the eye gives way, or it would show through
+    { const d = 0.006 * smooth(0.25, 0.9, p.p.b.lid), h = this.J[MB.head].elements; if (d > 0) for (const b of [MB.eyeL, MB.eyeR]) { const e = this.skin[b].elements; e[12] += h[8] * d; e[13] += h[9] * d; e[14] += h[10] * d; } }
     { const M = this.skin[MB.prop].copy(this.J[MB.prop]); if (p.q.size !== 1) M.scale(W.setScalar(Math.max(0.001, p.q.size))); }
   }
 }
