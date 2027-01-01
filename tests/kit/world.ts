@@ -6,7 +6,7 @@ const CAVE: P3[] = [[26, -14, 2.4], [40, -14, 2.5], [50, -6, 2.6]];
 export const SHALLOWS: Record<string, Isle> = {
   Hushwater: {
     line: 'Everything the island builders have in their box.', woods: { palms: 0, trees: 0, giants: 0, lush: 0, tropic: 0, high: 99 },
-    shape: (x, z, h) => { let y = level(x, z, h, 0, 0, 72, 2.4, 20); y = mound(x, z, y, 46, -12, 19, 7); y = level(x, z, y, 4, 36, 5.5, 0.9, 2.5); return carve(x, z, y, CAVE.map(([a, b, c]) => [a, b, c] as P3), 3.1, 1.6); },
+    shape: (x, z, h) => { let y = level(x, z, h, 0, 0, 72, 2.4, 20); y = mound(x, z, y, 46, -12, 19, 7); y = level(x, z, y, 4, 36, 5.5, 0.9, 2.5); y = level(x, z, y, -4, -41.5, 2.2, 1.9, 1.8); return carve(x, z, y, CAVE.map(([a, b, c]) => [a, b, c] as P3), 3.1, 1.6); },
     build(i, t) {
       const X = (x: number) => i.x + x, Z = (z: number) => i.z + z, y = 2.4, V = (x: number, h: number, z: number): P3 => [X(x), h, Z(z)]; t.keep(i.x, i.z, 74);
       // stone

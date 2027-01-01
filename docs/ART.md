@@ -29,6 +29,46 @@ JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in verte
 - `ctx.ts`: a scenery module has `group`, `setTier(tier, T)` and `update(ctx)`.
 - `post.ts`: shadow map, HDR, glow, sun rays, grading.
 
+## The island kit
+Building blocks for islands. `world/isles/stuff.ts` gives each one its collision, lamp and sound, `render/isles/stuff/` draws it from the same settings, so what you see is what you bump into. Lengths are metres, places are world metres, `y` is the foot (the ground if left out), forward is (-sin yaw, -cos yaw). `seed` changes the random details, `far: true` also draws a piece from the sea.
+```ts
+// world/isles/<group>.ts
+const LINE: P3[] = [[10, 4, 2.4], [16, 2, 2.6], [22, 3, 3]];                 // [x, z, floor] from the middle of the island
+shape: (x, z, h) => carve(x, z, h, LINE, 3.1, 1.6),                          // 1. cut a gully, about 1.1 m wider than the cave's r
+build(i, t) {
+  put(i, t, 'rock', { ...cave({ line: LINE.map(([x, z, y]) => [i.x + x, i.z + z, y] as P3), r: 2, h: 3.2, sky: 0.6 }), far: true });  // 2. roof it over
+  put(i, t, 'fire', { k: 'torch', x: i.x + 8, z: i.z + 1 }); put(i, t, 'door', { key: 'gloam.door', x: i.x + 20, z: i.z + 3, w: 2, h: 2.6, yaw: 1.5 });
+}
+// render/isles/<group>.ts
+far(k) { const s = new Stuff(k); for (const _ of s.all('far')); for (const _ of s.done()); },
+*near(k) { const s = new Stuff(k); yield* s.all(); /* draws everything that was put */ s.draw('life', { k: 'frog', x, z, r: 2 }); /* only to look at */ yield* s.done(); },
+live: lively,                                                                // moves doors, levers, bells, dials, birds
+// player/deeds/<group>.ts
+memo['gloam.door'] = 1;                                                      // opens it, in picture and collision
+```
+| Block | What it is |
+| --- | --- |
+| `fall` `stream` `pool` | falling water with mist; a stream along a path; still water at any height (`r` or `edge: blob(..)`, `rim` = stones around it, `splash` under a fall). Only to look at: nobody swims in it. Dig the basin in `shape`, or koi have no room |
+| `lava` `steam` `geyser` | a river (`path`) or pool (`r`) of lava; steam or smoke; a hot column every `every` seconds for `lasts`, at the same moment for the whole crew, that lifts whoever stands in it |
+| `fire` | `torch wall brazier camp candles bare`; `col` for ghost fire, `dark: true` for no lamp. Only the four nearest lamps light things, so do not crowd them |
+| `crystal` | shards with light inside; `up` lets them grow out of a wall or roof |
+| `rock` | natural rock melted together from `bodies`, with `holes` cut out. Shapes: `stack arch cliff pile cave` |
+| `wall` `stairs` `column` `gate` `floor` | old stone, block by block; `worn` or `broken`, `moss`, and `glyph: true` (carved) or a colour (glowing) |
+| `bridge` `walk` `ladder` `deck` | rope bridge with missing planks; planks on posts; ladder (walk into it); platform with `rails: 'nesw'` and `roof` |
+| `vines` `ivy` `cloth` | hanging `leaf moss root`; ivy on a wall; `banner flags sail` (`poles: true` puts posts under a sail) |
+| `motes` `beam` | `dust spores fireflies moths embers drips glints ash` in a box; shafts of sunlight |
+| `life` | `butterfly bird lizard frog koi crab`; birds fly up when somebody comes close |
+| `junk` | `bedroll crates jars books skull tankards net tools boat sign grave barrel chest basket bones chair anchor lantern` |
+| `plaque` `lever` `bell` `press` `dial` `door` | parts of riddles, moved by `memo[key]`: lever, press and door 0 or 1, dial = steps turned, bell = the moment it was rung (`c.t`). Start the key with the island's name |
+
+Your own things join the same few meshes: `s.put(sculpt)`, `s.stones(skin)` (dressed stone made with `brick`, `hexa`), `s.hang(sculpt, f)` (moves in the wind), `s.flame`, `s.puff`, `s.tuft` (grass at the foot of things), `s.leaves` with `leafCard`. However many pieces you place, the kit draws one mesh per material, about 18 in all. Budget for a whole island at level 2: under 45 draws and 110k triangles; a cave is about 9k, a cliff 4k, an arch 3k, a wall 1 to 2k.
+Pools, lava, paving and caves clear the grass beneath them through `t.trail`. A material is compiled when it is first seen; all islands share the kit's materials, so this happens once.
+`tests/kit/` is a beach with everything on it, for looking only:
+```
+npx vite build --config tests/kit/vite.config.ts --outDir /tmp/kit
+node tests/shots.mjs /tmp/pics cave,fire_n,lava_d --dist /tmp/kit --scenes tests/kit/scenes.mjs     # _n = night, _d = dusk
+```
+
 ## Looking at your work
 ```
 npx vite build --outDir /some/dir        # or plain `npx vite build` into dist/
