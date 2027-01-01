@@ -1,0 +1,38 @@
+# How Saltlight is drawn
+
+Notes for anyone changing the look of the game. Everything you see is made in code: no image or model files.
+
+## The mood
+Warm, painterly, generous. Rounded chunky shapes with crisp silhouettes, saturated but natural colour, big soft light, lots of small movement (leaves, grass, cloth, fish, birds, water). It should feel relaxing to just stand still and look. Never grey, never noisy, never "programmer art": no bare icosahedrons, no flat untextured boxes, no naked cylinders. All designs, names and text are original.
+
+## Quality levels (`quality.ts`)
+| | who | look |
+|---|---|---|
+| 0 Lowest | no graphics card | light per corner, no textures or shadows, very few triangles |
+| 1 Low | weak phones, office PCs | everything, at low resolution, small shadow map, `density` 0.5 |
+| 2 Medium | most phones (iPhones, good Androids) | the reference look |
+| 3 High | gaming PCs, newest phones | more of everything, further away |
+
+Design for level 2. Check 0 (must still look tidy and run without a GPU), 1 and 3.
+The phone budget for the whole frame at level 2 is about 260 draw calls and 700k triangles *including* the shadow pass, at 50 fps or better. Use instancing, merge static things, hide what is far or behind.
+Level 0 must stay under about 130k triangles and must not gain expensive per-pixel work.
+JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in vertex shaders, not by rewriting matrices of hundreds of things.
+
+## Building blocks
+- `geo.ts` **`GB`**: builds vertex-coloured meshes. `color(hex, a)`, `mat('wood')` picks the surface texture, `box/cyl/ball/lathe/tube/quad/tri`, `push/pop`, `grad` for baked darkening, `build({ smooth: 50 })` rounds the shading over edges flatter than 50 degrees (use it for anything organic or round). `color` alpha means: light it gives off (base, rig, tentacle), or how much it sways (sway).
+- `surf.ts`: 16 tiling surface textures in one array (`S`: plain sand grass rock cliff dirt wood bark thatch plaster stone cloth coral metal leaf tile). Texture brightness is multiplied with the vertex colour; the same file sets how often each repeats and how shiny it is.
+- `materials.ts` **`makeMat(kind, opts)`**: lit material with light, sun shadows, haze, water absorption, caustics and textures, in both looks. Hooks: `vhead/vert/wvert` (move things), `fhead/frag` (change `alb n gloss ao trans em`), `cut` (discard pixels, for leaf cards; also used for shadows), `gloss`, `trans`. Set `mesh.castShadow = true` to cast sun shadows; the matching shadow shader is made for you from the same hooks.
+- `rawMat(params)`: for shaders that do not light a surface (sky, glow, water). Start with `LIGHT_GLSL`, write linear light, end with `gl_FragColor = vec4(outc(colour), a)`. `#ifdef HI` = level 1 and up, `SOFT` = 2 and up. Values above 1 glow.
+- `G`: shared uniforms. `uFogP = (haze density, cloud shadow strength, under water?, seconds)`, `uWind = (x, strength, z)`, `uNight`, `uCloud` (cloud drift; the clouds and their shadows on the ground must use the same), `uMap` (height map of the sea: metres = value*32-24, for xz/2800+0.5), `uNoise` (R cell lines, G soft noise, BA its normal), `uWave*` and `uSea` for the swell.
+- Colours in shaders are linear light. Vertex and instance colours: vertex colours are squared in the shader, instance colours are not (give them linear values).
+- `ctx.ts`: a scenery module has `group`, `setTier(tier, T)` and `update(ctx)`.
+- `post.ts`: shadow map, HDR, glow, sun rays, grading.
+
+## Looking at your work
+```
+npx vite build --outDir /some/dir        # or plain `npx vite build` into dist/
+node tests/shots.mjs /out/dir beach,reef --tier 2 --dist /some/dir     # pictures of fixed places
+node tests/shots.mjs /out/dir mine --scenes my.mjs --size 844x390      # your own viewpoints, see the top of the file
+```
+There is no GPU here, so pictures take a few seconds each. Look at every picture at full size and be a harsh judge: would a player say "wow"? Look close up (1-3 m), at mid range and far away.
+`npx tsc --noEmit -p .` must be clean. `node tests/run.mjs sim` checks the rules; `npm test` runs everything.

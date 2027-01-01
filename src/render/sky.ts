@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, LIGHT_GLSL } from './materials';
+import { G, LIGHT_GLSL, rawMat } from './materials';
 import { lerp, smooth, TAU, sat } from '../core/math';
 import { Rng } from '../core/rng';
 
@@ -19,7 +19,7 @@ const KEYS: Key[] = [
 KEYS.push({ ...KEYS[0], t: 1 });
 const A = new THREE.Color(), B = new THREE.Color();
 const mixHex = (out: THREE.Color, a: number, b: number, t: number, k = 1, lin = false) => { A.setRGB(((a >> 16) & 255) / 255, ((a >> 8) & 255) / 255, (a & 255) / 255); B.setRGB(((b >> 16) & 255) / 255, ((b >> 8) & 255) / 255, (b & 255) / 255); out.r = lerp(A.r, B.r, t); out.g = lerp(A.g, B.g, t); out.b = lerp(A.b, B.b, t); if (lin) { out.r *= out.r; out.g *= out.g; out.b *= out.b; } out.multiplyScalar(k); return out; };
-const STORM = { top: new THREE.Color(0.13, 0.17, 0.22), hor: new THREE.Color(0.33, 0.39, 0.43) };
+const STORM = { top: new THREE.Color(0.017, 0.029, 0.048), hor: new THREE.Color(0.109, 0.152, 0.185) };
 
 export class Sky {
   private cg: THREE.BufferGeometry[] = []; setLow(lo: boolean) { this.clouds.geometry = this.cg[lo ? 1 : 0]; }
@@ -27,39 +27,39 @@ export class Sky {
   private cd: { a: number; d: number; y: number; s: number; r: number; sp: number }[] = []; private dummy = new THREE.Object3D();
   constructor(cloudN = 34) {
     const g = new THREE.SphereGeometry(2300, 24, 14, 0, TAU, 0, Math.PI * 0.56);
-    this.dome = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: G as never, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    this.dome = new THREE.Mesh(g, rawMat({ side: THREE.BackSide, depthWrite: false, depthTest: false,
       vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position=p.xyww; }',
       fragmentShader: LIGHT_GLSL + `uniform sampler2D uNoise; varying vec3 vD; void main(){ vec3 v=normalize(vD); vec3 c=skyAt(v); float s=max(dot(v,uSunDir),0.);
         float disc=smoothstep(.99935,.99955,s); float halo=pow(s,300.)*.5+pow(s,24.)*.16; c=mix(c,mix(vec3(1.,.97,.85),vec3(.9,.95,1.),uNight),disc)+ (uFogSun*.9+.1)*halo*(1.-.5*uNight);
         #ifndef LOW
         if(v.y>.04){ vec2 u=v.xz/(v.y+.18)*.1+uFogP.w*.0006; float k=texture2D(uNoise,u).g*.6+texture2D(uNoise,u*2.7).g*.4; k=smoothstep(.5,.78,k)*smoothstep(.04,.3,v.y); c=mix(c,mix(uFogCol,uFogSun,.35+.5*s)*1.04,k*.5*(1.-.6*uNight)); }
         #endif
-        if(uFogP.z>.5) c=mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.)); gl_FragColor=vec4(c,1.); }` }));
+        if(uFogP.z>.5) c=mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.)); gl_FragColor=vec4(outc(c),1.); }` }));
     this.dome.frustumCulled = false; this.dome.renderOrder = -10;
-    this.clouds = new THREE.InstancedMesh(cloudGeo(), new THREE.ShaderMaterial({ uniforms: G as never, 
+    this.clouds = new THREE.InstancedMesh(cloudGeo(), rawMat({ 
       vertexShader: LIGHT_GLSL + `varying vec4 vC; void main(){ mat4 M=modelMatrix*instanceMatrix; vec3 wp=(M*vec4(position,1.)).xyz; vec3 n=normalize(mat3(M)*normal); float w=dot(n,uSunDir)*.5+.5; w*=w; float u=n.y*.5+.5;
-        vec3 v=normalize(wp-uCam); vec3 base=skyAt(vec3(v.x,.06,v.z)); vec3 lit=sqrt(clamp(uSunCol*.8+uAmbSky*.75,0.,1.)); vec3 sh=mix(base*.86,lit,.25); vec3 c=mix(sh,lit,w*.75+u*.2); float s=max(dot(v,uSunDir),0.); c+=uFogSun*pow(1.-abs(dot(n,v)),3.)*s*s*.45; float d=length(wp.xz-uCam.xz); vC=vec4(mix(c,base,smoothstep(900.,2150.,d)*.85),1.); c=vC.rgb; if(uFogP.z>.5) vC.rgb=uFogCol; gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
+        vec3 v=normalize(wp-uCam); vec3 base=skyAt(vec3(v.x,.06,v.z)); vec3 lit=clamp(uSunCol*.8+uAmbSky*.75,0.,1.); vec3 sh=mix(base*.86,lit,.25); vec3 c=mix(sh,lit,w*.75+u*.2); float s=max(dot(v,uSunDir),0.); c+=uFogSun*pow(1.-abs(dot(n,v)),3.)*s*s*.45; float d=length(wp.xz-uCam.xz); vC=vec4(mix(c,base,smoothstep(900.,2150.,d)*.85),1.); vC.rgb=outc(vC.rgb); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
       fragmentShader: 'varying vec4 vC; void main(){ gl_FragColor=vC; }' }), cloudN);
     const r = new Rng(77); for (let i = 0; i < cloudN; i++) this.cd.push({ a: r.range(0, TAU), d: Math.sqrt(r.range(0.16, 1)) * 2050, y: r.range(210, 400), s: r.range(0.7, 1.9), r: r.range(0, TAU), sp: r.range(0.6, 1.4) });
     this.clouds.frustumCulled = false; this.clouds.renderOrder = -5;
     const sp: number[] = []; for (let i = 0; i < 520; i++) { const a = r.range(0, TAU), y = r.range(0.06, 1), q = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * q * 2200, y * 2200, Math.sin(a) * q * 2200); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: { ...G, uPx: { value: 1 } } as never, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: `uniform float uPx,uNight; uniform vec4 uFogP; varying float vA; void main(){ float h=fract(sin(dot(position.xz,vec2(12.9,78.2)))*437.5); vA=uNight*uNight*(.35+.65*h)*(.7+.3*sin(uFogP.w*(1.+h*2.)+h*60.))*(1.-step(.5,uFogP.z)); gl_Position=(projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.)).xyww; gl_PointSize=uPx*(1.+h*h*1.8); }`, fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(vec3(.85,.92,1.)*vA,1.); }' })); this.stars.frustumCulled = false; this.stars.renderOrder = -9;
+    this.stars = new THREE.Points(sg, rawMat({ uniforms: { uPx: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: `uniform float uPx,uNight; uniform vec4 uFogP; varying float vA; void main(){ float h=fract(sin(dot(position.xz,vec2(12.9,78.2)))*437.5); vA=uNight*uNight*(.35+.65*h)*(.7+.3*sin(uFogP.w*(1.+h*2.)+h*60.))*(1.-step(.5,uFogP.z)); gl_Position=(projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.)).xyww; gl_PointSize=uPx*(1.+h*h*1.8); }`, fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(vec3(.85,.92,1.)*vA,1.); }' })); this.stars.frustumCulled = false; this.stars.renderOrder = -9;
     this.cg = [this.clouds.geometry, cloudGeo(true)]; this.group.add(this.dome, this.stars, this.clouds);
   }
   private k = 0;
   update(cam: THREE.Vector3, day: number, t: number, storm: number, fog: number, under: boolean, depth: number) {
     day = ((day % 1) + 1) % 1; let i = 0; while (KEYS[i + 1].t < day) i++; const a = KEYS[i], b = KEYS[i + 1], f = smooth(0, 1, (day - a.t) / (b.t - a.t));
-    mixHex(G.uSkyTop.value, a.top, b.top, f); mixHex(G.uFogCol.value, a.hor, b.hor, f); mixHex(G.uFogSun.value, a.sunF, b.sunF, f); const si = lerp(a.si, b.si, f) * (1 - storm * 0.75) * 1.12, ai = lerp(a.ai, b.ai, f);
+    mixHex(G.uSkyTop.value, a.top, b.top, f, 1, true); mixHex(G.uFogCol.value, a.hor, b.hor, f, 1, true); mixHex(G.uFogSun.value, a.sunF, b.sunF, f, 1, true); const si = lerp(a.si, b.si, f) * (1 - storm * 0.75) * 1.12, ai = lerp(a.ai, b.ai, f);
     mixHex(G.uSunCol.value, a.sun, b.sun, f, si, true); mixHex(G.uAmbSky.value, a.ambS, b.ambS, f, ai, true); mixHex(G.uAmbGnd.value, a.ambG, b.ambG, f, ai * 0.9, true); mixHex(G.uDeep.value, a.deep, b.deep, f, 1, true); mixHex(G.uShallow.value, a.shal, b.shal, f, 1, true);
     this.night = G.uNight.value = lerp(a.night, b.night, f);
-    const L = lerp(1, 0.42, this.night); if (storm > 0) { G.uSkyTop.value.lerp(A.copy(STORM.top).multiplyScalar(L), storm * 0.9); G.uFogCol.value.lerp(A.copy(STORM.hor).multiplyScalar(L), storm * 0.9); G.uFogSun.value.lerp(A.copy(STORM.hor).multiplyScalar(L * 1.1), storm * 0.9); G.uDeep.value.multiplyScalar(1 - storm * 0.45); G.uShallow.value.lerp(A.setRGB(0.05, 0.2, 0.2).multiplyScalar(L), storm * 0.5); }
+    const L = lerp(1, 0.18, this.night); if (storm > 0) { G.uSkyTop.value.lerp(A.copy(STORM.top).multiplyScalar(L), storm * 0.9); G.uFogCol.value.lerp(A.copy(STORM.hor).multiplyScalar(L), storm * 0.9); G.uFogSun.value.lerp(A.copy(STORM.hor).multiplyScalar(L * 1.1), storm * 0.9); G.uDeep.value.multiplyScalar(1 - storm * 0.45); G.uShallow.value.lerp(A.setRGB(0.05, 0.2, 0.2).multiplyScalar(L), storm * 0.5); }
     // the sun by day, the moon by night
     const sunA = (day - 0.25) * TAU, up = Math.sin(sunA); let x = Math.cos(sunA), y = up; this.sunUp = up; if (up < -0.08) { x = -x; y = -up; } y = Math.max(y, 0.045); G.uSunDir.value.set(x, y * 0.9, 0.42).normalize();
-    G.uFogP.value.set(lerp(0.00072, 0.0042, Math.max(storm * 0.6, fog)), 1, under ? 1 : 0, t % 3600);
-    if (under) { const k = Math.exp(-depth * 0.055), l = lerp(1, 0.36, this.night); G.uFogCol.value.setRGB(0.02 * l, (0.13 + 0.17 * k) * l, (0.24 + 0.2 * k) * l); G.uFogSun.value.setRGB((0.06 + 0.2 * k) * l, (0.25 + 0.5 * k) * l, (0.36 + 0.44 * k) * l); G.uFogP.value.x = 0.026 + 0.010 * (1 - k); }
+    G.uFogP.value.set(lerp(0.00072, 0.0042, Math.max(storm * 0.6, fog)), 0.5 * (1 - this.night) * (1 - storm), under ? 1 : 0, t % 3600); G.uCloud.value.set(t * 1.6 * G.uWind.value.x, t * 1.6 * G.uWind.value.z, 0.45, 0);
+    if (under) { const k = Math.exp(-depth * 0.055), l = lerp(1, 0.36, this.night); G.uFogCol.value.setRGB((0.02 * l) ** 2, ((0.13 + 0.17 * k) * l) ** 2, ((0.24 + 0.2 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.06 + 0.2 * k) * l) ** 2, ((0.25 + 0.5 * k) * l) ** 2, ((0.36 + 0.44 * k) * l) ** 2); G.uFogP.value.x = 0.026 + 0.010 * (1 - k); }
     this.dome.position.copy(cam); this.stars.position.copy(cam); this.stars.visible = this.night > 0.15 && !under; this.clouds.visible = !under;
-    if (this.k++ % 30 === 0) { const d = this.dummy; this.cd.forEach((c, n) => { const ang = c.a + t * 0.0006 * c.sp; d.position.set(cam.x * 0.85 + Math.cos(ang) * c.d, c.y, cam.z * 0.85 + Math.sin(ang) * c.d); d.rotation.y = c.r; d.scale.set(c.s, c.s * (0.55 + 0.2 * sat(c.s - 1)), c.s * 0.8); d.updateMatrix(); this.clouds.setMatrixAt(n, d.matrix); }); this.clouds.instanceMatrix.needsUpdate = true; }
+    { const d = this.dummy; this.cd.forEach((c, n) => { const ang = c.a + t * 0.0006 * c.sp; d.position.set(cam.x * 0.85 + Math.cos(ang) * c.d, c.y, cam.z * 0.85 + Math.sin(ang) * c.d); d.rotation.y = c.r; d.scale.set(c.s, c.s * (0.55 + 0.2 * sat(c.s - 1)), c.s * 0.8); d.updateMatrix(); this.clouds.setMatrixAt(n, d.matrix); }); this.clouds.instanceMatrix.needsUpdate = true; }
   }
 }
 /** `lo` keeps the big puffs round and makes the small ones coarse. */

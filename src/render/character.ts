@@ -49,7 +49,7 @@ export class Character {
   root = new THREE.Group(); mesh: THREE.Mesh; private B: THREE.Matrix4[] = Array.from({ length: NB }, () => new THREE.Matrix4()); private cur = P(); private tgt = P(); private L = new THREE.Matrix4(); private phase = Math.random() * 6; held: THREE.Mesh | null = null; private heldK = ''; private atk = 0; private glowT = 0; readonly uTint = { value: new THREE.Color(1, 1, 1) };
   constructor(look: Look | number, scale = 1) {
     const key = typeof look === 'number' ? 'd' + look : look.join(); let g = cache.get(key); if (!g) { g = typeof look === 'number' ? drifter(look) : person(look); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); cache.set(key, g); }
-    this.mesh = new THREE.Mesh(g, makeMat('rig', { bones: NB, defs: { TINT: '1' }, uniforms: { uB: { value: this.B }, uTint: this.uTint } })); this.root.add(this.mesh); this.root.scale.setScalar(scale);
+    this.mesh = new THREE.Mesh(g, makeMat('rig', { bones: NB, defs: { TINT: '1' }, uniforms: { uB: { value: this.B }, uTint: this.uTint } })); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale);
   }
   hold(kind: string) { if (kind === this.heldK) return; this.heldK = kind; if (this.held) { this.root.remove(this.held); this.held = null; } const g = kind ? itemGeo(kind) : null; if (g) { this.held = new THREE.Mesh(g, M.base); this.held.matrixAutoUpdate = false; this.root.add(this.held); } }
   swing() { this.atk = 1; }

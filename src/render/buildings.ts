@@ -61,7 +61,7 @@ export function structures(isl: Island): THREE.Mesh | null {
   if (!isl.buildings.length && !isl.landmarks.length && !isl.stashes.length) return null; const g = new GB();
   for (const b of isl.buildings) { if (b.kind === 'dock') dock(g, b); else if (b.kind === 'fort') fort(g, b); else hut(g, b); } for (const l of isl.landmarks) landmark(g, l);
   for (const s of isl.stashes) { g.push(s.x, s.y, s.z, s.yaw, 0, 0, 1.05); g.color(0x4f7d78).lathe([[0, 0.02], [0.36, 0.02], [0.46, 0.35], [0.47, 0.6], [0.37, 1.02], [0, 1.02]], 9); g.color(0xe8b850).lathe([[0.455, 0.26], [0.49, 0.28], [0.49, 0.36], [0.46, 0.38]], 9).lathe([[0.45, 0.66], [0.47, 0.68], [0.45, 0.76], [0.42, 0.78]], 9); g.pop(); }
-  const m = new THREE.Mesh(g.build(), M.base); m.matrixAutoUpdate = false; return m;
+  const m = new THREE.Mesh(g.build(), M.base); m.castShadow = true; m.matrixAutoUpdate = false; return m;
 }
 export function diveSites(): THREE.Mesh[] {
   return DIVES.map((d) => { const g = new GB(); g.push(d.x, d.floor - 0.2, d.z, d.yaw); g.grad = { y0: d.floor - 1, y1: d.floor + 7, amt: 0.35 };

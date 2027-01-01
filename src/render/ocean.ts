@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, LIGHT_GLSL } from './materials';
+import { G, LIGHT_GLSL, rawMat } from './materials';
 import { MAP_HALF } from '../world/world';
 import { MEAN, NW, sea, waves } from '../world/waves';
 
@@ -11,8 +11,8 @@ export class Ocean {
   /** x, z, radius, strength of the kraken's ink */
   ink = new THREE.Vector4(0, 0, 1, 0);
   constructor(front = 84, rows = 62) {
-    this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...G, uHI: { value: this.hullInv }, uHD: { value: this.hullDim }, uInk: { value: this.ink } } as never, transparent: true, depthWrite: true, side: THREE.DoubleSide, defines: { HQ: '1' },
+    this.mat = rawMat({
+      uniforms: { uHI: { value: this.hullInv }, uHD: { value: this.hullDim }, uInk: { value: this.ink } }, transparent: true, depthWrite: true, side: THREE.DoubleSide, defines: { HQ: '1' },
       vertexShader: LIGHT_GLSL + /* glsl */ `
 uniform vec4 uWave[${N}]; uniform float uWaveL[${N}]; uniform vec4 uStorm; uniform float uSea; uniform sampler2D uMap; uniform mat4 uHI[2];
 varying vec3 vW; varying vec3 vN; varying vec4 vF; varying vec3 vQ; varying vec3 vH0,vH1;
@@ -26,7 +26,7 @@ void main(){
   vH0=(uHI[0]*vec4(wp,1.)).xyz; vH1=(uHI[1]*vec4(wp,1.)).xyz;
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
       fragmentShader: LIGHT_GLSL + /* glsl */ `
-uniform vec3 uDeep,uShallow; uniform vec4 uInk; uniform sampler2D uNoise,uMap; uniform vec4 uHD[2];
+uniform vec4 uInk; uniform sampler2D uNoise,uMap; uniform vec4 uHD[2];
 varying vec3 vW; varying vec3 vN; varying vec4 vF; varying vec3 vQ; varying vec3 vH0,vH1;
 bool hull(vec3 p,vec4 d){ if(d.x<=0.||p.y>d.z||p.y<-3.5) return false; float u=p.z/d.y*.5+.5; if(u<0.||u>1.) return false; float k=max(0.,1.-u/.46), s=max(0.,(u-.6)/.4); return abs(p.x)<d.x*(1.-k*k)*(1.-.22*s*s)*.9; }
 void main(){
@@ -43,7 +43,7 @@ void main(){
   float crest=clamp(vQ.x*.9+.25,0.,1.);
   vec3 col; float al;
   if(uFogP.z>.5){ // seen from below
-    float w=abs(dot(n,V)); float win=smoothstep(.5,.78,w); col=mix(uFogCol*1.15,uFogSun*1.25+uSunCol*.12,win); col+=uSunCol*.5*pow(max(dot(-V,uSunDir),0.),24.)*win; col+=foamT*foamT*.1; al=1.; vec3 o=mix(col,mix(uFogCol,uFogSun,.6),clamp(vF.a,0.,1.)*.8); gl_FragColor=vec4(o,al); return; }
+    float w=abs(dot(n,V)); float win=smoothstep(.5,.78,w); col=mix(uFogCol*1.15,uFogSun*1.25+uSunCol*.12,win); col+=uSunCol*.5*pow(max(dot(-V,uSunDir),0.),24.)*win; col+=foamT*foamT*.1; al=1.; vec3 o=mix(col,mix(uFogCol,uFogSun,.6),clamp(vF.a,0.,1.)*.8); gl_FragColor=vec4(outc(o),al); return; }
   float nv=max(dot(n,V),0.); float q=1.-nv; float q2=q*q; float F=.03+.62*q2*q2*q;
   vec3 R=reflect(-V,n); R.y=abs(R.y)+.02; vec3 sky=skyAt(R);
   // light coming through the back of the waves
@@ -56,8 +56,7 @@ void main(){
   float fo=smoothstep(.62,.95,foamT*.8+crest*.62*min(vQ.z,1.2)+shore*.72-.22)+band*.35*foamT; fo=clamp(fo,0.,1.);
   vec3 fc=(uAmbSky+uSunCol*.75); col=mix(col,min(fc,vec3(1.1)),fo*.85*(1./(1.+L*.0025)));
   al=mix(.34,.985,smoothstep(.1,7.5,dep)); al=max(al,max(F*1.1,fo)); al=max(al,1.-exp(-L*.009));
-  col=col/(1.+max(max(col.r,col.g),col.b)*.22)*1.16;
-  gl_FragColor=vec4(mix(sqrt(clamp(col,0.,1.)),vF.rgb,vF.a),clamp(al,0.,1.)); }`,
+  gl_FragColor=vec4(outc(mix(col,vF.rgb,vF.a)),clamp(al,0.,1.)); }`,
     });
     this.mesh = new THREE.Mesh(this.geo(front, rows), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.matrixAutoUpdate = false;
   }
