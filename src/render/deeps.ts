@@ -73,6 +73,8 @@ const SEE = 62;
 export class DeepsView implements Scenery {
   group = new THREE.Group(); private at = new Map<number, Shown>(); private coins: THREE.InstancedMesh | null = null; private o = new THREE.Object3D(); /** hoards that throw golden light on things: x, y, z */ lamps: [number, number, number][] = []; 
   setTier(t: number) { const l = t === 0; if (l !== low) { low = l; for (const s of this.at.values()) s.o.removeFromParent(); this.at.clear(); } }
+  /** Sculpt the heavy pieces while the game loads, so that finding one does not stop it. */
+  static warm(tier: number) { low = tier === 0; once('heap', heap); once('hulk', hulk); once('drift', drift); coinGeo(); }
   private make(q: Deep): Shown {
     const o = new THREE.Group(), mesh = (g: THREE.BufferGeometry, p: THREE.Object3D = o) => { const m = new THREE.Mesh(g, M.base); m.castShadow = true; p.add(m); return m; }; o.position.set(q.x, floorY(q.x, q.z), q.z); o.rotation.y = q.yaw; o.scale.setScalar(q.s); this.group.add(o); const s: Shown = { q, o };
     if (q.k === 'clam') { const c = Math.floor(q.r * COATS.length), night = q.loot === 'nightpearl'; mesh(once('bowl' + c, (g) => bowl(g, COATS[c]))); const lid = (s.lid = new THREE.Group()); lid.position.z = HINGE; o.add(lid); mesh(once('lid' + c, (g) => { g.push(0, 0, -HINGE); half(g, 1, COATS[c]); g.pop(); }), lid); o.position.y += 0.34 * q.s; o.rotation.x = 0.08; const p = (s.prize = mesh(once('pearl' + night, (g) => pearl(g, 0, 0, 0, 0.19, night)))); p.position.set(0, 0.02, -0.1); }

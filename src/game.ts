@@ -23,6 +23,7 @@ import { packLine } from './player/fishing';
 import { packCreel, spots, unpackCreel } from './world/angling';
 import { Explore } from './player/explore';
 import { Salvage } from './player/salvage';
+import { Undersea } from './player/undersea';
 import { Friends } from './player/folk';
 import { memo } from './player/deeds';
 import { ISLES } from './world/isle';
@@ -91,7 +92,7 @@ export class Game implements Scene3 {
     this.sim = new Sim(); this.sim.spawnShip(save.kind, save.ship, this.shipName(), 0); this.meId = 1; this.nextPid = 2; this.sim.join(this.mkPlayer(1, save.name, 0, 0, 0, 0)); this.adopt(); this.begin(); const h = islands[0]; const P = h.plaza, D = h.dock; this.player.place(D.x + D.dx * 5, 1.5, D.z + D.dz * 5, 0, yawTo(P.x - D.x, P.z - D.z)); syncDoors(this.env); this.hint('move');
   }
   shipName() { return `${save.name.split(' ')[0]}'s Lantern`; }
-  explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this);
+  undersea = new Undersea(this); explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this);
   private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = false; p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'calm'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
   quit(msg = '') { this.net.stop(); this.roster.clear(); this.audio.forEach((a) => a.remove()); this.audio.clear(); this.rejoin = 0; this.away = false; clearTimeout(this.joinT); this.stopTimer(); this.player.unstation(); this.player.angler.stop(); this.view.tackle.feed(new Map(), 0, null, false); this.showTitle(); this.menus.title(msg); }
   async keepAwake() { try { await (navigator as unknown as { wakeLock?: { request(t: string): Promise<unknown> } }).wakeLock?.request('screen'); } catch { /* optional */ } }
@@ -155,8 +156,8 @@ export class Game implements Scene3 {
   /** The voices of an island by day and by night. */
   private calls(name: string) { const m = ISLES[name]?.mood; return this.view.sky.night > 0.5 ? m?.callsNight ?? m?.calls : m?.calls; }
   private soundStep(dt: number) {
-    const c = this.view.cam.position; sound.listener(c.x, c.y, c.z, this.lookYaw); const s = this.ships.find((q) => q.id === this.player.space); const st = stormAt(c.x, c.z), isl = islandAt(c.x, c.z, 40); sound.update(dt, { under: this.view.under, speed: this.mode === 'title' ? 3 : s?.v ?? 0, wind: this.env.windF, storm: st, aboard: !!s, shore: isl ? 1 - clamp(Math.abs(hyp(c.x - isl.x, c.z - isl.z) - isl.r * 0.85) / 55, 0, 1) : 0, night: this.view.sky.night, land: isl && !s && !this.view.under && hyp(c.x - isl.x, c.z - isl.z) < isl.r * 1.05 ? isl.type : '', depth: -c.y, calls: isl && !this.view.under ? this.calls(isl.name) : undefined });
-    sound.beds(dt, isl?.noises ?? [], this.view.under);
+    const c = this.view.cam.position; sound.listener(c.x, c.y, c.z, this.lookYaw); const s = this.ships.find((q) => q.id === this.player.space); const st = stormAt(c.x, c.z), isl = islandAt(c.x, c.z, 40); sound.update(dt, { under: this.view.under, speed: this.mode === 'title' ? 3 : s?.v ?? 0, wind: this.env.windF, storm: st, aboard: !!s, shore: isl ? 1 - clamp(Math.abs(hyp(c.x - isl.x, c.z - isl.z) - isl.r * 0.85) / 55, 0, 1) : 0, night: this.view.sky.night, land: isl && !s && !this.view.under && hyp(c.x - isl.x, c.z - isl.z) < isl.r * 1.05 ? isl.type : '', depth: -c.y, whale: !!this.view.whale(), calls: isl && !this.view.under ? this.calls(isl.name) : undefined });
+    this.undersea.update(dt); sound.beds(dt, this.view.under ? this.undersea.noises : isl?.noises ?? [], this.view.under);
     if (this.mode === 'title') { sound.mood = 'title'; return; } const me = this.myShip(); const fight = this.mobs.some((m) => m.type === 'k' || m.type === 't' || m.type === 'm' || (m.type === 'd' && !m.space && hyp(m.x - c.x, m.z - c.z) < 22) || (m.type === 's' && m.st === 'rush')) || (!!me && this.ships.some((q) => q.team === 1 && !q.sink && hyp(q.x - me.x, q.z - me.z) < 190)); sound.mood = fight ? 'fight' : 'calm'; const band = [...this.players.values()].filter((q) => q.st[0] === 'j').sort((a, b) => a.id - b.id); band.forEach((q, i) => { this.view.at(q, this, V); sound.shanty(q.id, +band[0].st[1], this.env.t, V.x, V.y + 1, V.z, i); });
   }
 
