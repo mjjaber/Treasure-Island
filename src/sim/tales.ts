@@ -3,22 +3,24 @@ import { CLIMB, FIGHT, KINDLE, LENS, LIGHT, LIT, ninth, seaWay, SPARK, talePlace
 import { ground, islands } from '../world/world';
 import type { Act, PlayerS } from './types';
 import type { Sim } from './sim';
+import { Soup } from './soup';
 
 /** Marks the people of the tale among the mobs. */
 const CAST = -9;
 /** The host's side of The Ninth Lamp: whose turn it is, the light that rows ahead through the storm, and the fight for the rock. */
 export class Tales {
   /** chapter, or -1 */ k = -1; private way: { x: number; z: number }[] = []; private n = 0; private wave = 0; private t = 0; private sent = 0;
-  /** The weather belongs to the tale for now. */ storm = false;
-  constructor(private S: Sim) {}
+  /** The weather belongs to the tale for now. */ storm = false; /** the other tale; only one is told at a time */ soup: Soup;
+  constructor(private S: Sim) { this.soup = new Soup(S); }
   private to(k: number, who = 0) { this.k = k; this.t = 0; this.S.env.tale = k < 0 ? '' : `lamp:${k}`; if (k >= 0) this.S.ev('tale', who, 'lamp', k); }
   /** Times the normal speed of the day. */
   get clock() { const d = this.S.env.day, late = d > 0.84 || d < 0.1; if (this.k === LIGHT && this.way.length) return late ? 0.15 : 26; if (this.k > LIGHT && this.k < LIT) return late ? 0.1 : 8; return this.k === LIT && !(d > 0.262 && d < 0.8) ? 16 : 1; }
   act(p: PlayerS, a: Act): boolean {
+    if (a[0] === 'soup') { if (a[1] === 'friend') this.soup.friend = true; else if (a[1] === 'begin') { if (this.k < 0 && this.soup.k < 0) this.soup.begin(Math.floor(+a[2] || 0)); } else if (a[1] === 'stop') this.soup.end(); else this.soup.act(p, a); return true; }
     if (a[0] !== 'tale') return false; const S = this.S, P = talePlaces(), w = S.place(p), near = (q: { x: number; y: number; z: number }, r: number, h = 4) => !p.space && hyp(w.x - q.x, w.z - q.z) < r && Math.abs(p.y - q.y) < h;
     switch (a[1]) {
       // ['tale', 'begin', chapter]: open the book there. Out at sea a tale goes on from the storm
-      case 'begin': if (this.k < 0) { const k = clamp(Math.floor(+a[2] || 0), 0, KINDLE); this.way = []; this.storm = false; this.wave = 0; this.to(k > LIGHT ? LIGHT : k); } break;
+      case 'begin': if (this.k < 0 && this.soup.k < 0) { const k = clamp(Math.floor(+a[2] || 0), 0, KINDLE); this.way = []; this.storm = false; this.wave = 0; this.to(k > LIGHT ? LIGHT : k); } break;
       case 'stop': if (this.k >= 0 && this.k < LIT) this.end(); break;
       case 'lit': S.env.lit = 1; break;
       case 'lens': if (this.k === LENS && near(P.lens, 5)) this.to(WICK, p.id); break;
@@ -31,7 +33,7 @@ export class Tales {
   }
   private end() { this.k = -1; this.way = []; this.storm = false; const e = this.S.env; e.tale = ''; e.gx = e.gz = 0; this.S.mobs = this.S.mobs.filter((m) => m.voy !== CAST); }
   step(dt: number) {
-    if (this.k < 0) return; const S = this.S, e = S.env, s = S.mine, R = ninth(), P = talePlaces(); this.t += dt;
+    this.soup.step(dt); if (this.k < 0) return; const S = this.S, e = S.env, s = S.mine, R = ninth(), P = talePlaces(); this.t += dt;
     if (this.k === LIGHT) {
       if (!this.way.length) { // open water, and somebody aboard to see it
         if (!s || s.sink || ![...S.players.values()].some((p) => p.space === s.id) || islands.some((i) => hyp(i.x - s.x, i.z - s.z) < i.r + 130)) return;

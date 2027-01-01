@@ -12,13 +12,13 @@ export const itemGeo = (k: string, low = false) => {
 export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'lamp' | 'tide' | 'any' }> = {
   chest0: { name: "Castaway's chest", value: 90, rep: 'map' }, chest1: { name: "Mariner's chest", value: 180, rep: 'map' }, chest2: { name: "Admiral's chest", value: 340, rep: 'map' }, chest3: { name: 'Royal coffer', value: 620, rep: 'map' }, chest4: { name: 'Lightbearer coffer', value: 1300, rep: 'map' },
   core: { name: 'Stolen light', value: 110, rep: 'lamp' }, bosscore: { name: "Captain's flame", value: 420, rep: 'lamp' }, relic: { name: 'Drowned urn', value: 210, rep: 'tide' }, relic2: { name: 'Choir bell', value: 380, rep: 'tide' }, idol: { name: 'Listening idol', value: 300, rep: 'tide' },
-  crate: { name: 'Crate of spice', value: 120, rep: 'any' }, keg: { name: 'Powder keg', value: 150, rep: 'any' }, pearl: { name: "Kraken's pearl", value: 1500, rep: 'tide' }, moonpearl: { name: 'Moon pearl', value: 190, rep: 'tide' }, nightpearl: { name: 'Night pearl', value: 460, rep: 'tide' }, maw: { name: "Gallowmaw's jaw", value: 1200, rep: 'tide' }, bottle: { name: 'Sealed bottle', value: 0, rep: 'any' }, fish: { name: 'Fish', value: 40, rep: 'any' },
+  crate: { name: 'Crate of spice', value: 120, rep: 'any' }, keg: { name: 'Powder keg', value: 150, rep: 'any' }, pearl: { name: "Kraken's pearl", value: 1500, rep: 'tide' }, moonpearl: { name: 'Moon pearl', value: 190, rep: 'tide' }, nightpearl: { name: 'Night pearl', value: 460, rep: 'tide' }, maw: { name: "Gallowmaw's jaw", value: 1200, rep: 'tide' }, bottle: { name: 'Sealed bottle', value: 0, rep: 'any' }, soup: { name: 'the soup', value: 0, rep: 'any' }, fish: { name: 'Fish', value: 40, rep: 'any' },
 };
 /** How a thing sits in the hand: turn around X, shift, both hands, width that stretches with the hands, length of a blade. */
 export interface Grip { rx: number; y: number; z: number; two?: boolean; stretch?: number; blade?: number; tip?: number; }
 const GUN: Grip = { rx: -Math.PI / 2, y: 0, z: 0, tip: 0.4 };
 const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: -0.24 }, mug: { rx: -Math.PI / 2, y: 0, z: 0 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
-for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg', 'maw']) GRIPS[k] = { rx: 0, y: 0.1, z: -0.07, two: true };
+for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg', 'maw', 'soup']) GRIPS[k] = { rx: 0, y: 0.1, z: -0.07, two: true };
 for (const k of ['relic', 'relic2', 'idol', 'pearl', 'moonpearl', 'nightpearl', 'core', 'bosscore', 'bottle']) GRIPS[k] = { rx: 0, y: 0.06, z: -0.03, two: true };
 const NO: Grip = { rx: 0, y: 0, z: 0 };
 export const gripOf = (k: string): Grip => GRIPS[k] ?? NO;
