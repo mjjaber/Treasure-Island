@@ -42,7 +42,7 @@ export const CANDLEWOOD: Isle = {
     h = level(x, z, h, 7.5, 46.5, 7.5, 16.42, 9); h = road(x, z, h, ramp, 3.1, 7); h = level(x, z, h, T.x, T.z, 7.5, T.y, 7); h = level(x, z, h, W.x, W.z, 7, W.y, 7); h = level(x, z, h, B.x, B.z, 6, B.y, 6);
     h = level(x, z, h, P.x, P.z, 12.5, 11.2, 7); { const d = Math.hypot(x - P.x, (z - P.z) * 1.12); if (d < P.r + 2.4) h = Math.min(h, P.y - 1.25 + Math.max(0, d - P.r + 1.8) * 0.45); }
     h = road(x, z, h, [[D.x - 3.2, D.z - 10, D.y], [D.x - 3.2, D.z + 10, D.y]], 2.9, 5); if (x > D.x + 0.4 && x < D.x + 7 && Math.abs(z - D.z) < 9) h = Math.max(h, D.y + 2.2);
-    h = carve(x, z, h, [[H.x + 1, H.z, H.y], [H.x - 6, H.z + 1, H.y]], 7.5, 3.4); return carve(x, z, h, CW.cave, 3.1, 1.5);
+    h = carve(x, z, h, [[H.x + 1, H.z, H.y], [H.x - 6, H.z + 1, H.y]], 7.5, 3.4); return carve(x, z, h, CW.cave, 4, 1);
   },
   build(i, t) {
     const X = i.x, Z = i.z, c = CW, R = t.rng;
@@ -66,7 +66,7 @@ export const CANDLEWOOD: Isle = {
     const H = c.hollow; t.site('waxfall', X + c.wax[0][0], Z + c.wax[0][1], { y: 27 }); for (const [x, z, r] of [[-27, -6, 1.3], [-25.6, -3.4, 1.2], [-25.8, -8.6, 1.2]]) t.solid(cyl(X + x, Z + z, 10, 17, r)); for (const p of c.wax) t.keep(X + p[0], Z + p[1], 2.4); t.keep(X + H.x, Z + H.z, 7); t.noise('fall', X - 27, 13, Z - 6, 9, 0.12);
     t.trail(...c.cave.map(([x, z]): [number, number] => [x, z])); t.site('cellar', X + c.cave[2][0], Z + c.cave[2][1], { y: 11.4, yaw: 0.46, room: 5 }); for (const [x, z] of [[-41, -23.5], [-38, -16]]) t.keep(X + x, Z + z, 4);
     { const q = cave({ line: c.cave.map(([x, z, y]) => [X + x, Z + z, y]), r: 2.15, h: 3.1, thick: 1.5, end: 'shut', moss: 0.75, cell: 0.7, seed: 12 }); const [x, z, y] = c.cave[2]; q.holes!.push({ x: X + x + 1.2, y: y + 1.5, z: Z + z + 2.6, rx: 2.9, ry: 1.9, rz: 2.9, yaw: 0.46, e: 0.9 }); put(i, t, 'rock', q); }
-    t.lamp(X - 46.3, 12.6, Z - 33.4, { c: [0.7, 0.38, 0.15], r: 9, size: 0, day: 0.75 }); t.lamp(X - 41.6, 12.8, Z - 22.5, { c: [0.45, 0.24, 0.1], r: 7, size: 0, day: 0.6 });
+    t.lamp(X - 46.3, 12.6, Z - 33.4, { c: [1.25, 0.7, 0.3], r: 11, size: 0, day: 0.9 }); t.lamp(X - 41.6, 12.8, Z - 22.5, { c: [0.85, 0.46, 0.2], r: 9, size: 0, day: 0.8 });
     t.sight('cellar', 'The Room Behind the Wax', 'Here the candles were made. The last batch is still hanging up to dry.', X - 45, Z - 31.5, 4.5); t.spot({ x: X - 46.6, z: Z - 31.2, r: 1.9, y: 11.45, label: 'Read the orders', icon: 'map', deed: 'cworders' });
     put(i, t, 'life', { k: 'butterfly', x: X + H.x - 4, z: Z + H.z + 3, n: 5, r: 4, col: 0xf0c060 }); t.site('hives', X - 42, Z - 1.5, { yaw: -1.2, room: 2.5, y: H.y });
     // ── tea for nobody ──

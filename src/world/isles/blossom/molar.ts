@@ -49,7 +49,7 @@ export const MOLAR: Isle = {
     h = level(x, z, h, OM.dial.x, OM.dial.z, 11, OM.dial.y, 8); h = road(x, z, h, ramp, 2.2, 6); h = road(x, z, h, south, 2, 6); h = level(x, z, h, OM.birds.x, OM.birds.z, 8, OM.birds.y, 5); h = level(x, z, h, OM.rocks.x, OM.rocks.z, 11, OM.rocks.y, 6); h = level(x, z, h, OM.cup.x, OM.cup.z, 8.5, OM.cup.y, 5); h = level(x, z, h, OM.flute.x, OM.flute.z, 4, OM.flute.y, 4);
     { const k = (1 - sm(-8, -6.2, x)) * sm(-20, -18, x) * sm(-10.5, -8.6, z) * (1 - sm(18.6, 20.5, z)); if (h > 26) h += (26 - h) * k; }
     { const d = Math.hypot(x - OM.cup.x, z - OM.cup.z); if (d < 3.4) h = Math.min(h, OM.cup.y - 1 + Math.max(0, d - 2) * 0.7); }
-    h = carve(x, z, h, OM.slot, 3.3, 1.4); return carve(x, z, h, OM.paint, 2.9, 1.4);
+    h = carve(x, z, h, OM.slot, 3.3, 1.4); return carve(x, z, h, OM.paint, 4.4, 1);
   },
   build(i, t) {
     const X = i.x, Z = i.z, R = t.rng, w3 = (l: Road): [number, number, number][] => l.map(([x, z, y]) => [X + x, Z + z, y]);

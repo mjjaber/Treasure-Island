@@ -40,7 +40,7 @@ export const SAFFRON: Isle = {
   shape(x, z, h) {
     const { mill: M, field: F, ring: R, hives: H, orchard: O, kiln: K, snag: S } = SH;
     for (const l of [up, east, north, west, back]) h = road(x, z, h, l, 1.9, 5);
-    h = level(x, z, h, C.x, C.z, 14, C.y, 7); h = level(x, z, h, M.x, M.z, 6, M.y, 6); h = level(x, z, h, F.x, F.z, 10.5, F.y, 6); h = level(x, z, h, R.x, R.z, 9, R.y, 6); h = level(x, z, h, H.x, H.z, 8, H.y, 6); h = level(x, z, h, O.x, O.z, 14, O.y, 6); h = level(x, z, h, K.x, K.z, 4.5, K.y, 5); h = level(x, z, h, S.x, S.z, 4, S.y, 5); h = carve(x, z, h, [[-9, -15.8, 15.1], [-7.6, -14.7, 15.1]], 3.4, 1.4); return carve(x, z, h, SH.den, 2.9, 1.5);
+    h = level(x, z, h, C.x, C.z, 14, C.y, 7); h = level(x, z, h, M.x, M.z, 6, M.y, 6); h = level(x, z, h, F.x, F.z, 10.5, F.y, 6); h = level(x, z, h, R.x, R.z, 9, R.y, 6); h = level(x, z, h, H.x, H.z, 8, H.y, 6); h = level(x, z, h, O.x, O.z, 14, O.y, 6); h = level(x, z, h, K.x, K.z, 4.5, K.y, 5); h = level(x, z, h, S.x, S.z, 4, S.y, 5); h = carve(x, z, h, [[-9, -15.8, 15.1], [-7.6, -14.7, 15.1]], 3.4, 1.4); return carve(x, z, h, SH.den, 4.2, 1);
   },
   build(i, t) {
     const X = i.x, Z = i.z, R = t.rng, cx = X + C.x, cz = Z + C.z, y = C.y, on = (a: number, r: number): [number, number] => [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
