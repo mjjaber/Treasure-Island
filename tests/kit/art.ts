@@ -17,6 +17,6 @@ export const SHALLOWS_ART: Record<string, IsleArt> = {
       s.draw = ((kind, p) => { what = kind + ((p as { k?: string }).k ? ' ' + (p as { k?: string }).k : ''); const name = what, a = now(), w = draw(kind, p); const add = () => { cost[name] = Math.max(cost[name] ?? 0, now() - a); }; if (!w) { add(); return; } return (function* () { yield* w; add(); })(); }) as typeof s.draw;
       for (const _ of s.all()) tick(); what = 'mesh'; for (const _ of s.done()) tick(); slow.sort((a, b) => b[1] - a[1]); slow.length = Math.min(slow.length, 14); Object.assign(globalThis, { kitSize: size(k.group) });
     },
-    live(k) { const f = lively(k), r = { ms: 0, frames: 0 }; Object.assign(globalThis, { kitLive: r }); return (c) => { const t = performance.now(); f(c); r.ms += performance.now() - t; r.frames++; }; },
+    live(k) { const f = lively(k); let n = 0; return (c) => { f(c); if (++n === 2) { const t = performance.now(); for (let q = 0; q < 1000; q++) f(c); Object.assign(globalThis, { kitLive: `${((performance.now() - t) / 1000).toFixed(4)} ms a frame` }); } }; },
   },
 };
