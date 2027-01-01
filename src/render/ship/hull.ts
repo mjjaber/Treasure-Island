@@ -14,7 +14,7 @@ function planking(y: Yard, zs: number[], y0: (z: number) => number, y1: (z: numb
 export function hull(y: Yard) {
   const { F, s, g, h, rich } = y, H = F.H, n = rich ? 40 : 16, zs = F.stations(n, -H, H, [s.zq]);
   const sheer = (z: number) => F.sheer(z), wale = (z: number) => F.waist(z) + 0.12;
-  both([g, h], () => {
+  h.who = F.big ? 2 : 1; both([g, h], () => {
     // bottom, up to the main wale, then topsides up to the sheer
     planking(y, zs, wale, (z) => F.keel(z), rich ? 11 : 5, 0, 'hull', 0.35, 0.82, 1.15); planking(y, zs, sheer, wale, rich ? 3 : 2, 12, 'hull', 0.6, 1);
     // bulwarks: a painted strip above the sheer

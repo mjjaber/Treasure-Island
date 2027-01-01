@@ -25,6 +25,8 @@ export const G = {
   uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
   uFlash: { value: 0 },
+  /** What makes one ship's wear differ from another's: four numbers 0..1. Ships set it before they are drawn. */
+  uSeed: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.8) },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
   uCloud: { value: new THREE.Vector4(0, 0, 0.45, 0) },
   /** Surface textures, see surf.ts: R brightness, G height, BA normal */
