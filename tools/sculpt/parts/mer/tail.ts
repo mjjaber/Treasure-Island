@@ -25,7 +25,7 @@ const spots = (s: number, t: number) => { const n = fbm(s * 3.2 + 7, t * 15, 3.3
 export const tail = (): Part => sheets('mer.tail', ['scale', 'belly', 'dapple', 'rim'], {
   pics: [{ w: 208, h: 992, of: 0, up, paint: (o, s, t) => {
     const q = scaleAt(s * ACROSS + 0.5, t * NR), i = q.i + (q.j & 1 ? 0.5 : 0) - 0.5, cs = i / ACROSS, ct = (q.j + 0.7) / NR, pl = plates(s, t), r = roll(q.i * 3 + 1, q.j * 5), at = (x: number) => mix(x, r - 0.5, 0);
-    o.b = Math.max(pl, smooth(0.5, 0.14, cs + 0.22 * (q.r - 0.5)) * 0.85); o.c = (1 - o.b) * clamp(spots(cs, ct) + 0.35 * (r - 0.5), 0, 1); void at;
+    o.b = Math.max(pl, smooth(0.4, 0.1, cs + 0.22 * (q.r - 0.5)) * 0.8); o.c = (1 - o.b) * clamp(spots(cs, ct) + 0.35 * (r - 0.5), 0, 1); void at;
     o.shade = mix((0.66 + 0.5 * q.t) * (0.84 + 0.34 * q.r), 0.86 + 0.22 * ((t * NR) / 2.2 % 1), pl) * (1 - 0.45 * o.deep) * (1 + 0.2 * o.edge); o.gloss = 0.55 + 0.3 * q.t; o.d = 0.4 * smooth(0.5, 1, t) ** 2 * (1 - o.b) * q.t; o.c *= 1 - o.d;
     // a row of lights along the flank, every fourth scale
     if (Math.abs(cs - 0.52) < 0.03 && q.j % 6 === 2 && t > 0.06) { const e = Math.hypot(q.s * 1.1, (q.t - 0.55) * 2.0); o.shade = mix(o.shade, 1.98, smooth(0.62, 0.3, e)); } } }],

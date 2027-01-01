@@ -19,16 +19,17 @@ float lamps(){ return uFlow.z*(.16+1.25*uNight+.55*smoothstep(5.,18.,SEA-vW.y)*(
 const FRAG = /* glsl */ `
   { float kd=floor(vIn.y+.5),gk=lamps(); vec3 V=normalize(uCam-vW);
   if(eyeK>.5){ // light comes back out of their eyes, as it does with seals and cats
-    vec2 e=vUv*2.-1.; float r=length(e)*1.96,b=pow(max(dot(gn,V),0.),3.); em+=mix(uPal[int(vSl.y+.5)].rgb,vec3(.25,1.,.85),.45)*smoothstep(1.05,.55,r)*smoothstep(.2,.5,r+.1)*b*(.05+.9*uNight)*uFlow.z; em+=vec3(.5,1.,.9)*smoothstep(.45,.0,r)*b*uNight*.35; }
+    vec2 e=vUv*2.-1.; float r=length(e)*1.96,b=pow(max(dot(gn,V),0.),3.); em+=mix(uPal[int(vSl.y+.5)].rgb,vec3(.25,1.,.85),.45)*smoothstep(1.05,.55,r)*smoothstep(.34,.56,r)*b*(.04+.5*uNight)*uFlow.z; em+=vec3(.5,1.,.9)*smoothstep(.34,.0,r)*b*uNight*.1; }
+  em+=alb*vec3(.5,.74,.72)*gk*(eyeK>.5?.12:.3); /* the marks on their faces light them a little, so that they look kind in the dark */
   else {
     if(kd>2.5){ if(!gl_FrontFacing){ n=-n; gn=-gn; } fa=raw.x; feel.x=.4; if(fa<.02) discard; float back=clamp(-dot(gn,uSunDir),0.,1.); em+=alb*uSunCol*back*.5*exp(-max(SEA-vW.y,0.)*vec3(.068,.027,.021)); // the sun shines through
       vec3 rc=uPal[int(vSl.y+.5)].rgb; float ed=mixW.y*mixW.y*(.35+.65*fa),pu=.75+.25*sin(uFlow.x*1.3-vUv.y*19.+uFlow.w); em+=(rc+.06)*ed*gk*.55*pu+rc*pow(1.-abs(dot(gn,V)),3.)*gk*.3; fa=clamp(fa+.25*pow(1.-abs(dot(gn,V)),2.)+ed*gk*.15,0.,1.); }
     float iri=max(-feel.z,0.); feel.z=max(feel.z,0.);
     if(iri>.01){ // thin layers: the colour slides towards its neighbours as the surface turns away
-      float c=max(dot(n,V),0.),h=c*5.2+raw.y*1.7+uFlow.w*.0+vW.y*.35; vec3 s=mix(alb.gbr,alb.brg,.5+.5*sin(h*1.9)); float l=dot(alb,vec3(.3,.5,.2)),k=iri*(.28+.42*(1.-c))*smoothstep(1.9,1.5,raw.y); alb=mix(alb,s*(.55+.65*c)+l*.12,k*(.55+.45*sin(h*3.1+1.))); alb*=1.+.35*iri*pow(1.-c,2.); feel.y=max(feel.y,.42*iri); }
+      float c=max(dot(n,V),0.),h=c*5.2+raw.y*1.7+uFlow.w*.0+vW.y*.35; vec3 s=mix(alb.gbr,alb.brg,.5+.5*sin(h*1.9)); float l=dot(alb,vec3(.3,.5,.2)),k=iri*(.18+.42*(1.-c))*smoothstep(1.9,1.5,raw.y); alb=mix(alb,s*(.55+.65*c)+l*.12,k*(.55+.45*sin(h*3.1+1.))); alb*=1.+.35*iri*pow(1.-c,2.); feel.y=max(feel.y,.42*iri); }
     float li=smoothstep(1.78,1.96,raw.y); if(li>0.&&kd<2.5||li>0.&&kd>2.5){ vec3 lc=mix(vec3(.35,1.,.86),uPal[int(vSl.w+.5)].rgb*1.6,kd<2.5&&uMat[int(vSl.w+.5)].z<-.5?.35:.1); alb=mix(alb,alb*.5+lc*.25,li); em+=lc*li*gk*1.5*(.8+.2*sin(uFlow.x*1.7+vW.y*5.)); }
   } }`;
 /** The simple look: no angles to play with, but the lights still burn. */
-const FLAT = /* glsl */ `if(raw.y>1.8&&vIn.y<2.5) alb=mix(alb,vec3(.4,.95,.85),.35+.5*uNight); if(vIn.y>2.5) fa=.72;`;
+const FLAT = /* glsl */ `if(raw.y>1.8&&vIn.y<2.5) alb=mix(alb,vec3(.4,.95,.85),.35+.5*uNight); if(vIn.y>2.5){ fa=.72; alb*=1.7; }`;
 const ext = (f: MerSkin): Ext => ({ uniforms: f as never, vhead: VHEAD, vert: VERT, fhead: FHEAD, frag: FRAG, flat: FLAT, alpha: 'fa', cut: '#ifdef SHADOW\n if(vIn.y>2.5) discard;\n #endif' });
 export const merMat = (bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin, f: MerSkin) => personMat(bones, tint, s, ext(f));
