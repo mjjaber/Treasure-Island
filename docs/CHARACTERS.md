@@ -98,7 +98,7 @@ To add a neighbour: a line in `P`, the name at the end of `NEIGHBOURS`, a place 
 - New parts for a look mean a new mesh; about 5-15 ms on a desktop, made once and shared by everyone with the same look.
 
 ## Looking at it
-`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. Be a harsh judge: name the three worst things, fix them, look again. What usually goes wrong:
+`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. Be a harsh judge: name the three worst things, fix them, look again. After every change in `skin.ts` run `node tools/sculpt/studio/shaders.mjs`: it compiles the shaders of everybody at every level in a few seconds (a person whose shader fails is simply not there). `village.scenes.mjs` and `haunt.scenes.mjs` are viewpoints for `tests/shots.mjs`: the corners of the villages, and the five drifters whole and falling apart. What usually goes wrong:
 
 | you see | because |
 |---|---|

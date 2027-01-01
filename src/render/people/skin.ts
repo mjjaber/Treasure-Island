@@ -94,7 +94,7 @@ export interface Ember { /** light of the lantern */ uHeart: { value: THREE.Colo
 const DRIFT_V = /* glsl */ `uniform vec3 uWreck; uniform float uPc[NB]; varying vec3 vHt; varying float vPc; flat varying float fPc;`, DRIFT_W = `vHt=(M*uB[${B.swing}]*vec4(0.,1.14,-.03,1.)).xyz;`;
 const DRIFT_F = /* glsl */ `uniform vec3 uHeart,uWreck; varying vec3 vHt; varying float vPc; flat varying float fPc;`;
 const DRIFT_CUT = /* glsl */ `if(texture(uPaint,vec3(vUv,vIn.x)).a<.13) discard; if(uWreck.x>.5){ if(abs(vPc-fPc)>.02) discard; if(uWreck.y>0.&&texture2D(uNoise,vUv*5.).g<uWreck.y*.95-.02) discard; }`;
-const DRIFT_FRAG = /* glsl */ `em*=sd*sd*.8/(1.+1.1*uNight); em=mix(em,vec3(dot(em,vec3(.4,.4,.3)))*1.25,.55*smoothstep(1.25,1.95,sd)); /* a hot core, and soot around it */
+const DRIFT_FRAG = /* glsl */ `{ float sd=texture(uPaint,vec3(vUv,vIn.x)).a*2.; em*=sd*sd*.8/(1.+1.1*uNight); em=mix(em,vec3(dot(em,vec3(.4,.4,.3)))*1.25,.55*smoothstep(1.25,1.95,sd)); } /* a hot core, and soot around it */
   { float hurt=uWreck.z; if(hurt>.1&&feel.x<.35){ vec2 q=vUv*7.; float c=abs(texture2D(uNoise,q).g-.5)+abs(texture2D(uNoise,q*2.7+.4).r-.5)*.3,k=smoothstep(.02+.03*hurt,.004,c); alb*=1.-.75*k; em+=uHeart*k*1.5*hurt; }
   if(uWreck.y>0.) em+=uHeart*smoothstep(.09,0.,texture2D(uNoise,vUv*5.).g-uWreck.y*.95)*1.6;
   vec3 d=vHt-vW; float q=dot(d,d),k=dot(n,d)*inversesqrt(q+1e-4),thin=feel.z*.45; k=max(k*.85+.15,0.)+thin*max(-k,0.); em+=alb*uHeart*k*(.35+.65*ao)*.06/(q+.05)*smoothstep(1.3,0.,q); } /* light through the gaps, and through thin cloth */`;
