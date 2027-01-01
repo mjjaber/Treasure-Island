@@ -64,7 +64,7 @@ export function laces(): Part { const k = strokes(laceP.map((p) => ({ p, r: [0.2
 /** Half of the gap in front of the long coat and of the jacket, at each height. */
 export const gapAt = (y: number) => (y > 122 ? mix(8.0, 5.0, smooth(122, 147, y)) : y > 100 ? mix(8.4, 8.0, smooth(100, 122, y)) : 8.4 + (100 - y) * 0.17 + 0.0006 * (100 - y) ** 2), jGap = (y: number) => (y > 120 ? mix(6.2, 4.6, smooth(120, 147, y)) : 6.2 + (120 - y) * 0.05 + 0.0016 * (120 - y) ** 2);
 /** Negative where such a coat covers what is worn under it, for `under`. Goes by the cut and not by depth: folds and coarse triangles may be anywhere, the edge of the coat is not. */
-const covered = (gap: (y: number) => number, hem: number, top = 144): Sdf => (x, y, z) => Math.max(z > 1.5 ? -9 : gap(y) + 1.2 - Math.abs(x), y - top, hem + 1.5 - y);
+const covered = (gap: (y: number) => number, hem: number, top = 144): Sdf => (x, y, z) => Math.max(z > 1.5 ? -9 : gap(y) + 1.2 - Math.abs(x), y - (z > 3.5 ? top + 6 : top) /* behind the neck its collar covers more */, hem + 1.5 - y);
 export const underCoat = covered(gapAt, 88), underJacket = covered(jGap, 83);
 
 // ───────── waistcoat ─────────
