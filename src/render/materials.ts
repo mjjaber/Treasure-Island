@@ -21,6 +21,8 @@ export const G = {
   uCloud: { value: new THREE.Vector4(0, 0, 0.45, 0) },
   /** Surface textures, see surf.ts: R brightness, G height, BA normal */
   uSurf: { value: null as THREE.Texture | null },
+  /** Painted ground cover, see leafart.ts: R short grass, G fallen leaves, B their colour, A moss */
+  uTurf: { value: null as THREE.Texture | null }, /** distance at which the ground starts to lose detail */ uTerr: { value: 58 },
   /** Sun shadow map: matrix, (texel size in metres, on/off, texel size in uv, unused), map */
   uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(0.1, 0, 0.001, 0) }, uShadow: { value: null as THREE.Texture | null },
 };
@@ -154,7 +156,7 @@ export interface MatOpt {
   /** Fixed shine and see-through-to-sun amounts for the whole material. */
   gloss?: number; trans?: number;
 }
-const KIND_VHEAD: Partial<Record<Kind, string>> = { rig: 'uniform mat4 uB[NB]; attribute float bone;', sail: 'attribute vec2 suv; uniform vec4 uSail; uniform vec4 uSailC; varying vec2 vS;', fish: 'uniform float uRate,uAmp,uPhase,uBend,uTail;', tentacle: 'uniform vec3 uP[4]; uniform float uRad,uHurt;', terrain: 'attribute vec4 spl; varying vec4 vSpl;' };
+const KIND_VHEAD: Partial<Record<Kind, string>> = { rig: 'uniform mat4 uB[NB]; attribute float bone;', sail: 'attribute vec2 suv; uniform vec4 uSail; uniform vec4 uSailC; varying vec2 vS;', fish: 'uniform float uRate,uAmp,uPhase,uBend,uTail;', tentacle: 'uniform vec3 uP[4]; uniform float uRad,uHurt;', terrain: 'attribute vec4 spl,colL,colR; attribute vec2 mor; uniform float uTerr; varying vec4 vSpl,vLow,vRock;' };
 const KIND_VERT: Partial<Record<Kind, string>> = {
   rig: 'mat4 b=uB[int(bone+.5)]; p=(b*vec4(p,1.)).xyz; n=mat3(b)*n;',
   sail: `
@@ -171,7 +173,12 @@ const KIND_VERT: Partial<Record<Kind, string>> = {
    vec3 sd=normalize(cross(tg,vec3(.31,.1,.94))); vec3 ud=cross(sd,tg); float rr=uRad*(.12+pow(it,.8)*.88);
    n=sd*normal.x+ud*normal.z; p=c+(sd*position.x+ud*position.z)*rr; tint=mix(vec3(1.),vec3(2.2,.7,.7),uHurt);`,
   fish: 'p.x+=sin(t*uRate+position.z*uBend+uPhase)*uAmp*(.15+max(0.,position.z*uTail+.2));',
-  terrain: 'vSpl=spl;',
+  // ground without its own soil and stone colours (the open sea floor) uses `color` for everything
+  terrain: `vSpl=spl; bool own=colL.r+colL.g+colL.b>.01; vLow=own?vec4(colL.rgb*colL.rgb,colL.a):vec4(color.rgb*color.rgb,0.); vRock=own?vec4(colR.rgb*colR.rgb,colR.a):vec4(color.rgb*color.rgb,0.);
+  p.y+=mor.x*smoothstep(mor.y*uTerr*.65,mor.y*uTerr+.01,distance((modelMatrix*vec4(p,1.)).xz,uCam.xz));
+  #ifndef HI
+  if(own) c4.rgb=mix(mix(mix(color.rgb,colL.rgb,clamp(spl.x+spl.w*.9,0.,1.)),vec3(.46,.33,.2),clamp(1.-spl.x-spl.y-spl.w,0.,1.)*.6),colR.rgb,spl.z);
+  #endif`,
 };
 const KIND_WVERT: Partial<Record<Kind, string>> = { sway: 'float sw=color.a; float ph=M[3].x*.13+M[3].z*.17; float gust=sin(t*1.3+ph)*.6+sin(t*2.9+ph*2.3+position.y)*.28; wp.xz+=uWind.xz*(gust+.55*uWind.y)*sw*sw*(wp.y<-.5?1.6:.75);' };
 const EMIT = (k: Kind) => k === 'base' || k === 'rig' || k === 'tentacle' || k === 'terrain';
@@ -228,7 +235,7 @@ varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT;
 #ifndef HI
 varying vec4 vF;
 #endif
-${kind === 'sail' ? 'varying vec2 vS; uniform sampler2D uEmb; uniform vec3 uEmbC; uniform vec4 uSail;' : ''}${kind === 'terrain' ? 'varying vec4 vSpl;' : ''}
+${kind === 'sail' ? 'varying vec2 vS; uniform sampler2D uEmb; uniform vec3 uEmbC; uniform vec4 uSail;' : ''}${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
 ${o.fhead ?? ''}
 void main(){
   ${o.cut ?? ''}
@@ -266,16 +273,51 @@ const SURFACE_FRAG = /* glsl */ `
     vec3 a=dFdx(vW),b=dFdy(vW); vec3 bp=cross(b,gn),ap=cross(gn,a); vec3 T=bp*d1.x+ap*d2.x,B=bp*d1.y+ap*d2.y; float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); n=normalize(gn+(T*g.x+B*g.y)*im*.8); }
   else { vec2 q=vO.xz+vO.y*vec2(.7,.43); alb*=.93+.14*texture2D(uNoise,q*.31).g; }
   if(vW.y<.55&&vW.y>-.6){ float wet=smoothstep(.55,.15,vW.y); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }`;
-/** Ground: sand, grass, rock and dirt blended by weight and by the height in each texture. spl = (sand, grass, rock, dirt). */
+/**
+ * Ground, layer by layer: sand, short grass, leaf litter, worn paths, and stone with strata on everything steep.
+ * vSpl = share of (sand, grass, rock, path); the rest is leaf litter. vC = colour of what grows there, vLow = sand or soil, vRock = stone.
+ */
 const TERRAIN_FRAG = /* glsl */ `
-  vec2 g=vec2(0.); float h=.5; { vec2 w0=vW.xz,dx=dFdx(w0),dy=dFdy(w0); float mac=texture2D(uNoise,w0*.017).g,mid=texture2D(uNoise,w0*.085).g; vec4 w=vSpl; w.xy=max(w.xy+vec2(-1.,1.)*(mid-.5)*.5*step(.02,w.x)*step(.02,w.y),0.);
-    vec4 a=vec4(0.); float tw=0.; vec3 sg=vec3(0.);
-    if(w.x>.02){ vec4 s=surfTex(1.,w0,dx,dy); float k=w.x*(.3+s.g); a+=s*k; tw+=k; }
-    if(w.y>.02){ vec4 s=mix(surfTex(2.,w0,dx,dy),surfTex(2.,w0.yx*.31,dx.yx*.31,dy.yx*.31),.4); float k=w.y*(.35+s.g); a+=s*k; tw+=k; }
-    if(w.w>.02){ vec4 s=surfTex(5.,w0,dx,dy); float k=w.w*(.35+s.g); a+=s*k; tw+=k; }
-    a/=max(tw,.001); g=(a.ba-.5)*2.*step(.001,tw); n=normalize(gn+vec3(g.x,0.,g.y)*.55);
-    if(w.z>.02){ vec3 q=abs(gn); vec4 s; vec2 r; if(q.y>.8){ s=surfTex(3.,w0,dx,dy); r=(s.ba-.5)*2.; s.ba=r; n=mix(n,normalize(gn+vec3(r.x,0.,r.y)*.8),w.z); } else { vec3 px=dFdx(vW),py=dFdy(vW); if(q.x>q.z){ s=surfTex(4.,vW.zy,px.zy,py.zy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(0.,r.y,r.x)*.9),w.z); } else { s=surfTex(4.,vW.xy,px.xy,py.xy); r=(s.ba-.5)*2.; n=mix(n,normalize(gn+vec3(r.x,r.y,0.)*.9),w.z); } } float k=smoothstep(.25,.75,w.z+(s.g-.5)*.5); a=mix(a,s,k); }
-    alb*=a.r*2.15*(.8+.24*mac+.18*mid); ao*=.7+.36*a.g; h=a.g; }
+  vec2 g=vec2(0.),xz=vW.xz,dx=dFdx(xz),dy=dFdy(xz); float h=.5,away=distance(vW,uCam);
+  float mac=texture2D(uNoise,xz*.0131).g,mid=texture2D(uNoise,xz*.083+.3).g; vec4 nf=texture2D(uNoise,xz*.41); float fin=nf.g;
+  float land=step(.02,vW.y),lit=clamp(1.-vSpl.x-vSpl.y-vSpl.w,0.,1.)*land,nz=(mid-.5)*1.1+(fin-.5)*.8;
+  // ragged borders between the layers instead of soft fades
+  #define EDGE(w) smoothstep(.3,.7,(w)+nz*4.*(w)*(1.-(w)))
+  float wg=EDGE(vSpl.y+lit),wl=EDGE(lit),wd=EDGE(vSpl.w),wr=vSpl.z;
+  vec3 micro=vec3(nf.b-.5,0.,nf.a-.5);
+  { // sand: rippled in places, smooth in others
+    vec4 s=surfTex(1.,xz,dx,dy); float rip=smoothstep(.44,.6,mac+(mid-.5)*.35); vec2 q=mat2(.8,.6,-.6,.8)*xz; float grain=texture2D(uNoise,q*1.9).g;
+    alb=vLow.rgb*(mix(1.,s.r*2.15,.25+.6*rip))*(.87+.26*grain)*(.92+.16*mac); g=(s.ba-.5)*2.*(.2+.65*rip); h=mix(grain,s.g,rip); ao=.86+.16*h;
+    // a broken line of shell grit and dry weed where the last high tide stopped
+    float ty=vW.y-.82-(mid-.5)*.5; float tide=smoothstep(.16,.0,abs(ty))*land; if(tide>.01&&wg<.9){ vec4 k=texture2D(uTurf,xz*.71); alb=mix(alb,mix(vec3(.16,.1,.05),vec3(.75,.6,.45),step(.62,k.b)),tide*step(.45,k.b)*step(.52,fin)*.75); } }
+  if(wd>.01){ vec4 s=surfTex(5.,xz,dx,dy); vec3 c=vLow.rgb*vec3(.66,.5,.37)*(.5+s.r*1.25)*(.85+.3*mid); alb=mix(alb,c,wd); g=mix(g,(s.ba-.5)*2.,wd); ao=mix(ao,.72+.32*s.g,wd); h=mix(h,s.g,wd); }
+  if(wg>.01){
+    vec4 T=texture2D(uTurf,xz*.36),T2=texture2D(uTurf,(mat2(.6,.8,-.8,.6)*xz)*.13); float near=smoothstep(34.,5.,away);
+    // short grass: two sizes of the same picture so that it never repeats, drier and mossier patches
+    float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.24,1.07,.62),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
+    c=mix(c,vC.rgb*vec3(.8,.98,.55)*(.35+1.35*T.a),smoothstep(.56,.68,mid*.6+mac*.45)*.7); c*=1.-.2*near;
+    if(wl>.01){ // leaves (or petals) on dark soil
+      float id=T.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.2,.15,.11)+vC.rgb*.16,lc=mix(vec3(.2,.09,.03),vec3(.5,.27,.07),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
+      if(vLow.a>.02) lc=mix(lc,mix(vec3(.95,.34,.08),vec3(.92,.42,.62),vRock.a)*(.75+.5*id),clamp(vLow.a*1.4,0.,1.)*step(.42,id));
+      vec3 l=mix(soil*(.6+.9*T2.r),lc*(.4+1.35*T.g),leaf*mix(.6,.95,near)); c=mix(c,l,wl*.86*smoothstep(.22,.4,.25+wl*.5+(T2.g-.4)*.8)); }
+    float k=smoothstep(.0,.5,wg*1.4-.4+(tb-.35)*.6+wg*.5); alb=mix(alb,c,k); g*=1.-k; ao=mix(ao,.74+.5*tb*.9,k); h=mix(h,tb,k); }
+  n=normalize(gn+vec3(g.x,0.,g.y)*.5+micro*(.5*wg+.18));
+  if(wr>.02){
+    vec3 q=pow(abs(gn),vec3(4.)); q.y*=.7; q/=q.x+q.y+q.z; vec3 px=dFdx(vW),py=dFdy(vW),pn=vec3(0.); vec4 s=vec4(0.);
+    if(q.x>.04){ vec4 t=surfTex(4.,vW.zy,px.zy,py.zy); s+=t*q.x; vec2 r=(t.ba-.5)*2.; pn+=vec3(0.,r.y,r.x)*q.x; }
+    if(q.z>.04){ vec4 t=surfTex(4.,vW.xy,px.xy,py.xy); s+=t*q.z; vec2 r=(t.ba-.5)*2.; pn+=vec3(r.x,r.y,0.)*q.z; }
+    if(q.y>.04){ vec4 t=surfTex(3.,xz,dx,dy); s+=t*q.y; vec2 r=(t.ba-.5)*2.; pn+=vec3(r.x,0.,r.y)*q.y; } s/=max(q.x*step(.04,q.x)+q.y*step(.04,q.y)+q.z*step(.04,q.z),.01);
+    // strata: thick and thin beds that dip a little, with a small ledge under each
+    float sy=vW.y+(mac-.5)*9.+(mid-.5)*1.5+dot(xz,vec2(.05,.03)); float b0=texture2D(uNoise,vec2(sy*.041,.21)).g,b1=texture2D(uNoise,vec2(sy*.041+.012,.21)).g,b2=texture2D(uNoise,vec2(sy*.17,.63)).g;
+    vec3 c=vRock.rgb*mix(.6,1.38,smoothstep(.3,.68,b0))*(.72+.56*b2); c*=mix(vec3(.9,.94,1.08),vec3(1.14,1.02,.84),smoothstep(.4,.62,b0+(fin-.5)*.3)); float side=1.-q.y;
+    c*=1.-.3*side*smoothstep(.5,.68,texture2D(uNoise,vec2((xz.x+xz.y)*.11,vW.y*.011)).g); // rain streaks
+    c*=(.22+s.r*1.75)*(.84+.32*fin); vec3 rn=normalize(gn+pn*.85+vec3(0.,(b1-b0)*5.*side,0.)+micro*.35); float rao=(.68+.38*s.g)*mix(1.,.8+.4*b2,side);
+    // moss and small plants wherever a ledge looks up
+    float m=smoothstep(.34,.66,rn.y*.72+(mid-.5)*1.1+(fin-.5)*.8+.12*(s.g-.5))*smoothstep(1.2,2.8,vW.y)*(1.-vC.a); c=mix(c,vC.rgb*vec3(.82,.95,.66)*(.4+1.15*texture2D(uTurf,xz*.33+vW.y*.21).a),m*.85); rn=normalize(mix(rn,gn+micro*1.3,m*.7));
+    float k=smoothstep(.3,.66,wr+(s.g-.5)*.36+nz*.35*(1.-wr)); alb=mix(alb,c,k); n=normalize(mix(n,rn,k)); ao=mix(ao,rao,k); h=mix(h,s.g,k); gloss=.04*k*(1.-m); }
+  if(vC.a>.004){ // lava under a dark moving crust
+    vec2 q=xz*.045; float f=texture2D(uNoise,q+vec2(t*.004,t*.0025)).r,f2=texture2D(uNoise,q*2.3-vec2(t*.006,-t*.003)).r,b=texture2D(uNoise,q*.7-t*.002).g; float hot=max(f,f2*.7)*.9+smoothstep(.5,.72,b)*.9; alb*=1.-.8*vC.a; em=mix(vec3(.16,.012,.002),vec3(5.,1.5,.2),clamp(hot,0.,1.))*vC.a*vC.a*(.8+.3*uNight); }
+  else em=vec3(0.);
   if(vW.y<1.1){ float wv=sin(t*.55+vW.x*.05+vW.z*.04)*.22; float wet=smoothstep(.95+wv,.35+wv,vW.y+(h-.5)*.25); alb*=1.-.36*wet; gloss=max(gloss,wet*step(-.3,vW.y)*.5); }`;
 /** The workhorse materials. */
 export const M = { base: null as never as THREE.ShaderMaterial, two: null as never as THREE.ShaderMaterial, sway: null as never as THREE.ShaderMaterial, terrain: null as never as THREE.ShaderMaterial };
