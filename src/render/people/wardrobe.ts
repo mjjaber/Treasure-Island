@@ -25,15 +25,24 @@ export function personJoints(fat = 0): Joints { const sx = 0.195 + WIDER(fat); r
 /** In the order of STYLES in looks.ts. */
 const HAIR_PARTS = ['hair.wind', 'hair.tail', 'hair.waves', 'hair.crop', 'hair.dreads', 'hair.plait', 'hair.curls', 'hair.undercut', 'hair.bun'];
 const BEARD_PARTS = ['', 'beard.short', 'beard.moustache', 'beard.long', 'beard.braided', 'beard.goatee', 'beard.whiskers'];
+/** In the order of HATS: the crab sits on a crown, the captain has a feather. */
+const HAT_PARTS: string[][] = [[], ['hat.scarf'], ['hat.wool'], ['hat.straw'], ['hat.captain', 'hat.feather'], ['hat.lantern'], ['hat.crab']];
+const RING_PARTS = [[], ['ring.r'], ['ring.r', 'ring.l'], ['ring.r', 'ring.pearl']];
+/** Where scars and tattoos lie, in the order of SCARS and TATTOOS. Metres from between the eyes, +x = their right. */
+const on = (part: string, at: number[], right: number[], up: number[], scar = false, deep = 0.03): Ink => ({ part, at, right, up, deep, scar });
+const SCAR_INK = [on('ink.brow', [0.04, 0.012, -0.093], [-0.0165, 0, -0.005], [0, 0.0385, 0], true), on('ink.cheek', [-0.054, -0.047, -0.08], [-0.028, 0, 0.022], [0, 0.0253, 0], true), on('ink.chin', [0.012, -0.112, -0.11], [-0.0165, 0, -0.002], [0, 0.0198, 0], true), on('ink.nose', [0, -0.017, -0.12], [-0.0275, 0, 0], [0, 0.0132, 0], true)];
+const TATTOO_INK = [on('ink.anchor', [0.062, -0.1, 0.012], [-0.003, 0, -0.019], [0.003, 0.0235, 0]), on('ink.swallow', [-0.06, -0.099, 0.008], [-0.004, 0, 0.0255], [-0.003, 0.02, 0]), on('ink.star', [0.062, -0.045, -0.055], [-0.0135, 0, -0.0135], [0, 0.019, 0]), on('ink.waves', [-0.066, -0.047, -0.045], [-0.022, 0, 0.032], [0, 0.0108, 0]), on('ink.drops', [-0.046, -0.026, -0.088], [-0.0115, 0, 0.005], [0, 0.0125, 0])];
 /** Everything on the shoulders upwards for one choice of head: parts, pictures on the skin, and how the face rests. For sailors, traders and anybody else. */
-export function headParts(h: HeadChoice, _hat = 0): { parts: string[]; ink: Ink[]; mood: number; skew: number } {
-  const F = FACE_LIST[h.face], parts = [F.part, 'eye.b', 'teeth.b', 'bust', HAIR_PARTS[h.hair], ...(h.beard ? [BEARD_PARTS[h.beard]] : [])], ink: Ink[] = [];
-  return { parts, ink, mood: F.mood, skew: F.skew };
+export function headParts(h: HeadChoice, hat = 0): { parts: string[]; ink: Ink[]; mood: number; skew: number; lid: number; shadow: number } {
+  const F = FACE_LIST[h.face], parts = [F.part, 'eye.b', 'teeth.b', 'bust', HAIR_PARTS[h.hair], ...(h.beard ? [BEARD_PARTS[h.beard]] : []), ...HAT_PARTS[hat], ...(h.patch ? [h.patch === 1 ? 'patch.r' : 'patch.l'] : []), ...RING_PARTS[h.rings]], ink = [...(h.scar ? [SCAR_INK[h.scar - 1]] : []), ...(h.tattoo ? [TATTOO_INK[h.tattoo - 1]] : [])];
+  return { parts, ink, mood: F.mood, skew: F.skew, lid: F.lid, shadow: [0, 1, 4, 1, 1, 2, 3][h.beard] };
 }
+/** Felt, wool, straw, brass, and what is red on a crab: the two colours of each hat. */
+const HAT_DYES: ([number, Feel, number, Feel] | null)[] = [null, null, [0x46566a, 'cloth', 0xb4553a, 'cloth'], [0xc4a872, 'straw', 0x8f4034, 'cloth'], [0x2e3340, 'cloth', 0xb03a2c, 'cloth'], [0x8fa79a, 'dull', 0x5a8a80, 'dull'], [0xc2452b, 'shell', 0xc2452b, 'shell']];
 /** The hair colours of the mirror menu, as they look in the sun: the grey is warmer, or brows turn blue. */
 const HAIR_DYES = [0x3a2a24, 0x74482c, 0xb87a42, 0xdcc8a0, 0x969089, 0xa03e2a];
 /** Colours of skin, hair and eyes for a Look. */
-export function headDyes(l: Look): Recipe['dyes'] { const [a, b, c] = TONES[mod(l[0], 6)], h = headOf(l); return { skin: dye(a, 'skin'), blush: dye(b, 'skin'), mole: dye(c, 'skin'), hair: faded(HAIR_DYES[mod(l[2], 6)], 'hair', 0.62, 0.22), white: dye(0xcfc4b6, 'shell'), iris: dye((mod(l[0], 6) > 1 && mod(l[0], 6) < 5 ? DARK_IRIS : IRIS)[FACE_LIST[h.face].iris ?? mod(l[0] + l[2] * 2 + l[5] + h.face, 6)], 'dull'), dark: dye(0x1c1210, 'dull') }; }
+export function headDyes(l: Look): Recipe['dyes'] { const [a, b, c] = TONES[mod(l[0], 6)], h = headOf(l), H = HAT_DYES[mod(l[3], 7)]; return { ...(H ? { hat: faded(H[0], H[1], 0.7), hat2: faded(H[2], H[3], 0.7) } : {}), glow: dye(0xffc470, 'shell', 1, 1.6), skin: dye(a, 'skin'), blush: dye(b, 'skin'), mole: dye(c, 'skin'), hair: faded(HAIR_DYES[mod(l[2], 6)], 'hair', 0.62, 0.22), white: dye(0xcfc4b6, 'shell'), iris: dye((mod(l[0], 6) > 1 && mod(l[0], 6) < 5 ? DARK_IRIS : IRIS)[FACE_LIST[h.face].iris ?? mod(l[0] + l[2] * 2 + l[5] + h.face, 6)], 'dull'), dark: dye(0x1c1210, 'dull') }; }
 
 export function recipe(l: Look, role: Role = ''): Recipe | null {
   const o = OUTFITS[mod(l[1], 8)], hat = mod(l[3], 7), fat = [0, 1, -0.6][mod(l[5], 3)], H = headParts(headOf(l), hat);
@@ -41,5 +50,5 @@ export function recipe(l: Look, role: Role = ''): Recipe | null {
   if (role || o.cut !== 'vest') return null;
   const dyes: Recipe['dyes'] = headDyes(l), d = (k: Tint, v: Dye) => { dyes[k] = v; }; d('shirt', faded(o.shirt, 'cloth', 0.58)); d('main', faded(o.main, 'cloth')); d('lining', faded(o.lining, 'cloth', 0.6, 0.35)); d('trim', faded(o.trim, 'cloth', 0.75)); d('metal', dye(0xd9a24a, 'metal')); d('leather', dye(0x7a4c2e, 'leather')); d('leather2', dye(0x4a2e1e, 'leather')); d('pants', faded(o.pants, 'cloth', 0.9)); d('boots', dye(o.boots, 'leather')); d('sash', faded(o.sash || o.main, 'cloth')); d('thread', dye(0xe0cfa8, 'cloth'));
   const stripe = o.stripe === 'navy' ? 0x3a4c78 : o.stripe === 'red' ? 0xa8483a : 0; d('extra1', stripe ? faded(stripe, 'cloth', 0.7) : dyes.shirt!); d('extra2', faded(o.main === COATS[1] ? 0x2f7f86 : 0xc8402f, 'cloth')); if (o.scarf) d('sash', faded(o.scarf, 'cloth'));
-  return { parts: [...H.parts, 'hand.a', 'shirt', 'sleeve.roll', 'waistcoat', 'trousers', 'boot', o.sash ? 'sash' : 'belt', ...(o.scarf ? ['kerchief'] : [])], dyes, shape: { ...PLAIN, skew: H.skew, fat }, mood: H.mood, ink: H.ink };
+  return { parts: [...H.parts, 'hand.a', 'shirt', 'sleeve.roll', 'waistcoat', 'trousers', 'boot', o.sash ? 'sash' : 'belt', ...(o.scarf ? ['kerchief'] : [])], dyes, shape: { ...PLAIN, skew: H.skew, fat }, mood: H.mood, lid: H.lid, shadow: H.shadow, ink: H.ink };
 }

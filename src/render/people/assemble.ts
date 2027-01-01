@@ -8,7 +8,7 @@ import { Dye, Ink, SLOT, Tint } from './skin';
 export interface Shape { /** belly and limbs: -1 thin, 1 stout */ fat: number; /** width of the jaw, length of the chin */ jaw: number; chin: number; /** size of the nose, and how far it hooks down */ nose: number; hook: number; /** heavy brow */ brow: number; cheek: number; /** nobody has two equal halves: nose and jaw a little to one side, one brow higher */ skew?: number; }
 export const PLAIN: Shape = { fat: 0, jaw: 0, chin: 0, nose: 0, hook: 0, brow: 0, cheek: 0 };
 /** Somebody to draw: which baked parts, in which colours, in what shape. */
-export interface Recipe { parts: string[]; dyes: Partial<Record<Tint, Dye>>; shape: Shape; /** the face at rest, -1 grim .. 1 beaming */ mood: number; /** scars and tattoos */ ink?: Ink[]; }
+export interface Recipe { parts: string[]; dyes: Partial<Record<Tint, Dye>>; shape: Shape; /** the face at rest, -1 grim .. 1 beaming */ mood: number; /** how far the upper lids hang, 0..1 */ lid?: number; /** skin darkened by the roots of a beard: 1 all of it, 2 chin, 3 sides, 4 upper lip */ shadow?: number; /** scars and tattoos */ ink?: Ink[]; }
 
 /** Bones of the other side, for parts that are sculpted once. */
 const OTHER = (() => { const m = Array.from({ length: 40 }, (_, i) => i); for (const [a, b] of [[B.uarmL, B.uarmR], [B.farmL, B.farmR], [B.handL, B.handR], [B.thighL, B.thighR], [B.shinL, B.shinR], [B.footL, B.footR], [B.tailL, B.tailR], [B.eyeL, B.eyeR], [B.fingL, B.fingR], [B.twistL, B.twistR]]) { m[a] = b; m[b] = a; } return m; })();

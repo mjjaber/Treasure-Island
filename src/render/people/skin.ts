@@ -7,11 +7,11 @@ import { PAGES } from './pages';
  * each corner names four colours of the wearer's palette, and the paint page says how much of each is at a pixel.
  * Every palette colour also carries what it is made of (see FEEL).
  */
-export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow', 'mole'] as const;
+export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow', 'mole', 'hat', 'hat2'] as const;
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], straw: [0.22, 0, 0.35, 0], dull: [0.1, 0, 0, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
 
@@ -26,7 +26,7 @@ const VERT = /* glsl */ `
 const WVERT = 'vTg=vec4(normalize(mat3(M)*tgo),tang.w);';
 
 const HEAD_F = /* glsl */ `
-uniform highp sampler2DArray uRelief,uPaint; uniform vec4 uPal[NPAL],uMat[NPAL]; uniform vec4 uFace; varying vec4 vTg; varying vec2 vUv; flat varying vec4 vSl; varying vec4 vIn; varying vec3 vHd; uniform vec4 uInkR[2],uInkC[2],uInkX[2],uInkY[2],uInkN[2];
+uniform highp sampler2DArray uRelief,uPaint; uniform vec4 uPal[NPAL],uMat[NPAL]; uniform vec4 uFace,uFace2; varying vec4 vTg; varying vec2 vUv; flat varying vec4 vSl; varying vec4 vIn; varying vec3 vHd; uniform vec4 uInkR[2],uInkC[2],uInkX[2],uInkY[2],uInkN[2];
 vec4 feel; vec4 mixW; float eyeK; vec3 strand;
 /** Iris, pupil and white of an eye, seen through a clear dome. */
 vec3 eyeball(vec2 e,vec3 v,vec3 iris,vec3 white,out float wet){
@@ -69,8 +69,11 @@ const FRAG = /* glsl */ `
     if(feel.z>.4){ vec2 q=vUv*52.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.18*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.17:.3); sd*=.97+.06*w.g; }
     #endif
     n=normalize(T*g.x+B*g.y+gn*sqrt(max(.04,1.-dot(g,g)))); ao=mix(1.,rl.b,.85)*mix(1.,vIn.z,.9); alb=base*sd; strand=T;
+    if(uFace2.w>.5&&feel.w>.4&&dot(vHd,vHd)>.001){ /* between the locks of a beard the skin is full of hair: see parts/beards.ts for the same lines */ vec3 h=vHd*vec3(1.,1.,-1.)*14.05; float ax=abs(h.x),nb=texture2D(uNoise,vUv*11.).r-.5,nf=texture2D(uNoise,vUv*43.).g,front=smoothstep(6.5,7.5,h.z),lo=smoothstep(-12.4,-11.2,h.y+nb),mo=smoothstep(.3,-.2,abs(h.y+5.3+.2*ax)-.4+nb*.5)*smoothstep(3.6,2.8,ax)*front,t=uFace2.w,k=mo;
+      if(t<1.5) k=max(mo,smoothstep(.6,-.6,h.y+1.2+.78*(h.z-2.6)+.25*max(0.,5.-ax)*smoothstep(6.,8.,h.z)+nb*1.8)*smoothstep(.6,2.,h.z)*lo*(1.-smoothstep(3.9,3.1,ax)*smoothstep(-8.1,-7.3,h.y)*front)); else if(t<2.5) k=max(mo,smoothstep(3.,2.,ax+nb)*smoothstep(-7.3,-8.,h.y)*lo*smoothstep(4.,5.5,h.z)); else if(t<3.5) k=max(mo,smoothstep(.6,1.6,h.z)*smoothstep(5.6,4.8,h.z+nb)*smoothstep(1.8,1.,h.y)*smoothstep(-7.4,-6.,h.y-.25*h.z+nb)*step(4.,ax));
+      k*=.55+.5*nf; alb=mix(alb,uPal[2].rgb*(.35+.6*nf),k*.85); feel.x*=1.-.6*k; }
     for(int i=0;i<2;i++) if(uInkC[i].w>=0.){ /* scars and tattoos lie on any face: a picture held against the head */ vec3 d=vHd-uInkC[i].xyz; vec2 q=vec2(dot(d,uInkX[i].xyz),dot(d,uInkY[i].xyz)),t=uInkR[i].xy+(q*.5+.5)*uInkR[i].zw; float k=1.-textureGrad(uRelief,vec3(t,uInkC[i].w),dFdx(t),dFdy(t)).b; k*=step(max(abs(q.x),abs(q.y)),.98)*step(abs(dot(d,uInkN[i].xyz)),1.)*step(.001,dot(vHd,vHd))*(1.-mixW.z*.6);
-      if(uInkN[i].w>.5){ float seam=smoothstep(.55,.95,k),pale=smoothstep(.05,.5,k); alb=mix(alb,alb*vec3(1.12,.86,.84)+vec3(.05,.03,.028),pale*.75); alb*=1.-.45*seam; ao*=1.-.45*seam; feel.x=mix(feel.x,.5,pale); } else { alb=mix(alb,alb*vec3(.2,.27,.3)+vec3(.006,.012,.016),k*.86); } } em=base*gw*(1.1+2.6*uNight);
+      if(uInkN[i].w>.5){ float seam=smoothstep(.55,.95,k),pale=smoothstep(.05,.5,k); alb=mix(alb,alb*vec3(1.16,.76,.74)+vec3(.07,.035,.032),pale*.9); alb*=1.-.55*seam; ao*=1.-.5*seam; feel.x=mix(feel.x,.5,pale); } else { alb=mix(alb,alb*vec3(.2,.27,.3)+vec3(.006,.012,.016),k*.93); } } em=base*gw*(1.1+2.6*uNight);
     #ifdef TINT
     alb*=vC.rgb;
     #endif
