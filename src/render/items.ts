@@ -1,14 +1,10 @@
 import * as THREE from 'three';
-import { GB } from './geo';
 import { GOODS } from './goods';
 import { Sculpt } from './sculpt';
+import { anyFish, rodGeo } from './rods';
 const cache = new Map<string, THREE.BufferGeometry>();
-/** Kept for tackle and fish; everything in GOODS has a newer model there. */
-const B: Record<string, (g: GB) => void> = {
-  rod: (g) => { g.color(0x8a5c3c).cyl([0, 0, 0.25], [0, 0, -0.1], 0.024, 0.02, 6).cyl([0, 0, -0.1], [0, 0.18, -1.7], 0.016, 0.006, 5); g.color(0xe0b050).push(0, -0.05, -0.03).cyl([-0.03, 0, 0], [0.03, 0, 0], 0.05, 0.05, 8).pop(); },
-  fish: (g) => { g.color(0x6fb8c8).ball(0, 0, -0.1, 0.05, 0.09, 0.22, 1); g.color(0xf0c060); g.tri([0, 0, 0.09], [0, 0.1, 0.22], [0, -0.1, 0.22]).tri([0, -0.1, 0.22], [0, 0.1, 0.22], [0, 0, 0.09]); g.color(0x22242c); for (const a of [-1, 1]) g.ball(a * 0.04, 0.03, -0.24, 0.015, 0.015, 0.015, 0); },
-};
-export const itemGeo = (k: string) => { let g = cache.get(k); if (!g && GOODS[k]) { const m = new Sculpt(); GOODS[k](m); g = m.build(); cache.set(k, g); } if (!g && B[k]) { const b = new GB(); b.jit = 0.03; B[k](b); g = b.build(); cache.set(k, g); } return g ?? null; };
+/** Tackle and fish come from rods.ts, everything else from goods.ts. */
+export const itemGeo = (k: string) => { let g = cache.get(k); if (!g && GOODS[k]) { const m = new Sculpt(); GOODS[k](m); g = m.build(); cache.set(k, g); } if (!g && k === 'rod') cache.set(k, (g = rodGeo(0))); if (!g && k === 'fish') cache.set(k, (g = anyFish())); return g ?? null; };
 /** What loot is worth and which trader cares. */
 export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'lamp' | 'tide' | 'any' }> = {
   chest0: { name: "Castaway's chest", value: 90, rep: 'map' }, chest1: { name: "Mariner's chest", value: 180, rep: 'map' }, chest2: { name: "Admiral's chest", value: 340, rep: 'map' }, chest3: { name: 'Royal coffer', value: 620, rep: 'map' }, chest4: { name: 'Lightbearer coffer', value: 1300, rep: 'map' },

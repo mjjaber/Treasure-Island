@@ -20,7 +20,7 @@ type V = [number, number, number];
 interface Hold { /** 1 = on the tool */ on: number; g: V; d: V; u: V; /** the same in camera space */ fp: V; fd: V; fu: V; /** bend of fingers, index and thumb: 0 relaxed, 1 fist */ c: number; i: number; t: number; /** how far the wrist gives in to the direction of the forearm */ w: number; }
 interface Pose { p: V; /** the way the tool points, and its upper side */ d: V; s: V; k: V; R: Hold; L: Hold; }
 /** What the hands want to know about the body. All of it is optional; without it they simply stay calm. */
-export interface HandState { swim?: boolean; under?: boolean; ground?: boolean; vy?: number; speed?: number; /** 0..1 looking through the spyglass */ zoom?: number; /** the line is out: waiting, or something pulls */ line?: '' | 'wait' | 'bite' | 'reel'; }
+export interface HandState { swim?: boolean; under?: boolean; ground?: boolean; vy?: number; speed?: number; /** 0..1 looking through the spyglass */ zoom?: number; /** the line is out: waiting, or something pulls */ line?: '' | 'wait' | 'bite' | 'reel'; /** where the palms go under a caught fish: x, y, z, half the gap */ palms?: [number, number, number, number]; }
 
 const AWAY: V = [0.36, -0.72, -0.3], hold = (): Hold => ({ on: 1, g: [0, 0, 0], d: [0, 0, -1], u: [0, 1, 0], fp: [0, 0, 0], fd: [0, 1, 0], fu: [0, 0, 1], c: 1, i: 1, t: 0.5, w: 0.5 });
 /** Two-handed loads: half width where the hands are, height and distance of the middle, height of the hands on it. */
@@ -108,6 +108,12 @@ export class Hands {
     if (k in LOAD) { // a heavy load in both arms: it lags and tips with every step
       const [wd, y, z, hy] = LOAD[k], sw = Math.cos(this.phase) * this.walk; set(o.p, sw * 0.012 - this.sway.x * 0.1, y + 0.02 * Math.sin(this.phase * 2) * this.walk, z); set(o.d, 0.02 * sw, 0.16, -1); set(o.s, sw * 0.045 + this.sway.x * 0.3, 1, 0.16);
       for (const [h, s] of [[R, 1], [L, -1]] as [Hold, number][]) { const big = wd > 0.25; h.on = 1; set(h.g, s * (wd + 0.002), hy, big ? 0.1 : 0.05); set(h.d, -s * 0.25, 1, -0.15); set(h.u, s * 0.1, -0.1, 1); h.c = big ? -0.35 : 0.02; h.i = big ? -0.4 : -0.05; h.t = big ? 0.25 : 0; h.w = 0.12; } return; }
+    if (k === 'catch') { // a fish lying across both palms; render/tackle.ts draws the fish itself
+      const q = (this.state ?? this.watch?.() ?? {}).palms ?? [0, -0.2, -0.55, 0.1], z = this.root.scale.z; set(o.p, q[0] / z, q[1] / z, q[2] / z); set(o.d, 0, 0, -1); set(o.s, 0, 1, 0);
+      for (const [h, s] of [[R, 1], [L, -1]] as [Hold, number][]) { h.on = 1; set(h.g, s * q[3] / z, 0.01 * Math.sin(t * 1.7), 0); set(h.d, s, 0.35, -0.1); set(h.u, s * 0.45, -0.5, 1); h.c = h.i = 0.3; h.t = 0.05; h.w = 0.2; } return; }
+    if (k === 'fin') { // both hands on a dolphin's back fin; render/pals.ts draws the animal
+      const pull = 0.012 * Math.sin(t * 5.2); set(o.p, 0.02, -0.2 + pull, -0.62); set(o.d, 0, 0.3, -1); set(o.s, 0, 1, 0.3);
+      for (const [h, s] of [[R, 1], [L, -1]] as [Hold, number][]) { h.on = 1; set(h.g, s * 0.035, s > 0 ? 0.05 : -0.03, s > 0 ? 0 : 0.07); set(h.d, -s * 0.2, 0.9, 0.3); set(h.u, s * 0.7, -0.35, 0.75); h.c = h.i = 0.75; h.t = 0.5; h.w = 0.4; } return; }
     switch (k) {
       case 'sword': { set(R.g, 0, 0, 0.006); set(R.d, 0, 0.36, -0.93); set(R.u, 0, 0.93, 0.36); R.c = 1.12; R.i = 1.05; R.t = 0.75; R.w = 0.7; const c = act.startsWith('cut') ? CUTS[+act[3]] : null; if (c && actT < c.len) this.tool(keys(c.K, actT, out)); else this.tool([0.27 + 0.004 * Math.sin(t * 0.9) - r * 0.02, -0.25 - r * 0.03, -0.5 + r * 0.04, 0.05 - r * 0.42, 0.72, -0.69 + r * 0.25, 0.6, 0.5, 0.6]); break; }
       case 'pistol': case 'scatter': this.gun(k === 'scatter', r); break;
