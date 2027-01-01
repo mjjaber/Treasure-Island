@@ -30,8 +30,8 @@ float wh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return
 vec3 bend(vec3 n,float h){ vec3 a=dFdx(vW),b=dFdy(vW),r=cross(b,n),q=cross(n,a); float d=dot(a,r); return normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*q)); }
 /** Pitted iron with flaking rust. \`more\` pushes the rust on. */
 vec3 iron(vec2 q,float more,inout float H,inout float gl){
-  vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*3.3+.3); float r=a.g*.55+b.g*.45+more,k=smoothstep(.42,.5,r),o=smoothstep(.53,.61,r);
-  vec3 c=vec3(.052,.044,.039)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.65); c=mix(c,vec3(.29,.125,.046),o*smoothstep(.58,.67,b.g)*.5);
+  vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*1.9+a.gb*.7); float r=a.g*.55+b.g*.45+more,k=smoothstep(.42,.5,r),o=smoothstep(.53,.61,r);
+  vec3 c=vec3(.052,.044,.039)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.65); c=mix(c,vec3(.29,.125,.046),o*smoothstep(.56,.68,b.g*.6+a.g*.4)*.5);
   c*=1.-.4*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.2,.02,k); return c; }`;
 const WEAR = /* glsl */ `
   em*=1.; float slot=floor(vKin.x+.5),form=mod(floor(vKin.z+.5),4.),drown=step(3.5,vKin.z),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
