@@ -24,6 +24,7 @@ export const G = {
   /** The two nearest ships: world to ship, and (half beam, half length, a hand above the deck, draft); half beam 0 = none */
   uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
+  /** A lagoon without surf: middle x, z, its radius, how still 0..1. See mood.ts */ uStill: { value: new THREE.Vector4(0, 0, 1, 0) },
   uFlash: { value: 0 },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
   uCloud: { value: new THREE.Vector4(0, 0, 0.45, 0) },

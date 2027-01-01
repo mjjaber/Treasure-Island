@@ -18,7 +18,7 @@ export interface Isle {
   /** One line under the name when you arrive. */ line: string;
   /** Change the ground: `x`, `z` are metres from the middle of the island, `h` the height so far; return the new height. Runs for every corner, before anything is placed. */
   shape?(x: number, z: number, h: number, i: Island): number;
-  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean;
+  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean; /** grass begins at this height (metres); 99 = bare sand, not one blade */ grassy?: number; /** is there a floor here, so that nothing grows? metres from the middle */ floor?: (x: number, z: number) => boolean; /** colour of its trees and bushes: factors for red, green and blue */ leaf?: [number, number, number];
   /** The smoke of a volcano starts this high (metres); at the ground in its middle if left out. */ plume?: number;
   /** Place sites, sights, spots and secrets, before plants and rocks grow around them. */
   build?(i: Island, t: Tools): void;
@@ -28,7 +28,8 @@ export interface Woods { palms: number; trees: number; giants: number; kinds: [P
 /** The air of a place. Blends in as you come near. Colours are 0xrrggbb; the strengths go from 0 to 1. */
 export interface Mood {
   /** haze, times the usual amount */ haze?: number; /** colour of the haze and how much of it, by day and by night */ fog?: [number, number]; fogNight?: [number, number];
-  /** sunlight and light from the sky are multiplied with these */ sun?: number; sky?: number;
+  /** sunlight and light from the sky are multiplied with these */ sun?: number; sky?: number; /** how much the sky overhead and the shallows take the colour of the haze, 0..1 */ pale?: number;
+  /** a lagoon without surf: how far it reaches from the middle (metres), and how still it is, 0..1 */ still?: [number, number];
   /** sounds of the place, by name (see core/audio.ts and `voices`) and how many times a minute each, by day and by night; they replace the usual birds */ calls?: [string, number][]; callsNight?: [string, number][];
 }
 /** A thing that stands on the island. `k` picks the drawing, `s` its size, `n` is a number of its own for variety. */
