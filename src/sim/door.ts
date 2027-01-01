@@ -1,0 +1,31 @@
+/**
+ * Whatever another player's game sends passes through here. That game may be old, broken or "improved": an odd message
+ * must never stop the sea, leave a hole in the numbers, or pay for nothing.
+ */
+import type { Look } from '../render/character';
+import { clamp } from '../core/math';
+import { SHIPS, ShipKind } from '../world/shipspec';
+import type { Sim } from './sim';
+import type { Act, PlayerS, ShipLook } from './types';
+
+/** A number that really is one, and no further out than we can use. Anything else counts as nothing. */
+export const num = (v: unknown, lo = -1e9, hi = 1e9) => { const n = Number(v); return clamp(Number.isFinite(n) ? n : 0, lo, hi); };
+/** A place on the chart, or near enough to it. */
+export const place = (v: unknown) => num(v, -2000, 2000);
+const picks = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => Math.floor(Math.abs(num(Array.isArray(v) ? v[i] : 0, -99, 99))));
+/** Colours and carvings are numbers in a list; what is beyond the end of a list starts again at the front (see paintOf). */
+export const shipLook = (v: unknown) => picks(v, 4) as ShipLook;
+export const sailorLook = (v: unknown) => picks(v, 6) as unknown as Look;
+export const shipKind = (v: unknown): ShipKind | null => (Object.keys(SHIPS).includes(String(v)) ? (v as ShipKind) : null);
+
+/** Something a guest wants done. */
+export function knock(S: Sim, pid: number, a: unknown) {
+  if (!pid || !Array.isArray(a) || typeof a[0] !== 'string' || a[0] === 'dev' || a.length > 99) return;
+  try { S.act(pid, a as Act); } catch (e) { console.warn('An odd message went overboard:', a[0].slice(0, 20), e); }
+}
+const word = (v: unknown, ok: RegExp) => { const s = String(v); return ok.test(s) ? s : ''; };
+/** Where a guest stands and what they are doing there. */
+export function pose(q: PlayerS, a: unknown, ships: { id: number }[]) {
+  if (!Array.isArray(a)) return; q.x = place(a[0]); q.y = place(a[1]); q.z = place(a[2]); q.yaw = num(a[3], -99, 99); q.pitch = num(a[4], -9, 9); q.space = ships.some((s) => s.id === a[5]) ? a[5] : 0;
+  q.anim = word(a[6], /^[a-z]{1,8}$/) || 'idle'; q.tool = word(a[7], /^[a-z]{1,8}$/); q.hp = num(a[8], -999, 100); q.st = word(a[9], /^(fin|helm|sails|c\d|j\d)$/); q.sp = num(a[10], 0, 99); q.dead = !!a[11]; q.fi = Array.isArray(a[12]) ? a[12].slice(0, 10).map((v) => num(v)) : undefined;
+}

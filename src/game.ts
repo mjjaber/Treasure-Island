@@ -32,6 +32,8 @@ import { Tale } from './player/tales';
 import { memo } from './player/deeds';
 import { Logbook } from './player/logbook';
 import { ISLES } from './world/isle';
+import { knock, pose, sailorLook } from './sim/door';
+import { praise } from './sim/levels';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(); const LOCK = new Set(['scatter']), OPEN = new Set<string>();
 const UID = Math.random().toString(36).slice(2);
@@ -215,7 +217,7 @@ export class Game implements Scene3 {
       case 'bolt': v.strike(n(1), n(2)); { const d = hyp(n(1) - c.x, n(2) - c.z); setTimeout(() => sound.play('thunder', undefined, undefined, undefined, clamp(1.1 - d / 400, 0.2, 1)), Math.min(2500, d * 3)); } break;
     }
   }
-  private rep(f: Fac, n: number) { const a = level(save.rep[f]); save.rep[f] += Math.round(n); const b = level(save.rep[f]); if (b > a) { this.hud.banner(`Level ${b}`, { map: 'The Mapwrights know your name', lamp: 'The Lamplighters raise a wick to you', tide: 'The Tidekeepers nod as you pass' }[f]); sound.play('win'); } }
+  private rep(f: Fac, n: number) { const a = level(save.rep[f]); save.rep[f] += Math.round(n); const b = level(save.rep[f]); if (b > a) { this.hud.banner(`Level ${b}`, praise(f, b)); sound.play('win'); } }
 
   // ───────────── multiplayer ─────────────
   async openCrew(code = newCode()) { if (this.online) return this.net.code; this.roster.clear(); this.netStatus = 'wait'; const c = await this.net.host(code); this.startTimer(); return c; }
@@ -227,11 +229,12 @@ export class Game implements Scene3 {
   private linkOpen(l: Link) { if (this.net.role === 'client') l.send(['hi', { v: PROTO, name: save.name, look: save.look, peer: this.net.peerId, uid: UID }]); }
   private linkClose(l: Link, why: string) { if (this.net.role === 'host') { const r = this.roster.get(l.pid); if (l.pid) { this.sim?.leave(l.pid); this.roster.delete(l.pid); if (r) this.hud.toast(`${r.name} has gone ashore.`); this.metaK = ''; } } else if (this.net.role === 'client') { const c = this.net.code; if (why === 'left') { this.quit('The host has ended the voyage.', true); return; } if (why === 'no') return; if (this.mode === 'play') { this.away = true; this.hud.toast('Lost the host. Reconnecting.'); } this.rejoin = 1; this.net.stop(); this.joinT = window.setTimeout(() => void this.net.join(c), 700); } this.menus.refresh(); }
   private linkMsg(l: Link, m: any[]) {
+    if (this.net.role === 'host' && !m[1]) return; // a guest never says nothing
     const S = this.sim; if (this.net.role === 'host' && S) { switch (m[0]) {
       case 'hi': { if (m[1].v !== PROTO) { l.send(['no', 'Your games are different versions. Both of you, reload the page.']); return; } if (m[1].probe) { l.send(['yo']); return; } if (l.pid) return; for (const [pid, r] of [...this.roster]) if (r.uid && r.uid === m[1].uid) { const o = this.net.links.find((q) => q.pid === pid); if (o) this.net.drop(o, 'replaced'); } if (this.players.size >= MAX_CREW) { l.send(['no', 'That crew is full.']); return; } const id = this.nextPid++; l.pid = id; const name = String(m[1].name ?? 'Sailor').slice(0, 18), look = (Array.isArray(m[1].look) ? m[1].look : save.look).slice(0, 6).map((q: unknown) => Math.abs(Math.floor(+(q as number) || 0))); const s = S.mine, q = this.mkPlayer(id, name, 0, 2, 0, s?.id ?? 0); q.look = look; if (s) { const sp = spec(s); q.x = sp.spawn.x; q.y = sp.deckY; q.z = sp.spawn.z; } S.join(q); this.roster.set(id, { name, peer: String(m[1].peer ?? ''), kind: l.kind, uid: String(m[1].uid ?? '') }); l.send(['ok', { id, code: this.net.code }]); this.metaK = this.itemK = this.voyK = ''; this.netSend(1); this.hud.toast(`${name} has come aboard!`, 'gold'); sound.play('win'); this.menus.refresh(); this.ringAll(); break; }
-      case 'p': { const q = this.players.get(l.pid); if (!q) return; const a = m[1]; q.seen = performance.now(); q.x = +a[0] || 0; q.y = +a[1] || 0; q.z = +a[2] || 0; q.yaw = +a[3] || 0; q.pitch = +a[4] || 0; q.space = this.ships.some((s) => s.id === a[5]) ? a[5] : 0; q.anim = String(a[6]); q.tool = String(a[7]); q.hp = +a[8]; q.st = String(a[9]); q.sp = +a[10] || 0; q.dead = !!a[11]; q.fi = Array.isArray(a[12]) ? a[12].slice(0, 10) : undefined; break; }
-      case 'a': if (l.pid && Array.isArray(m[1]) && m[1][0] !== 'dev') S.act(l.pid, m[1] as Act); break;
-      case 'me': { const q = this.players.get(l.pid), r = this.roster.get(l.pid); if (q && r) { q.look = m[1].look; q.name = String(m[1].name).slice(0, 18); r.name = q.name; r.peer = String(m[1].peer ?? r.peer); this.metaK = ''; } break; }
+      case 'p': { const q = this.players.get(l.pid); if (!q) return; q.seen = performance.now(); pose(q, m[1], this.ships); break; }
+      case 'a': knock(S, l.pid, m[1]); break;
+      case 'me': { const q = this.players.get(l.pid), r = this.roster.get(l.pid); if (q && r) { q.look = sailorLook(m[1].look); q.name = String(m[1].name ?? q.name).slice(0, 18); r.name = q.name; r.peer = String(m[1].peer ?? r.peer); this.metaK = ''; } break; }
     } return; }
     if (this.net.role !== 'client') return; switch (m[0]) {
       case 'no': this.rejoin = 0; clearTimeout(this.joinT); this.net.drop(l, 'no'); this.net.stop(); this.netStatus = ''; if (this.mode === 'play') this.quit(String(m[1]), true); else { this.log.clear(); this.showTitle(); this.menus.title(String(m[1])); } break;

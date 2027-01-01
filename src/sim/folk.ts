@@ -20,7 +20,7 @@ export class Reefborn {
     switch (a[2]) {
       // a present, or something to sell: what is in the hands changes hands
       case 'gift': { if (!i || !String(a[3]).split(',').includes(i.k)) break; p.carry = 0; S.items.splice(S.items.indexOf(i), 1); this.set(m, 'give'); S.ev('give', p.id, 0, ''); S.ev('folk', p.id, m.v, 'gift'); break; }
-      case 'sell': { if (!i) break; p.carry = 0; this.set(m, 'give'); S.ev('give', p.id, 0, ''); S.sell([i], 'folk', 1.45); break; }
+      case 'sell': { if (!i || !/pearl/.test(i.k)) break; p.carry = 0; this.set(m, 'give'); S.ev('give', p.id, 0, ''); S.sell([i], 1.45); break; }
       case 'sing': if (m.st !== 'sing') { this.set(m, 'sing'); S.ev('folk', p.id, m.v, 'song', +m.x.toFixed(1), +m.y.toFixed(1), +m.z.toFixed(1)); } break;
       case 'lead': { const q = deeps()[+a[3]]; if (!q || !clearWay(m.x, m.z, q.x, q.z)) break; m.tx = q.x; m.tz = q.z; this.who.set(m.id, p.id); this.set(m, 'lead'); S.ev('folk', p.id, m.v, 'lead'); break; }
       case 'calm': m.a = 1; break;

@@ -4,6 +4,7 @@ import { ground } from '../world/world';
 import { waveHeight } from '../world/waves';
 import type { Act, PlayerS } from './types';
 import type { Sim } from './sim';
+import { place } from './door';
 
 /** The host's memory of the treasure on the sea floor. Empty places fill again after a good while. */
 const BACK = 1500;
@@ -18,7 +19,7 @@ export class Deeps {
       // ['deep', number]: take the pearl or pull out the chest
       case 'deep': { const q = deeps()[n(1)]; if (!q || q.k === 'hoard' || p.space || p.carry || this.until.has(q.id) || hyp(p.x - q.x, p.z - q.z) > 6) return true; if (q.k === 'clam' && gape(q, S.env.t) < 0.2) return true; this.until.set(q.id, S.env.t + BACK); this.note(); const i = S.spawnItem(q.loot, q.x, q.y + 0.4, q.z, 0); S.ev('deep', p.id, q.id); S.act(p.id, ['pick', i.id]); if (q.of >= 0) this.guard(q); return true; }
       // ['float', item]: tie an air bag to what you carry and send it up
-      case 'float': { const i = S.items.find((k) => k.holder === p.id); p.carry = 0; if (!i) return true; i.holder = 0; i.space = 0; i.x = n(1); i.y = n(2); i.z = n(3); i.fl = false; i.bag = true; S.ev('sfx', 'bubble', i.x, i.y, i.z); return true; }
+      case 'float': { const i = S.items.find((k) => k.holder === p.id); p.carry = 0; if (!i) return true; i.holder = 0; i.space = 0; i.x = place(a[1]); i.y = place(a[2]); i.z = place(a[3]); i.fl = false; i.bag = true; S.ev('sfx', 'bubble', i.x, i.y, i.z); return true; }
     }
     return false;
   }

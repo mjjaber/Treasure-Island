@@ -25,7 +25,8 @@ import { PropsView } from './props';
 import { Town, vaultDoor } from './buildings';
 import { diveSites } from './dives';
 import { Glows, Particles, Wake } from './fx';
-import { EMBLEMS, GHOST, HULLS, Paint, SAILS, ShipModel } from './shipModel';
+import { EMBLEMS, GHOST, HULLS, Paint, PROWS, SAILS, ShipModel } from './shipModel';
+import { shipLook } from '../sim/door';
 import { Character } from './character';
 import { crabMesh, krakenMesh, sharkGeo, swimmer, Tentacle } from './creatures';
 import { itemGeo } from './items';
@@ -46,7 +47,7 @@ const E = new THREE.Euler(), QY = new THREE.Quaternion(), UP = new THREE.Vector3
 interface SV { m: ShipModel; w: Wake; key: string; kick: number[]; mat: THREE.Matrix4; spray: number; }
 interface MV { ch?: Character; o: THREE.Object3D; t?: Tentacle; st: string; y: number; pitch: number; px: number; pz: number; }
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion();
-export const paintOf = (l: ShipLook, team: number): Paint => { if (team) return GHOST; const h = HULLS[l[0] % HULLS.length], s = SAILS[l[1] % SAILS.length]; const dark = ((s.a >> 8) & 255) < 110; return { hull: h.hull, trim: h.trim, deck: h.deck, sailA: s.a, sailB: s.b, pattern: s.p, emblem: l[2] % EMBLEMS.length, embCol: dark ? 0xf3e6c8 : l[1] === 0 ? 0x2f6f74 : l[1] === 6 ? 0x3a6f78 : 0xfff4dc, glow: 0xffc860, prow: l[3] }; };
+export const paintOf = (l: ShipLook, team: number): Paint => { if (team) return GHOST; l = shipLook(l); const h = HULLS[l[0] % HULLS.length], s = SAILS[l[1] % SAILS.length]; const dark = ((s.a >> 8) & 255) < 110; return { hull: h.hull, trim: h.trim, deck: h.deck, sailA: s.a, sailB: s.b, pattern: s.p, emblem: l[2] % EMBLEMS.length, embCol: dark ? 0xf3e6c8 : l[1] === 0 ? 0x2f6f74 : l[1] === 6 ? 0x3a6f78 : 0xfff4dc, glow: 0xffc860, prow: l[3] % PROWS.length }; };
 
 const lookOf = (t: number) => ({ hi: TIERS[t].hi, soft: TIERS[t].soft, detail: TIERS[t].detail, nl: TIERS[t].lights });
 export class View {
