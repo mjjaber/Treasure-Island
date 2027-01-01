@@ -13,7 +13,7 @@ export type MobType = 'd' | 's' | 'm' | 'k' | 't' | 'c' | 'f';
 export interface Mob {
   id: number; type: MobType; v: number; x: number; y: number; z: number; yaw: number; hp: number; mhp: number; st: string; t: number; space: number; tx: number; tz: number; name?: string;
   // host only
-  tgt?: number; cd?: number; home?: { x: number; z: number; r: number }; voy?: number; fort?: number; vy?: number; stuck?: number; side?: number; a?: number; sp?: number; life?: number; hitT?: number;
+  tgt?: number; cd?: number; home?: { x: number; z: number; r: number }; voy?: number; fort?: number; vy?: number; stuck?: number; side?: number; a?: number; sp?: number; life?: number; hitT?: number; /** how far the waves carry a kraken's head */ lift?: number;
 }
 export interface Item { id: number; k: string; x: number; y: number; z: number; yaw: number; space: number; holder: number; fl: boolean; fuse: number; voy?: number; born?: number; /** an air bag is tied to it: it rises to the surface and stays there */ bag?: boolean; }
 export type VoyKind = 'xmap' | 'riddle' | 'bounty' | 'hunt' | 'dive' | 'haul';

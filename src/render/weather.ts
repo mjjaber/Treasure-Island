@@ -20,7 +20,7 @@ export class Weather implements Scenery {
   private boltT = 9; private sheetT = 2; private sheet = 9; private wet = 0; private scroll = 0; private dir = new THREE.Vector3(0, 1, 0); private sheetDir = new THREE.Vector3(0, 1, 0);
 
   constructor() {
-    this.rain = new THREE.Mesh(rainGeo(), rawMat({ uniforms: { uA: { value: 0 }, uFall: { value: this.fall }, uVel: { value: this.vel } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG }));
+    this.rain = new THREE.Mesh(rainGeo(), rawMat({ uniforms: { uA: { value: 0 }, uLow: { value: 0 }, uFall: { value: this.fall }, uVel: { value: this.vel } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG }));
     this.rain.renderOrder = 13;
     this.veil = new THREE.Mesh(veilGeo(), rawMat({ uniforms: { uA: { value: 0 }, uScroll: { value: 0 }, uLayout: CLOUD_U.uLayout }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VEIL_VERT, fragmentShader: VEIL_FRAG }));
     this.veil.renderOrder = 12;
@@ -57,7 +57,7 @@ export class Weather implements Scenery {
     const rain = open ? Math.max(c.storm, showerAt(c.t)) : 0; this.wet = damp(this.wet, rain, indoors > 0.5 ? 9 : 2.5, dt); SKY_U.uRain.value = this.wet; const on = this.wet > 0.02 && !c.under;
     const k = 1.2 + c.storm * 5; this.vel.set(-Math.sin(E.wind) * k, -FALL, -Math.cos(E.wind) * k); this.fall.forEach((f, i) => { f.addScaledVector(this.vel, dt); f.set(f.x % BOX[i], f.y % BOX[i], f.z % BOX[i]); });
     this.rain.visible = this.veil.visible = on; if (c.tier === 0) this.veil.visible = false;
-    const set = (m: THREE.Mesh, n: string, v: number) => { (m.material as THREE.ShaderMaterial).uniforms[n].value = v; }; set(this.rain, 'uA', Math.min(1, this.wet)); set(this.veil, 'uA', smooth(0.1, 0.9, this.wet)); this.scroll = (this.scroll + dt * 0.42) % 1; set(this.veil, 'uScroll', this.scroll); this.veil.position.set(cam.x, 0, cam.z);
+    const set = (m: THREE.Mesh, n: string, v: number) => { (m.material as THREE.ShaderMaterial).uniforms[n].value = v; }; set(this.rain, 'uA', Math.min(1, this.wet)); set(this.rain, 'uLow', -15 * c.storm); /* storm troughs are deep, and the sea itself hides what falls below its surface */ set(this.veil, 'uA', smooth(0.1, 0.9, this.wet)); this.scroll = (this.scroll + dt * 0.42) % 1; set(this.veil, 'uScroll', this.scroll); this.veil.position.set(cam.x, 0, cam.z);
 
     // lightning: a leader runs down, then two or three strokes light it up
     const T = (this.boltT += dt), live = T < BOLT_LIFE; this.bolt.visible = live && !c.under; const stroke = (a: number, d: number) => (T < a ? 0 : Math.exp(-(T - a) / d)); const I = live ? Math.max(0.25 * smooth(0, 0.05, T) * (T < 0.07 ? 1 : 0), stroke(0.06, 0.07), 0.75 * stroke(0.17, 0.05), 0.5 * stroke(0.27, 0.11)) * smooth(BOLT_LIFE, BOLT_LIFE - 0.2, T) : 0;
@@ -76,13 +76,13 @@ function rainGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(k, 4)); g.setIndex(ix); return g;
 }
 const RAIN_VERT = LIGHT_GLSL + /* glsl */ `
-attribute vec4 k; uniform vec3 uFall[3]; uniform vec3 uVel; uniform float uA; varying vec3 vR;
+attribute vec4 k; uniform vec3 uFall[3]; uniform vec3 uVel; uniform float uA,uLow; varying vec3 vR;
 void main(){ int l=int(k.z+.5); float B=l==0?${BOX[0].toFixed(1)}:l==1?${BOX[1].toFixed(1)}:${BOX[2].toFixed(1)};
   vec3 o=mod(position*B+uFall[l]-uCam,B)-B*.5; float d=length(o); vec3 dir=normalize(uVel); vec3 side=normalize(cross(dir,o)+1e-4);
   float len=(.32+.3*k.w)*(l==0?1.:l==1?1.5:2.4), w=(l==0?.0045:l==1?.013:.034)*(.7+.6*k.w);
   // gone before it reaches the wall of the box, and when it is about to hit the lens
   vec3 e=abs(o)/(B*.5); float f=smoothstep(1.,.7,max(e.x,max(e.y,e.z)))*smoothstep(.5,1.4,d)*smoothstep(k.w*.9,k.w*.9+.25,uA*1.3);
-  vec3 wp=uCam+o+dir*len*(k.x-.5)+side*w*k.y; vR=vec3(k.y,k.x,f*(l==0?.34:l==1?.3:.24)*step(0.,wp.y+.6)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`;
+  vec3 wp=uCam+o+dir*len*(k.x-.5)+side*w*k.y; vR=vec3(k.y,k.x,f*(l==0?.34:l==1?.3:.24)*step(uLow,wp.y+.6)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`;
 const RAIN_FRAG = LIGHT_GLSL + /* glsl */ `
 varying vec3 vR; void main(){ float a=vR.z*max(1.-vR.x*vR.x,0.)*smoothstep(0.,.35,vR.y)*smoothstep(1.,.75,vR.y); gl_FragColor=vec4(outc(uFogCol*1.5+uAmbSky*.5+uSunCol*.12+uFlash*.6),a); }`;
 

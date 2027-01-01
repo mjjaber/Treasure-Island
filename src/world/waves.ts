@@ -68,6 +68,8 @@ export function waveHeight(x: number, z: number, t: number) {
   if (r > 0) { let g = 0; for (let i = 0; i < NG; i++) { const w = giants[i], a = x * w.kx + z * w.kz - w.w * t; g += w.A * (Math.exp(Math.sin(a - LEAN * Math.sin(a)) - 1) - MEAN); } h += g * r; }
   return h;
 }
+/** How far a storm lifts something that hangs in the water at a place, like a kraken's arm. 0 in fair weather, where it keeps its own height. */
+export const heave = (x: number, z: number, t: number) => { const s = stormAt(x, z); return s > 0 ? waveHeight(x, z, t) * Math.min(1, s * 12) : 0; };
 
 const f = (n: number) => { const s = n.toFixed(7); return s.includes('.') ? s : s + '.'; };
 /**

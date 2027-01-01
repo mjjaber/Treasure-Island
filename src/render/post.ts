@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G } from './materials';
+import { Pin } from './pin';
 /** Turns the 3D scene into the finished picture: sun shadow map, HDR target, glow, sun rays, colour grading. */
 const QUAD = 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 export interface PostOpt { shadow: number; radius: number; msaa: number; rays: boolean; every: number; }
@@ -50,7 +51,7 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   /** w, h in device pixels. */
   resize(w: number, h: number) {
     this.size = [w, h]; this.free(); if (!this.on) return; const H = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const; w = Math.max(8, Math.floor(w)); h = Math.max(8, Math.floor(h));
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, resolveDepthBuffer: false, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
   }
   private pass(m: THREE.ShaderMaterial, src: THREE.Texture, w: number, h: number, to: THREE.WebGLRenderTarget | null, k = 1) { m.uniforms.tA.value = src; m.uniforms.uPx.value.set(k / w, k / h); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** Draw everything marked castShadow as seen from the sun. */
@@ -69,9 +70,11 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     if (this.shadow) { const W: [THREE.Mesh, THREE.Material][] = []; scene.traverse((o) => { const m = o as THREE.Mesh, d = m.castShadow && m.isMesh ? ((m.material as THREE.Material).userData.depth as THREE.Material | undefined) : undefined; if (d) { W.push([m, m.material as THREE.Material]); m.material = d; } }); r.setRenderTarget(this.shadow); const p = wait(scene, this.sc); for (const [m, q] of W) m.material = q; await p; } step(0.9);
     for (const m of [this.mBright, this.mDown, this.mUp, this.mOut, ...(this.rays ? [this.mRays] : [])]) { this.quad.material = m; r.compile(this.scene, this.cam); } r.setRenderTarget(null); step(1);
   }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, under: boolean) {
+  private pin = new Pin();
+  /** `deck`: where the ship we stand on is, if we stand on one. */
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, under: boolean, deck: THREE.Matrix4 | null = null) {
     const r = this.r; if (!this.on || !this.main) { r.setRenderTarget(null); r.render(scene, cam); return; }
-    if (this.shadow) { if (this.frame++ % this.opt.every === 0) this.castShadows(scene, cam); G.uShP.value.y = 1; } r.setRenderTarget(this.main); r.render(scene, cam); const M = this.main, D = this.down;
+    if (this.shadow) { if (this.frame++ % this.opt.every === 0) { this.castShadows(scene, cam); this.pin.cast(G.uShM.value, deck); } else this.pin.hold(G.uShM.value, deck); G.uShP.value.y = 1; } r.setRenderTarget(this.main); r.render(scene, cam); const M = this.main, D = this.down;
     this.pass(this.mBright, M.texture, M.width, M.height, D[0]); for (let i = 1; i < D.length; i++) this.pass(this.mDown, D[i - 1].texture, D[i - 1].width, D[i - 1].height, D[i]);
     let rk = 0;
     if (this.rays && this.rays0 && !under) {
