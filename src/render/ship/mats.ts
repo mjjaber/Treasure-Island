@@ -1,50 +1,153 @@
 import * as THREE from 'three';
 import { LIGHT_GLSL, makeMat, rawMat } from '../materials';
 import { ShipKind, SHIPS } from '../../world/shipspec';
+import { Form } from './form';
 
-/** Every plank gets its own tone, and boards look used: this hides the repeat of the wood texture. */
-const PLANKS = /* glsl */ `
-  if(ly>5.5&&ly<6.5){ float pv=fract(vT.y*2.); float fw=fwidth(vT.y*2.); float seam=(1.-smoothstep(.018,.03+fw,min(pv,1.-pv)))*smoothstep(.34,.1,fw); alb*=1.-.5*seam; float id=floor(vT.y*2.+.002); float h=fract(sin(id*12.9898+floor(vT.x*.5+fract(id*.37)+.03)*4.1414)*43758.547); alb*=.86+.24*h; alb=mix(alb,alb*vec3(1.05,.98,.9),fract(h*7.3)*.6);
-    float wear=texture2D(uNoise,vO.xz*.16+vO.y*.21).g; alb*=.86+.28*wear; }
-  else if(ly>12.5&&ly<13.5){ alb=mix(alb,vC.rgb,.88); n=normalize(mix(n,gn,.9)); gloss=.52;
-    // polished metal mirrors the sky above and the dark deck below, in its own colour
-    vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.5,1.08,smoothstep(-.35,.3,mr.y))+.6*exp(-pow((mr.y-.38)*5.,2.)); }`;
-
-/** Is this point inside the hull (and so dry, though it may be below the level of the sea)? uDim = half beam, length, floor of the hold. */
-const DRY_HEAD = 'uniform vec4 uDim; float inHull(vec3 q){ float u=q.z/uDim.y+.5; float k=max(0.,1.-u/.46),a=max(0.,(u-.6)/.4); return step(uDim.z-.6,q.y)*step(abs(q.z),uDim.y*.5-.02)*step(abs(q.x),uDim.x*(1.-k*k)*(1.-.22*a*a)*.925); }', DRY_VERT = `
+/**
+ * Salt, sun, shot and years. All ships share these rules; `uSeed` decides where the scars, patches and odd planks are, so
+ * no two look alike. Forge writes what the shader needs to know about every point:
+ *   rim = where on its face it lies and how big the face is (so paint can wear off at the edges),
+ *   kin = (paint slot, number of the piece, 0 turned / 1 one timber / 2 a wall of planks and 4 more on a drowned ship, see Forge.who).
+ * Everything raised or sunk adds to one height H, which bends the normal once at the end.
+ */
+const WEAR_VHEAD = /* glsl */ `attribute vec4 rim,kin; uniform vec4 uSeed; varying vec4 vRim,vKin;
+/** No hull is built quite true: rails sag and sides bulge a little, differently on every ship. Fades out towards the rig. */
+vec3 warp(vec3 q){ float up=smoothstep(1.2,2.7,q.y)*smoothstep(6.4,4.,q.y),a=q.z*.66+uSeed.x*6.28,b=q.z*1.37+uSeed.y*6.28+smoothstep(-1.5,1.5,q.x)*1.9; return vec3(.045*sin(b*.7+1.),.03*sin(a)+.018*sin(b),0.)*up; }`;
+const WEAR_VERT = /* glsl */ `
+  vRim=vec4(rim.xy,rim.zw*1.27); vKin=kin; if(kin.w>2.5){ float h=fract(sin(kin.w*12.99+dot(uSeed,vec4(78.2,37.7,91.3,17.1)))*4375.85); if(h>.5) p=vec3(0.,1.,0.); }
+  #ifndef USE_INSTANCING
+  p+=warp(p);
+  #endif
+  #ifndef HI
+  { float L=dot(c4.rgb,vec3(.3,.55,.15)),h=fract(kin.y*.137+uSeed.x); // old tones without any per-pixel work
+    if(lay>5.5&&lay<6.5) c4.rgb=mix(c4.rgb,L*vec3(1.1,1.,.88),kin.x>.5&&kin.x<2.5?.16:.42)*(.8+.24*h);
+    else if(lay>12.5&&lay<13.5) c4.rgb=c4.r-c4.b>.2?mix(c4.rgb,vec3(.3,.22,.13),.35+.3*h):mix(vec3(.25,.24,.25),vec3(.5,.29,.16),h*.9);
+    else if(c4.a<.05) c4.rgb=mix(c4.rgb,L*vec3(1.08,1.,.86),.3)*.8; }
+  #endif`;
+const WEAR_HEAD = /* glsl */ `varying vec4 vRim,vKin; uniform vec4 uSeed;
+float wh(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float wh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 bend(vec3 n,float h){ vec3 a=dFdx(vW),b=dFdy(vW),r=cross(b,n),q=cross(n,a); float d=dot(a,r); return normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*q)); }
+/** Pitted iron with flaking rust. \`more\` pushes the rust on. */
+vec3 iron(vec2 q,float more,inout float H,inout float gl){
+  vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*3.3+.3); float r=a.g*.55+b.g*.45+more,k=smoothstep(.42,.5,r),o=smoothstep(.53,.61,r);
+  vec3 c=vec3(.052,.044,.039)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.65); c=mix(c,vec3(.29,.125,.046),o*smoothstep(.58,.67,b.g)*.5);
+  c*=1.-.4*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.2,.02,k); return c; }`;
+const WEAR = /* glsl */ `
+  em*=1.; float slot=floor(vKin.x+.5),form=mod(floor(vKin.z+.5),4.),drown=step(3.5,vKin.z),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
+  float cur=length(fwidth(gn))/px,ridge=smoothstep(18.,42.,cur),ed=min((1.-abs(vRim.x))*vRim.z,(1.-abs(vRim.y))*vRim.w)*(1.-ridge),wall=1.-gn.y*gn.y; vec4 C=vec4(.5);
+  if(ly>5.5&&ly<6.5){ // ── timber
+    float v=vT.y*2.+.002,row=floor(v),f=v-row,sx=vT.x*.5+wh(vec2(mod(row,4.),2.))*.97+.5,seg=floor(sx); bool many=form>1.5;
+    vec2 key=many?vec2(row,seg):vec2(pid*255.,3.); float k1=wh(key*vec2(7.31,13.7)+uSeed.xy*91.),k2=wh(key*vec2(3.17,5.9)+uSeed.zw*57.+5.),k3=fract(k1*17.3+k2*5.1);
+    vec2 u=vec2(vT.x,vT.y*.55)+(many?0.:pid)*vec2(37.,11.)+uSeed.xz*3.+k3*vec2(3.7,0.); vec4 A=texture2D(uNoise,u*vec2(.14,.23)),B=texture2D(uNoise,u*vec2(.3,2.7)); C=texture2D(uNoise,u*vec2(1.5,2.4));
+    float ds=many?min(f,1.-f)*.27:1.,db=many?min(fract(sx),1.-fract(sx))*2.:1.; bool coat=slot>.5&&slot<2.5||slot>5.5;
+    // bare timber: silver-brown, every plank its own tone, now and then one from another tree
+    vec3 old=coat?vec3(.185,.13,.085):mix(base,lum*vec3(1.25,1.02,.79),.55); float odd=step(many?(slot>1.5&&slot<2.5?.94:.86):.93,k1)*step(.5,form);
+    old=mix(old,(k2<.4?vec3(.33,.225,.125):k2<.7?vec3(.165,.066,.038):vec3(.17,.165,.145))*(coat?1.:clamp(lum*4.,.5,1.3)),odd*.9);
+    old*=(many?.5+.62*k3:.62+.34*k3)*(.5+B.g)*mix(.72,1.14,A.g)*(1.-.26*smoothstep(.2,.04,abs(fract(B.g*9.+C.g*.5)-.5))*near);
+    if(!coat&&slot<2.5) old*=mix(1.,.56,smoothstep(.1,.34,lum))*mix(.62,1.12,smoothstep(.4,.58,A.g*.5+C.g*.5));
+    #ifdef SOFT
+    if(form<.5) old*=1.-.45*smoothstep(.5,.6,texture2D(uNoise,vO.xz*.9+vO.y*.7).g);
+    #endif
+    DECK
+    // checks and splits along the grain, open seams filled with tar
+    float split=0.;
+    #ifdef SOFT
+    float sg=texture2D(uNoise,u*vec2(.05,1.7)+.37).g-.47+(C.g-.5)*.03,cr=smoothstep(.009+fwidth(sg)*1.1,.002,abs(sg)); split=cr*smoothstep(.52,.66,A.g+k3*.2)*near; old*=1.-.7*split; H-=split*.003;
+    #endif
+    float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.33,.255,.175)*(.6+.8*B.g),pale*(coat?.4:.7));
+    alb=old*tx; gloss*=.55;
+    if(coat){ // ── thick old paint, an older colour under it, wood where it has gone
+      float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4+(many?0.:.045), T=(slot<1.5?.415:.405)+(uSeed.w-.5)*.04+lose;
+      float sf=.007+fwidth(thick)*.9,pa=smoothstep(T-sf,T+sf,thick),ub=.012+.05*smoothstep(.4,.6,C.b*.5+A.g*.5),un=smoothstep(T-ub-sf,T-ub+sf,thick)*.8; vec3 was=uSeed.y<.33?vec3(.27,.085,.05):uSeed.y<.66?vec3(.40,.34,.225):vec3(.055,.085,.09);
+      if(slot<1.5) base*=vec3(.54,.69,.68); vec3 pc=mix(base*1.12,lum*vec3(1.1,1.05,.95)+.03,.1+.16*max(gn.y,0.)+.16*k3)*(.66+.6*B.g)*(.84+.3*A.g); pc*=1.-.5*split;
+      alb=mix(alb,was*(.5+.8*B.g),un*(1.-pa)); alb=mix(alb,pc*mix(1.,tx,.6),pa); H+=pa*.0012+un*.0005; alb*=1.-.35*smoothstep(.02,0.,abs(thick-T+.004))*near; gloss=max(gloss,.16*pa); }
+    if(many){ float sm=smoothstep(.013+px*.6,.003,ds+(C.g-.5)*.012)*smoothstep(.09,.02,px); alb=mix(alb,vec3(.008,.007,.006),sm*.9); H-=sm*.005; float bt=smoothstep(.011+px*.5,.003,db)*near; alb*=1.-.85*bt; H-=bt*.004;
+      // rows of square nail heads, black rings round them
+      vec2 nd=vec2(abs(fract(vT.x/.62)-.5)*.62,abs(abs(f-.5)-.27)*.27); float q=max(nd.x,nd.y),nl=smoothstep(.0135,.0095,q)*near; alb*=1.-.55*smoothstep(.045,.01,length(nd))*near; alb=mix(alb,mix(vec3(.03,.022,.018),vec3(.15,.055,.018),C.g),nl); H+=nl*.005; }
+    else if(form>.5){ vec2 h=vRim.zw,e=(1.-abs(vRim.xy))*h; float S=min(h.x,h.y),L=max(h.x,h.y); if(S>.05&&S<.16&&L>.2&&L<1.2){ vec2 nd=abs(h.x>h.y?vec2(e.x-.065,abs(vRim.y)*S-S*.5):vec2(e.y-.065,abs(vRim.x)*S-S*.5)); float nl=smoothstep(.015,.01,max(nd.x,nd.y))*near; alb*=1.-.6*smoothstep(.05,.012,length(nd))*near; alb=mix(alb,vec3(.15,.052,.018)*(.5+C.g),nl); H+=nl*.005; } }
+    alb*=1.-.3*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
+  else if(ly>12.5&&ly<13.5){ // ── metal
+    vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5&&slot<5.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
+      C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.22+C.g*.36+texture2D(uNoise,q*6.1+.4).g*.42; float k=smoothstep(slot>4.5?.46:.4,slot>4.5?.64:.58,w+.07*ridge+gn.y*.03); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.47,.37,.24):vec3(.52,.43,.32)),k); float gr=smoothstep(.5,.66,(1.-a)*.5+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
+      alb=c*(.6+.8*C.g)*tx; gloss=.5*(1.-gr)*smoothstep(.4,.56,w); vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.6,1.1,smoothstep(-.35,.3,mr.y))+1.1*exp(-pow((mr.y-.38)*5.,2.))*gloss; n=normalize(mix(n,gn,.6)); }
+    else { alb=iron(q,.02-.05*ridge+(pid-.5)*.1,H,gl)*mix(1.,tx,.5); gloss=gl; n=normalize(mix(n,gn,.5));
+      vec2 h=vRim.zw; float hm=min(h.x,h.y); if(form>.5&&hm>.03&&h.x+h.y<2.4){ // rivets: round the edge of a plate, down the middle of a strap
+        vec2 c=vRim.xy*h,e=h-abs(c); float a=hm<.1?(h.x>h.y?c.x:c.y):e.x<e.y?c.y:c.x,gap=hm<.1?.15:.1,d=length(vec2(min(e.x,e.y)-(hm<.1?hm:.04),(fract(a/gap+.5)-.5)*gap)),rv=smoothstep(.021,.009,d)*near; H+=rv*.008; alb*=1.-.5*smoothstep(.034,.02,d)*(1.-rv)*near; } } }
+  if(drown>.5&&vC.a<.9){ // years on the bottom: slime on everything that lies flat, weed hanging from every edge, cold light in the cracks
+    float s1=texture2D(uNoise,vec2(vO.x+vO.z,vO.y*.6)*.43+.1).g,s2=texture2D(uNoise,vec2((vO.x+vO.z)*2.1,vO.y*.31)).g,sl=smoothstep(.44,.58,s1+.12*max(gn.y,0.)),hg=wall*smoothstep(.53,.6,s2); alb=mix(alb,vec3(.07,.10,.085)*(.4+1.2*s2),sl*.6); alb=mix(alb,vec3(.022,.05,.022)*(.5+s1*1.4),hg*.75); alb*=vec3(.8,1.,.95);
+    gloss=max(gloss,.22*sl); em+=vec3(.02,.36,.30)*(.14+.86*uNight)*smoothstep(.022,.0,abs(s1-.505))*smoothstep(.5,.6,s2)*.55; }
+  if(vC.a>.3&&ly<.5){ float d=texture2D(uNoise,vec2(vO.x+vO.z,vO.y)*1.3+pid).g,s1=texture2D(uNoise,vec2((vO.x+vO.z)*2.3,vO.y*.35)).g,k=smoothstep(.36,.62,d*.55+s1*.45); alb*=mix(.35,1.,k); em*=mix(vec3(.38,.27,.17),vec3(1.),k); if(form>1.5){ float h=wh(floor(vec2(vO.x+vO.z,vO.y)/vec2(.17,.21))+uSeed.xy*9.); em*=h<.08?vec3(.12):vec3(.5+.5*h,.42+.52*h,.3+.6*h); } }
+  if(vC.a<.05&&(ly<.5||ly>10.5&&ly<11.5)){ float d=texture2D(uNoise,vO.xz*.37+vO.y*.29+pid).g; alb=mix(alb,lum*tx*vec3(1.12,1.,.82),.35)*(.45+.6*d); }`;
+const HULL = /* glsl */ `
+  em=vec3(0.); { float Y=vO.y,hand=sign(vO.x); bool tr=abs(vOn.z)>.75&&vO.z>0.; float al=tr?vO.x:vO.z; int kd=vKin.w>1.5?1:0; vec2 w=vec2(vO.z+vO.x*.6,Y); float broad=texture2D(uNoise,w*vec2(.09,.16)+uSeed.zx).g,fine=texture2D(uNoise,w*vec2(.9,1.1)).g,run=texture2D(uNoise,vec2(al*1.3+hand*.31,Y*.14)+uSeed.xy).g,run2=texture2D(uNoise,vec2(al*3.1+hand*.17,Y*.24)+uSeed.yz).g;
+    alb*=mix(.72,1.3,smoothstep(.36,.62,broad))*mix(1.,.82,smoothstep(1.9,.5,Y)); alb=mix(alb,dot(alb,vec3(.3,.55,.15))*vec3(1.1,1.,.86),.35*smoothstep(.5,.62,texture2D(uNoise,vec2(al*.07,Y*.4)+uSeed.wz).g));
+    float weep=0.; // rust that has run down the side
+    // old wounds: riveted plates, crude boards, and scars nobody has mended
+    vec2 cs=vec2(2.7,1.3),cq=vec2(al,Y+.35)/cs+vec2(hand*37.+(tr?9.5:0.)+uSeed.x*5.,0.),ci=floor(cq); float c1=wh(ci+uSeed.yz*73.),c2=wh(ci*1.3+uSeed.xw*41.+7.),c3=fract(c1*31.7+c2*9.3);
+    if(c1>.45&&Y>-.5){ vec2 c=(fract(cq)-.5)*cs-(vec2(c2,c3)-.5)*vec2(1.1,.34); float ti=(c3-.5)*.44; c=mat2(cos(ti),sin(ti),-sin(ti),cos(ti))*c;
+      if(c2<.42){ vec2 h=vec2(.3+.2*c3,.2+.09*fract(c3*7.)),e=h-abs(c); float d=min(e.x,e.y)-(.05-.05*smoothstep(0.,.05,length(max(.05-e,0.)))) +.05,in1=smoothstep(0.,.008+px*.5,d+(fine-.5)*.012); alb*=1.-.6*smoothstep(-.06,0.,d)*(1.-in1);
+        float Hp=0.,gl,a=e.x<e.y?c.y:c.x,r=length(vec2(min(e.x,e.y)-.04,(fract(a/.105+.5)-.5)*.105)),rv=smoothstep(.021,.009,r)*near; vec3 m=iron(w*1.1+c3,-.005+.03*c3,Hp,gl); m*=1.-.5*smoothstep(.036,.02,r)*(1.-rv)*near; alb=mix(alb,m,in1); gloss=mix(gloss,gl,in1); H=mix(H,Hp+.02*smoothstep(0.,.02,d)+rv*.009,in1);
+        weep=max(weep,smoothstep(h.x+.03,h.x-.06,abs(c.x))*smoothstep(-h.y-.5,-h.y,c.y)*(1.-in1)*step(c.y,0.)*1.1); }
+      else if(c2<.76){ float a2=(c3-.5)*.1,r=floor((c.y+.3)/.2),yy=fract((c.y+.3)/.2)*.2-.1+c.x*a2*(r-1.),L=.42+.16*wh(r+c3*50.); float xx=c.x-(wh(r*3.+c2*90.)-.5)*.2,d=min(.088-abs(yy),L-abs(xx)+(fine-.5)*.03),in1=smoothstep(0.,.008+px*.5,d)*step(-.5,r)*step(r,2.5); alb*=1.-.55*smoothstep(-.06,0.,d)*(1.-in1)*step(-1.5,r)*step(r,3.5);
+        float g=texture2D(uNoise,vec2(c.x*.5+r*.37,yy*6.)).g,t=wh(r+c2*70.); vec3 b=mix(vec3(.27,.2,.13),vec3(.15,.115,.085),t)*(.45+1.1*g); vec2 nd=vec2(abs(abs(xx)-L+.075),abs(abs(yy)-.04)); float nl=smoothstep(.017,.012,max(nd.x,nd.y))*near; b*=1.-.5*smoothstep(.05,.015,length(nd))*near; b=mix(b,vec3(.17,.06,.02),nl); alb=mix(alb,b,in1); H=mix(H,.02*smoothstep(0.,.016,d)+nl*.005+g*.004,in1); gloss*=1.-in1; }
+      else { float r=length(c*vec2(.85,1.)),spl=texture2D(uNoise,vec2(atan(c.y,c.x)*.95+c3*5.,.37)).g-.5,R=.1+.06*c3,rs=length(c*vec2(.42,1.3))+(fine-.5)*.16+spl*.22,ho=smoothstep(R+.015,R-.03,r+spl*.12); alb*=1.-.62*smoothstep(.55,.08,r+spl*.3); alb=mix(alb,vec3(.34,.22,.12)*(.35+1.2*fine),smoothstep(R+.09,R+.02,rs)*.9); alb=mix(alb,vec3(.012,.01,.009),ho); H-=ho*.03-smoothstep(R+.09,R+.02,rs)*fine*.012; gloss*=1.-ho; } }
+    if(!tr){ for(int i=0;i<7;i++){ vec4 q=uRs[i+kd*7],m=uRt[i+kd*7]; if(m.y<=0.) continue; float k=clamp(floor((al-q.x)/max(q.z,.01)+.5),0.,m.x),dx=abs(al-q.x-k*q.z),dy=q.y-Y; weep=max(weep,smoothstep(m.y*(1.+dy*.35),m.y*.3,dx+(fine-.5)*.05)*smoothstep(-.03,.03,dy)*smoothstep(q.w,q.w*.15,dy)*(.65+.35*wh(k+q.x))); }
+      // powder smoke round the gun ports
+      vec4 gp=uGp[kd]; float gz=min(min(abs(al-gp.x),abs(al-gp.y)),abs(al-gp.z)); vec2 s=vec2(gz,(Y-gp.w)*.8); alb*=1.-.72*smoothstep(1.15,.25,length(s)+(broad-.5)*.9+(fine-.5)*.3); }
+    // every nail row weeps, some more than others; then the long streaks of the sheer
+    float nc=al/.62,ni=floor(nc); weep=max(weep,smoothstep(.034,.006,abs(nc-ni-.5+(texture2D(uNoise,vec2(ni*.37,Y*.3)).g-.5)*.07)*.62)*smoothstep(.46,.58,run+.04)*step(.3,wh(ni+hand*17.+uSeed.z*50.))*.9);
+    weep*=smoothstep(.34,.56,run2)*1.15; weep=clamp(weep*smoothstep(-.2,.35,Y),0.,1.); alb=mix(alb,alb*vec3(.8,.4,.2)+vec3(.075,.021,.004)*(.4+1.2*fine),weep*.88); gloss*=1.-.6*weep;
+    alb*=1.-.3*smoothstep(.54,.64,run2)*smoothstep(.45,.6,broad+.06);
+    // the water's edge: salt bloom, a dark wet band, green weed, barnacles in crusts
+    float e=Y+(broad-.5)*.7+(run-.5)*.5,grit=texture2D(uNoise,w*vec2(4.3,2.9)+.7).g,tide=smoothstep(.035,.0,abs(e-.66-(fine-.5)*.1))+.6*smoothstep(.02,.0,abs(e-.8-(fine-.5)*.14))+.45*smoothstep(1.05,.66,e)*smoothstep(.55,.72,run2+(grit-.5)*.5);
+    alb=mix(alb,vec3(.36,.335,.28),clamp(tide,0.,1.)*smoothstep(.45,.64,grit)*smoothstep(.5,.6,e)*.3); float wb=smoothstep(.62,.5,e+(fine-.5)*.2); alb*=1.-.62*wb; gloss=max(gloss,wb*.34);
+    float weed=smoothstep(.34,-.02,e+(fine-.5)*.35); alb=mix(alb,mix(vec3(.018,.036,.012),vec3(.085,.12,.028),fine)*(.5+1.2*run2),weed*.86); H+=weed*fine*.01;
+    if(e<.5){ vec4 c5=texture2D(uNoise,w*.83+.2),c6=texture2D(uNoise,w*1.9); float crust=smoothstep(.47,.57,texture2D(uNoise,w*.27+uSeed.wx).g*.7+c5.g*.3+smoothstep(.3,-.9,Y)*.1)*smoothstep(.36,.1,e),b1=smoothstep(.34,.08,c5.r)*smoothstep(.45,.52,c6.g)*crust,b2=smoothstep(.36,.1,c6.r)*smoothstep(.1,.6,crust)*(1.-b1);
+    float bb=max(b1,b2); alb=mix(alb,mix(vec3(.17,.16,.115),vec3(.37,.34,.27),c5.g)*(.35+.75*bb),bb*.85); alb*=1.-.4*crust*(1.-bb); H+=(b1*.02+b2*.01)*(.5+.5*near); gloss*=1.-bb; }
+    if(drown>.5) em+=vec3(.02,.42,.34)*(.16+.84*uNight)*(smoothstep(.7,-.1,e+(fine-.5)*.5)*smoothstep(.49,.62,run2*.6+grit*.4)*.5+weep*.22);
+  }`;
+/** The deck: pale where feet go, scorched at the guns, dark and damp in the corners. */
+const DECK = /* glsl */ `if(slot>2.5&&slot<3.5&&gn.y>.5&&vO.y>uDim.w-.3){ float x=vO.x,z=vO.z,ax=abs(x),hb=beam(z),wk; if(vO.y>uDk.x-.3){ vec2 d=vec2(x,z-uDk.w-.85),a=vec2(1.75,uDk.y),b=vec2(.3,uDk.w+.8)-a,c=vec2(ax,z)-a; wk=max(exp(-dot(d,d)*1.5)*1.15,exp(-pow(length(c-b*clamp(dot(c,b)/dot(b,b),0.,1.))*2.1,2.))); }
+      else { float rc=length(vec2(x,z-uDk.z)); wk=exp(-pow((ax-1.3)*1.7,2.))*smoothstep(uDk.z-.6,uDk.z+.8,z); wk=max(wk,exp(-pow((rc-1.3)*1.9,2.))); wk=max(wk,exp(-pow((z-uDk.y+1.5)*1.5,2.))*smoothstep(2.9,2.2,ax));
+        for(int i=0;i<3;i++){ float dz=z-uGz[i],gx=hb-.5-ax; if(abs(dz)<1.3&&gx<2.1){ float so=smoothstep(1.,.1,length(vec2(gx*.75,dz))+(A.g-.5)*.8); old*=1.-.72*so; wk*=1.-so; float tr=smoothstep(.05,.02,abs(abs(dz)-.385)+(B.g-.5)*.04)*smoothstep(0.,.3,gx)*smoothstep(1.9,1.3,gx); old=mix(old,vec3(.3,.235,.165)*(.5+B.g),tr*.6); H-=tr*.003; } } }
+      wk*=.5+A.g; old*=.42; old=mix(old,vec3(.43,.345,.245)*(.5+.72*B.g)*(.82+.25*k3),clamp(wk,0.,1.)*.86); float da=smoothstep(.6,.05,hb*.96-ax+(A.g-.5)*.9)*smoothstep(.0,.4,1.-wk); old=mix(old,vec3(.035,.034,.022)*(.6+.9*B.g),da*.8); gloss=max(gloss,da*.28); }
+    else if(slot<.5||vO.y<uDim.w-.3) old*=dry>.5?.8:1.;`;
+/** Is this point inside the hull (and so dry, though it may be below the level of the sea)? uDim = half beam, length, floor of the hold, main deck. */
+const DRY_HEAD = 'uniform vec4 uDim; float beam(float z){ float u=z/uDim.y+.5; float k=max(0.,1.-u/.46),a=max(0.,(u-.6)/.4); return uDim.x*(1.-k*k)*(1.-.22*a*a); } float inHull(vec3 q){ return step(uDim.z-.6,q.y)*step(abs(q.z),uDim.y*.5-.02)*step(abs(q.x),beam(q.z)*.925); }', DRY_VERT = `
   #ifndef HI
   dry=inHull(p);
   #endif`, DRY_FRAG = 'dry=inHull(vO);';
-const dims = { cutter: dimOf('cutter'), brig: dimOf('brig') }; function dimOf(k: ShipKind) { const s = SHIPS[k]; return { value: new THREE.Vector4(s.B / 2, s.L, s.holdY, 0) }; }
+const KINDS: ShipKind[] = ['cutter', 'brig'], dims = { cutter: dimOf('cutter'), brig: dimOf('brig') };
+/** Sizes of a ship, and where its deck gets its wear: quarterdeck, break, capstan, wheel; and the guns. */
+function dimOf(k: ShipKind) { const s = SHIPS[k], z = guns(k); return { uDim: { value: new THREE.Vector4(s.B / 2, s.L, s.holdY, s.deckY) }, uDk: { value: new THREE.Vector4(s.qdY, s.zq, s.capstan.z, s.wheel.z) }, uGz: { value: [z[0], z[1], z[2] ?? 99] } }; }
+function guns(k: ShipKind) { return [...new Set(SHIPS[k].cannons.map((c) => c.z))]; }
+/** Everywhere rust runs down the ship's side: rows of (z of the first, height, distance to the next, how far it runs) with (how many more, half width). */
+const weeps = () => {
+  const a: THREE.Vector4[] = [], b: THREE.Vector4[] = [], gp: THREE.Vector4[] = []; for (const k of KINDS) { const s = SHIPS[k], F = new Form(s), from = a.length, add = (z: number, y: number, dz: number, run: number, more: number, w: number) => { a.push(new THREE.Vector4(F.side(z, y).z, y, dz, run)); b.push(new THREE.Vector4(more, w, 0, 0)); };
+    add(-F.H + 1.1, F.sheer(-F.H + 1.1) - 0.4, 0, 2.1, 0, 0.17); add(-F.H * 0.72, F.rail(-F.H * 0.72) - 0.75, 0, 1.6, 0, 0.2); for (const m of s.masts) add(m.z - (F.big ? 0.5 : 0.95), F.sheer(m.z) - 0.6, (F.big ? 1.75 : 1.4) / 3, 1.5, 3, 0.07); for (const z of guns(k)) add(z - 0.3, F.sill + 0.05, 0.6, 1.7, 1, 0.075);
+    while (a.length < from + 7) { a.push(new THREE.Vector4()); b.push(new THREE.Vector4()); } const z = guns(k); gp.push(new THREE.Vector4(z[0], z[1], z[2] ?? 99, F.sill + 0.3)); }
+  return { uRs: { value: a }, uRt: { value: b }, uGp: { value: gp } };
+};
+const AGED = WEAR.replace('DECK', DECK), SHIP_HEAD = 'uniform vec4 uDk; uniform float uGz[3];' + WEAR_HEAD, BEND = '\n  n=bend(n,H);';
 /** Everything on board that does not move. */
-export const shipMat = (k: ShipKind) => (_ship[k] ??= makeMat('base', { uniforms: { uDim: dims[k] }, vhead: DRY_HEAD, vert: DRY_VERT, fhead: DRY_HEAD, cut: DRY_FRAG, frag: PLANKS })); const _ship: Partial<Record<ShipKind, THREE.ShaderMaterial>> = {};
+export const shipMat = (k: ShipKind) => (_ship[k] ??= makeMat('base', { uniforms: { ...dims[k] }, vhead: DRY_HEAD + WEAR_VHEAD, vert: WEAR_VERT + DRY_VERT, fhead: DRY_HEAD + SHIP_HEAD, cut: DRY_FRAG, frag: AGED + BEND })); const _ship: Partial<Record<ShipKind, THREE.ShaderMaterial>> = {};
 
-/**
- * Outer planking. Vertex alpha says how much paint covers the wood: paint chips, streaks run down from the
- * gunwale, and weed and barnacles grow at and below the waterline.
- */
+/** Outer planking: as above, and then everything the sea and other people's guns have done to it. */
 export const hullMat = () => (_hull ??= makeMat('base', {
-  vert: `
+  uniforms: weeps(), vhead: WEAR_VHEAD, vert: WEAR_VERT + `
   #ifndef HI
-  c4.a=0.;
+  c4.a=0.; { float q=floor(p.z*.55+kin.y*.37),h=fract(sin(q*12.9+kin.y*7.7+uSeed.x*40.+sign(p.x))*437.5); // a patchwork of planks, each row of corners its own
+    bool pt=kin.x>1.5&&kin.x<2.5; if(h>(pt?.95:.84)) c4.rgb=vec3(.56,.44,.31); else if(h<.12&&!pt) c4.rgb=vec3(.36,.2,.15); else c4.rgb*=.66+.5*h; if(fract(h*7.3)>.8) c4.rgb=mix(c4.rgb,vec3(.5,.27,.15),.55); }
+  if(p.y<.9) c4.rgb*=mix(vec3(.42,.5,.34),vec3(1.),smoothstep(.2,.9,p.y));
   #endif`,
-  frag: PLANKS + /* glsl */ `
-  em=vec3(0.); { float y=vO.y; vec2 w=vec2(vO.z+vO.x*.6,y); float broad=texture2D(uNoise,w*vec2(.09,.16)).g, fine=texture2D(uNoise,w*vec2(.55,.8)).g, run=texture2D(uNoise,w*vec2(.62,.035)+.4).g;
-    // sun-bleached and streaked planks
-    alb*=1.-.34*smoothstep(.5,.78,run)*(.35+.65*fine); alb*=.9+.2*broad;
-    // chipped paint shows pale wood
-    float chip=vC.a*smoothstep(.625,.685,fine*.62+texture2D(uNoise,vT.xy*vec2(.5,2.1)).g*.42); alb=mix(alb,vec3(.36,.22,.12)*(.6+.8*fine),chip*.7);
-    // a pale tide mark, then weed, then barnacles
-    float edge=y+(broad-.5)*.55+(fine-.5)*.2; float weed=smoothstep(.34,-.12,edge); alb=mix(alb,alb*1.25+.02,smoothstep(.5,.3,edge)*(1.-weed)*.5);
-    vec3 green=mix(vec3(.035,.085,.03),vec3(.12,.17,.05),fine); alb=mix(alb,green*(.5+ao),weed*(.55+.35*run));
-    vec2 bq=w*1.9; vec4 cell=texture2D(uNoise,bq*.5); float bar=smoothstep(.2,.02,cell.r)*smoothstep(.44,.6,texture2D(uNoise,w*.31+.7).g)*smoothstep(.25,-.05,edge)*smoothstep(.45,.6,cell.g+.12); alb=mix(alb,vec3(.56,.54,.46)*(.7+.5*fine),bar*.85); n=normalize(n+vec3(0.,cell.a-.5,cell.b-.5)*bar*.9);
-    gloss=mix(gloss,.25,vC.a*.3*(1.-weed)); ao*=mix(1.,.82,weed); }`,
+  fhead: 'uniform vec4 uRs[14],uRt[14],uGp[2];' + WEAR_HEAD, frag: WEAR.replace('DECK', '') + HULL + BEND,
 })); let _hull: THREE.ShaderMaterial;
 
 /** Ropes never get thinner than about a pixel, so that far rigging does not sparkle. `ext.x` is the rope radius. */
 export const ropeMat = () => (_rope ??= makeMat('base', {
-  vhead: 'attribute vec4 ext;', wvert: 'float rd=distance(wp,uCam); \n#ifdef HI\nwp+=wn*clamp(rd*.0011-ext.x,0.,.05);\n#else\nwp+=wn*clamp(rd*.0036-ext.x,0.,.1);\n#endif\n',
-  frag: 'vec2 rq=vT.xy; float tw=abs(fract((rq.x*9.+rq.y*5.))-.5)*2.; alb*=.62+.5*tw; ao*=.7+.3*tw;',
+  vhead: 'attribute vec4 ext;' + WEAR_VHEAD, vert: 'vRim=rim; vKin=kin; p+=warp(p);', wvert: 'float rd=distance(wp,uCam); \n#ifdef HI\nwp+=wn*clamp(rd*.0011-ext.x,0.,.05);\n#else\nwp+=wn*clamp(rd*.0036-ext.x,0.,.1);\n#endif\n',
+  fhead: WEAR_HEAD, frag: 'vec2 rq=vT.xy; float tw=abs(fract((rq.x*9.+rq.y*5.))-.5)*2.,ol=texture2D(uNoise,vec2(rq.x*.23+vKin.y*.13,vKin.y*.37)).g; alb=mix(alb,dot(alb,vec3(.3,.55,.15))*vec3(1.15,1.,.8),.45)*(.3+.75*ol); alb*=.62+.5*tw; ao*=.7+.3*tw;',
 })); let _rope: THREE.ShaderMaterial;
 
 /** Motion of everything on board that turns, slides or swings, in one draw call. See `PART` in movers.ts for the codes. */
@@ -66,7 +169,7 @@ export const MOVE_VERT = /* glsl */ `
     else { float k=ext2.z; p.x-=side*G.z*k; p.y-=(1.-k)*k*.0; } } // gun tackle
   }`;
 export type MoveU = { uGear: { value: THREE.Vector4 }; uGear2: { value: THREE.Vector4 }; uHang: { value: THREE.Vector4 }; uGun: { value: THREE.Vector4[] } };
-export const moverMat = (k: ShipKind, u: MoveU) => makeMat('base', { vhead: MOVE_GLSL + DRY_HEAD, vert: MOVE_VERT + DRY_VERT, fhead: DRY_HEAD, cut: DRY_FRAG, frag: PLANKS, uniforms: { ...u, uDim: dims[k] } as never });
+export const moverMat = (k: ShipKind, u: MoveU) => makeMat('base', { vhead: MOVE_GLSL + DRY_HEAD + WEAR_VHEAD, vert: MOVE_VERT + WEAR_VERT + DRY_VERT, fhead: DRY_HEAD + SHIP_HEAD, cut: DRY_FRAG, frag: AGED + BEND, uniforms: { ...u, ...dims[k] } as never });
 
 /** Flags and streamers: several waves run along the cloth. `ext` = pole x, y, z and which mast's yard it hangs on (-1 = none); `ext2` = along (m), across (m), length (m), weight. */
 export const flagMat = (u: Record<string, { value: unknown }>, ghost: boolean) => makeMat('base', {
@@ -80,7 +183,7 @@ export const flagMat = (u: Record<string, { value: unknown }>, ghost: boolean) =
     float o=A*(sin(a1)*.62+sin(a2)*.26+sin(a3)*.5); float dn_=A*(cos(a1)*w1*.62+cos(a2)*w1*1.9*.26+cos(a3)*w1*.55*.5);
     float lift=sin(a3+.9)*A*.35; float drop=s*fr*(1.-str)*(.55+wg*.3); float back=1.-.28*(1.-str)*fr;
     p=pole+vec3(dir.x*s*back+nrm.x*o,h+lift-drop,dir.y*s*back+nrm.y*o); n=normalize(vec3(nrm.x-dir.x*dn_,.25*cos(a2)*gr,nrm.y-dir.y*dn_)); vFl=vec4(fr,h,wg,s); }`,
-  fhead: 'varying vec4 vFl; uniform sampler2D uEmb;', frag: 'em=vec3(0.); if(vFl.z>.9){ float e=texture2D(uEmb,clamp(vec2(vFl.w-1.12,vFl.y)/1.05+.5,0.,1.)).r; alb=mix(alb,vec3(.9,.82,.64),e*.95); alb*=1.-.35*(1.-smoothstep(.0,.03,abs(abs(vFl.y)-.6))); }', cut: ghost ? '{ float h=texture2D(uNoise,vFl.xy*vec2(.5,.33)+.2).g; if(h<.3+.28*vFl.x*vFl.x) discard; }' : '',
+  fhead: 'varying vec4 vFl; uniform sampler2D uEmb; uniform vec4 uSeed;', frag: 'em=vec3(0.); { float a=texture2D(uNoise,vFl.wy*.37+uSeed.xy).g,l=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,l*vec3(1.15,1.,.8),.22)*(.5+.75*a)*(1.-.3*vFl.x); alb*=1.-.25*smoothstep(.03,.0,abs(fract(vFl.w*1.6)-.5)*.6); } if(vFl.z>.9){ float e=texture2D(uEmb,clamp(vec2(vFl.w-1.12,vFl.y)/1.05+.5,0.,1.)).r; alb=mix(alb,vec3(.66,.57,.42),e*(.45+.55*smoothstep(.38,.48,texture2D(uNoise,vFl.wy*.9).g))); alb*=1.-.35*(1.-smoothstep(.0,.03,abs(abs(vFl.y)-.6))); }', cut: `{ float h=texture2D(uNoise,vec2(vFl.w*.31,vFl.y*.9)+uSeed.zw).g,q=texture2D(uNoise,vec2(vFl.w*.12,vFl.y*1.7+uSeed.x*9.)).g; if(h<${ghost ? '.34+.24' : '.27+.15'}*vFl.x*vFl.x||vFl.x>.99-.55*max(q-.4,0.)) discard; }`,
 });
 
 /** Water that has come into the hold. */

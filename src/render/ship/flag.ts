@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Forge, V } from './forge';
 import { makeMat } from '../materials';
-import { yardTip } from './rig';
+import { mastAt, yardTip } from './rig';
 import type { Yard } from './kit';
 import type { Paint } from '../shipModel';
 
@@ -13,7 +13,7 @@ const DARKS = [0x26242c, 0x3a1f24, 0x1e2c33, 0x33271f], STREAMERS = [0x8f3326, 0
 export function colours(y: Yard, p: Paint) {
   const { s, rich, seed } = y, g = new Forge(2), X = rich ? 20 : 7; g.mat('cloth'); void p;
   const strip = (pole: V, yard: number, len: number, h0: number, h1: number, tail: number, hex: number, kind: number, ny = 4) => { g.color(hex); g.sheet(X, ny, (i, j, o) => { const t = i / X, h = (h0 + (h1 - h0) * t) * (j / ny - 0.5), cut = tail * (1 - Math.abs(j / ny - 0.5) * 2); g.x4 = [pole[0], pole[1], pole[2], yard]; g.y4 = [t * (len - cut), h, len, kind]; o[0] = pole[0] + t * len; o[1] = pole[1] + h; o[2] = pole[2]; o[3] = t * len; o[4] = h; }); };
-  const main = DARKS[Math.floor(seed[0] * 3.999)], k = Math.floor(seed[1] * 3.999); s.masts.forEach((m, i) => { const last = i === s.masts.length - 1; if (last) strip([0, m.h + STAFF - 0.78, m.z + 0.17], -1, 3.3, 1.55, 1.35, 0.9, main, 1, rich ? 6 : 4); else strip([0, m.h + STAFF - 0.35, m.z + 0.17], -1, 4.2, 0.5, 0.14, 0, STREAMERS[k], 0.6); const w = m.w * (0.4 + 0.19 * Math.sin(Math.PI * 0.12)); strip([w + 0.1, yardTip(m), m.z - 0.3], m.z, 2.9 - i * 0.6, 0.3, 0.1, 0, STREAMERS[(k + 1 + i) % 4], 0.5); }); return g.done();
+  const main = DARKS[Math.floor(seed[0] * 3.999)], k = Math.floor(seed[1] * 3.999); s.masts.forEach((m, i) => { const last = i === s.masts.length - 1, zt = mastAt(s, i, m.h) + 0.17, yy = yardTip(m), zy = mastAt(s, i, yy) - m.z; if (last) strip([0, m.h + STAFF - 0.78, zt], -1, 3.3, 1.55, 1.35, 0.9, main, 1, rich ? 6 : 4); else strip([0, m.h + STAFF - 0.35, zt], -1, 4.2, 0.5, 0.14, 0, STREAMERS[k], 0.6); strip([m.w * (0.4 + 0.19 * Math.sin(Math.PI * 0.12)) + 0.1, yy, m.z - 0.3 + zy], m.z + zy, 2.9 - i * 0.6, 0.3, 0.1, 0, STREAMERS[(k + 1 + i) % 4], 0.5); }); return g.done(false);
 }
 /** Cloth that has seen weather: it flies like a flag, but it hangs heavier, its end is in rags, there are holes, a patch and bleached folds. */
 export const ragMat = (u: Record<string, { value: unknown }>, ghost: boolean) => makeMat('base', {

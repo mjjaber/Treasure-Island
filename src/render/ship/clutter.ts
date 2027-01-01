@@ -4,6 +4,7 @@ import { at, bucket } from './deck';
 import { smoothLine } from './hull';
 import { coil, CREAM, crate, DARK, flake, IRON, OAK, PINE, rope, ROPE, Yard } from './kit';
 import { moving } from './movers';
+import { lean, mastAt } from './rig';
 import { board, plank, SIGN_Z } from './papers';
 import { aboard, axe, BONE, bottle, broom, candle, cask, chain, charm, chest, CLOTHS, coins, crabpot, cutlass, fish, flank, floats, GLASS, grapnel, harpoon, mesh, oddLamp, orb, parrot, powder, RUST, shot, skull, starfish, stitches, tankard, wall, wash } from './props';
 
@@ -32,7 +33,7 @@ function repairs(y: Yard) {
 }
 /** The mast broke once. It was mended with battens and a lot of rope. */
 function splint(y: Yard) {
-  const { s, g, rich, feats } = y, r = y.roll(2), M = s.masts[F2(y) && r() < 0.5 ? 1 : 0], y0 = s.deckY + 2.75 + r() * 0.5, L = 1.5, R = 0.2; if (feats[0] > 1 && M === s.masts[0]) return; g.color(0xb9854e).mat('wood'); for (let i = 0; i < (rich ? 7 : 5); i++) { const a = (i / (rich ? 7 : 5)) * 6.283 + 0.3; g.color(BOARDS[(i * 3 + Math.floor(y.seed[3] * 7)) % 7]).push(Math.sin(a) * R, y0 + L / 2 + ((i * 5) % 3) * 0.06, M.z + Math.cos(a) * R, a).box(0, 0, 0, 0.13, L, 0.05, 0.014).pop(); } g.color(ROPE).mat('cloth'); for (const t of [0.14, 0.5, 0.86]) { const P: [number, number][] = []; const n = rich ? 5 : 1; for (let i = 0; i <= n * 2; i++) P.push([R + 0.03 + (i % 2) * 0.022, (i / (n * 2)) * 0.2]); g.push(0, y0 + t * L - 0.1, M.z).lathe(P, rich ? 9 : 6).pop(); }
+  const { s, g, rich, feats } = y, r = y.roll(2), mi = F2(y) && r() < 0.5 ? 1 : 0, M = s.masts[mi], y0 = s.deckY + 2.75 + r() * 0.5, L = 1.5, R = 0.2; if (feats[0] > 1 && M === s.masts[0]) return; g.push(0, y0, mastAt(s, mi, y0), 0, Math.atan(lean(s, mi))); g.color(0xb9854e).mat('wood'); for (let i = 0; i < (rich ? 7 : 5); i++) { const a = (i / (rich ? 7 : 5)) * 6.283 + 0.3; g.color(BOARDS[(i * 3 + Math.floor(y.seed[3] * 7)) % 7]).push(Math.sin(a) * R, L / 2 + ((i * 5) % 3) * 0.06, Math.cos(a) * R, a).box(0, 0, 0, 0.13, L, 0.05, 0.014).pop(); } g.color(ROPE).mat('cloth'); for (const t of [0.14, 0.5, 0.86]) { const P: [number, number][] = []; const n = rich ? 5 : 1; for (let i = 0; i <= n * 2; i++) P.push([R + 0.03 + (i % 2) * 0.022, (i / (n * 2)) * 0.2]); g.push(0, t * L - 0.1, 0).lathe(P, rich ? 9 : 6).pop(); } g.pop();
 }
 const F2 = (y: Yard) => y.s.masts.length > 1;
 /** Frame of the name board: rope moulding and two rusty bolts. */

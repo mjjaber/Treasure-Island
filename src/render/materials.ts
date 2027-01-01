@@ -3,7 +3,7 @@ import { MAP_HALF, heightMap, MAP_N } from '../world/world';
 import { giants, NG, NW, OPEN_N, openMap, sea, SEA_GLSL, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
 import { TIDE_GLSL } from './shore';
-import { SAIL_ALB, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
+import { SAIL_ALB, SAIL_CUT, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
 
 /** Uniforms shared by every material; updated once per frame. */
 /** Stands in for the ground cover picture until that has been painted. */
@@ -25,6 +25,8 @@ export const G = {
   uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
   uFlash: { value: 0 },
+  /** What makes one ship's wear differ from another's: four numbers 0..1. Ships set it before they are drawn. */
+  uSeed: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.8) },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
   uCloud: { value: new THREE.Vector4(0, 0, 0.45, 0) },
   /** Surface textures, see surf.ts: R brightness, G height, BA normal */
@@ -253,6 +255,7 @@ ${kind === 'sail' ? SAIL_FHEAD : ''}
 ${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
 ${o.fhead ?? ''}
 void main(){
+  ${kind === 'sail' ? SAIL_CUT : ''}
   ${o.cut ?? ''}
   #ifdef SHADOW
   gl_FragColor=vec4(1.); return;

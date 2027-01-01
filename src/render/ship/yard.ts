@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { Forge, Shape, V } from './forge';
 import { Form } from './form';
 import type { Yard } from './kit';
-import { hull } from './hull';
+import { ends, hull } from './hull';
 import { decks, gear, spar } from './deck';
 import { hangings, machines } from './movers';
-import { garland, jibs, rigging, sail } from './rig';
+import { garland, jibs, lean, rigging, sail } from './rig';
 import { cabin, dusk, holdShell, holdThings } from './hold';
 import { clutter, mended, wares } from './clutter';
 import { below } from './below';
@@ -41,10 +41,10 @@ function tidy<T>(store: Store<T>, keep: number, drop?: (t: T) => void) { const i
 const plans: Store<Plan> = new Map(), planKey = (q: Make, rich: boolean) => `${q.kind}${q.ghost ? 9 : q.prow}${rich ? 'r' : 'l'}${q.luck.n}.${steps(q.luck.feats).join('.')}`;
 /** The steps of building one ship. */
 export function draw(q: Make, rich: boolean): Job<Plan> {
-  const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge(), o: null as never }; y.o = rich ? y.i : y.g; if (!rich) for (const k of PARTS) y[k].coarse = true;
+  const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge(), o: null as never }; y.o = rich ? y.i : y.g; for (const k of PARTS) y[k].drowned = q.ghost; if (!rich) for (const k of PARTS) y[k].coarse = true;
   const j: Job<Plan> = { steps: [], n: 0 }, out = { cut: { g: [], m: [], i: [] } } as unknown as Plan, add = (f: () => void, ...ends: ('g' | 'm' | 'i')[]) => j.steps.push(() => { f(); for (const k of ends) out.cut[k].push(y[k].ni / 3); }), all = (L: (() => void)[], ...ends: ('g' | 'm' | 'i')[]) => L.forEach((f, i) => add(f, ...(i === L.length - 1 ? ends : [])));
   add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => { holdThings(y); dusk(y); }, 'i', 'm');
-  add(() => hull(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
+  add(() => hull(y)); add(() => ends(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
   add(() => gear(y), 'g'); add(() => machines(y)); all(clutter(y), 'g', 'm');
   for (const k of PARTS) add(() => { out[k] = y[k].done(); }); add(() => { j.out = out; }); return j;
 }
@@ -70,6 +70,6 @@ export function fit(q: Make, p: Paint, rich: boolean, now: boolean): Fit | undef
 /** Sails of every mast, then the headsails, then the flags. */
 function sew(q: Make, p: Paint, rich: boolean): Job<THREE.BufferGeometry[]> {
   const s = SHIPS[q.kind], F = new Form(s), y = { F, s, rich, ghost: q.ghost, seed: q.luck.seed } as Yard, c = slots(p, q.ghost), out: THREE.BufferGeometry[] = [], j: Job<THREE.BufferGeometry[]> = { steps: [], n: 0 };
-  for (const m of s.masts) j.steps.push(() => { const z = Math.min(s.zq + 0.6, m.z + 5), e = F.inner(z, F.rail(z)), to: V = [e.x, F.rail(z) + 0.05, z - (m.z - 0.32)]; out.push(sail(m, p, rich, to, q.ghost).paint(c)); });
+  for (const [i, m] of s.masts.entries()) j.steps.push(() => { const z = Math.min(s.zq + 0.6, m.z + 5), e = F.inner(z, F.rail(z)), to: V = [e.x, F.rail(z) + 0.05, z - (m.z - 0.32)]; out.push(sail(m, p, rich, to, q.ghost, lean(s, i)).paint(c)); });
   j.steps.push(() => { out.push(jibs(y, p).paint(c), colours(y, p).paint(c)); j.out = out; }); return j;
 }

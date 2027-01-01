@@ -5,6 +5,7 @@ import { at, bowsprit } from './deck';
 import { smoothLine, taper } from './hull';
 import { IRON, ROPE, TAR, rope, Yard } from './kit';
 import { moving } from './movers';
+import { mastAt } from './rig';
 import { BONE, RUST } from './props';
 
 /**
@@ -24,7 +25,7 @@ function krakenArms(y: Yard, k: number) {
   { const r0 = (0.13 + 0.03 * k) * big, T = 3.1, [P, O] = wind(at(B.heel, B.tip, 0.36), at(B.heel, B.tip, 0.9), T, (t) => lerp(0.17, 0.11, t) + lerp(r0, 0.05, t) * 0.8 + Math.max(0, t - 0.86) * 1.6, rich ? 32 : 16, 2.2); arm(g, P, (i) => O[i], r0, 0.035, seg, rich); // the cut end is bound with rope
     const a = P[0], b = P[1]; g.color(ROPE).mat('cloth').tube([[a[0] * 1.25, a[1], a[2] + 0.1], at(a, b, 0.5)], r0 * 1.1, seg + 1); if (rich) g.color(TAR).tube([at(a, b, 0.9), at(a, b, 1.3)], r0 * 1.12, seg + 1); }
   // then round the mast, above everybody's head
-  if (k > 1) { const M = s.masts[0], y0 = s.deckY + 2.9, y1 = M.h * 0.7, r0 = (k > 2 ? 0.17 : 0.13) * big, [P, O] = wind([0, y0, M.z], [0, y1, M.z], k > 2 ? 4.2 : 3, (t) => 0.2 + lerp(r0, 0.04, t) * 0.7 + Math.max(0, t - 0.9) * 2, rich ? 36 : 16, 0.6); arm(g, P, (i) => O[i], r0, 0.035, seg, rich); g.color(ROPE).mat('cloth').push(0, y0 + 0.16, M.z).lathe([[0.36, 0], [0.42 + r0 * 0.5, 0.05], [0.42 + r0 * 0.5, 0.14], [0.36, 0.2]], rich ? 10 : 6).pop(); }
+  if (k > 1) { const M = s.masts[0], y0 = s.deckY + 2.9, y1 = M.h * 0.7, r0 = (k > 2 ? 0.17 : 0.13) * big, [P, O] = wind([0, y0, mastAt(s, 0, y0)], [0, y1, mastAt(s, 0, y1)], k > 2 ? 4.2 : 3, (t) => 0.2 + lerp(r0, 0.04, t) * 0.7 + Math.max(0, t - 0.9) * 2, rich ? 36 : 16, 0.6); arm(g, P, (i) => O[i], r0, 0.035, seg, rich); g.color(ROPE).mat('cloth').push(0, y0 + 0.16, mastAt(s, 0, y0 + 0.2)).lathe([[0.36, 0], [0.42 + r0 * 0.5, 0.05], [0.42 + r0 * 0.5, 0.14], [0.36, 0.2]], rich ? 10 : 6).pop(); }
   // and one nailed along the side, like a hunter's prize
   if (k > 2) for (const sd of [-1, 1]) { const g = y.o; const H = y.F.H, P: V[] = [], O: V[] = [], n = rich ? 18 : 9; for (let i = 0; i <= n; i++) { const t = i / n, z = lerp(-H * 0.8, -H * 0.42, t), yy = y.F.sheer(z) + 0.28 + 0.13 * Math.sin(t * 15), p = y.F.side(z, yy); P.push([(p.x + 0.14) * sd, yy, p.z]); O.push([sd, 0.1, 0]); } arm(g, P, (i) => O[i], 0.15 * big, 0.04, seg, rich); }
 }
@@ -46,7 +47,7 @@ function lanterns(y: Yard, n: number) {
 }
 /** A hoist of little flags beside the mast, one for each ship sent down. */
 function tally(y: Yard, n: number) {
-  const { F, s, m, rich } = y, M = s.masts[s.masts.length - 1], z = M.z + (F.big ? 1.9 : 1.25), p = F.side(z, F.rail(z)), a: V = [0.5, M.h * 0.74, M.z + 0.5], b: V = [p.x - 0.05, F.rail(z) + 0.05, p.z]; rope(y, a, b, 0.014, 0, ROPE); if (rich) m.color(IRON).mat('metal').tube([a, [0.1, a[1], M.z + 0.1]], 0.03, 5);
+  const { F, s, m, rich } = y, M = s.masts[s.masts.length - 1], z = M.z + (F.big ? 1.9 : 1.25), p = F.side(z, F.rail(z)), zm = mastAt(s, s.masts.length - 1, M.h * 0.74), a: V = [0.5, M.h * 0.74, zm + 0.5], b: V = [p.x - 0.05, F.rail(z) + 0.05, p.z]; rope(y, a, b, 0.014, 0, ROPE); if (rich) m.color(IRON).mat('metal').tube([a, [0.1, a[1], zm + 0.1]], 0.03, 5);
   for (let i = 0; i < n; i++) { const q = at(b, a, 0.2 + i * (F.big ? 0.05 : 0.055)), C = [0xb23a2c, 0xe3d3ac, 0x2e2c34, 0xd39a35][(i * 3 + Math.floor(y.seed[2] * 4)) % 4], w = 0.44, h = 0.3; m.push(q[0], q[1], q[2], 0.5); moving(y, 'cloth', [0, 0, 0], [0.9, i * 0.9, 0.15], () => { for (const f of [false, true]) { m.color(C).mat('cloth').sheet(rich ? 3 : 1, 1, (e, j, o) => { const u = e / (rich ? 3 : 1); o[0] = u * w + 0.01; o[1] = (j - 0.5) * h * (1 - u * 0.92) - u * 0.1; o[2] = 0.05 * Math.sin(u * 5 + i); o[3] = o[0]; o[4] = o[1]; }, { flip: f }); } }); m.pop(); }
 }
 /** What a fight leaves on the planks: gouges, lifted splinters, and sometimes the ball itself. Local +x looks away from the ship, z along the planks. */
