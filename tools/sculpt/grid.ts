@@ -27,6 +27,8 @@ function frame(q: Piece, u: number, v: number) { const P = q.at(u, v), d = (a: n
 
 export async function bakeGrid(p: Part, log: (s: string) => void): Promise<Baked> {
   const t0 = Date.now(), G = p.grid!, P: number[] = [], N: number[] = [], UV: number[] = [], ao: number[] = [], bind: number[] = [], sway: number[] = [], L: number[][] = [[], [], []], at: number[] = [], near = p.near ?? [], dark = near.length ? (x: number, y: number, z: number) => { let d = 1e9; for (const g of near) d = Math.min(d, g(x, y, z)); return d; } : null;
+  // a picture is baked on the sheet it was made for; if that sheet shows only a part of it, on the first one that shows it all
+  G.pics.forEach((c, k) => { if (G.pieces[c.of].uv) { const all = G.pieces.findIndex((q) => q.pic === k && !q.uv); if (all >= 0) c.of = all; else log(`${p.name}: no sheet shows all of picture ${k}`); } });
   const size = G.pics.map((c) => [c.w, c.h]), tris: { own: number[]; also: number[] }[] = G.pics.map(() => ({ own: [], also: [] })); let count = 0;
   G.pieces.forEach((q, k) => {
     at.push(P.length / 3); const base = P.length / 3, [w, h] = size[q.pic], [s0, t0, s1, t1] = q.uv ?? [0, 0, 1, 1];
