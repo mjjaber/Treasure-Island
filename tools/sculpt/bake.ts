@@ -4,7 +4,7 @@ import { Flat, Patch, unwrap } from './unwrap';
 import { V3, clamp, cross, unit } from './kit';
 
 /** A finished part before it is put on a page. Normals are kept in the modelling pose; pack.ts turns them for the final layout. */
-export interface Baked { name: string; flat: Flat; lod: [Uint32Array, Uint32Array, Uint32Array]; ao: Float32Array; /** per patch: w*h*8 numbers: normal xyz (signed), fine hollows, gloss, b, c, d, shade  (9) and cover */ tex: Int8Array[]; cover: Uint8Array[]; }
+export interface Baked { name: string; flat: Flat; /** near, mid, far and, if the part has one, the close mesh */ lod: Uint32Array[]; ao: Float32Array; /** per patch: w*h*8 numbers: normal xyz (signed), fine hollows, gloss, b, c, d, shade  (9) and cover */ tex: Int8Array[]; cover: Uint8Array[]; }
 export const CH = 9;
 
 /** How much sky a corner sees: rays over the half ball, marched through the field. Returns 0..1. */
@@ -14,10 +14,11 @@ function open(f: (x: number, y: number, z: number) => number, p: V3, n: V3, far:
 export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
   const t0 = Date.now(), f = field(p), near = p.near ?? [], all = near.length ? (x: number, y: number, z: number) => { let d = f(x, y, z); for (const g of near) d = Math.min(d, g(x, y, z)); return d; } : f, say = (s: string) => log(`${p.name}: ${s} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   const dense = crumbs(skin(p.hull ?? f, p.lo, p.hi, p.cell, p.keep), p.loose); say(`${dense.I.length / 3} dense triangles`);
-  // simplify in two steps: the first is cheap and only removes what nobody can see
-  let m: Mesh = compact({ ...dense, I: await simplify(dense, Math.max(p.tris[0] * 6, 30000), p.focus) }).m; m = compact({ ...m, I: await simplify(m, p.tris[0], p.focus) }).m; m.N = roundNormals(m); settle(m, p.hull ?? f); m.N = roundNormals(m);
+  // simplify in two steps: the first is cheap and only removes what nobody can see. All lighter meshes use corners of the finest one.
+  const finest = p.close ?? p.tris[0];
+  let m: Mesh = compact({ ...dense, I: await simplify(dense, Math.max(finest * 6, 30000), p.focus) }).m; m = compact({ ...m, I: await simplify(m, finest, p.focus) }).m; m.N = roundNormals(m); settle(m, p.hull ?? f); m.N = roundNormals(m);
   const flat = p.texel ? unwrap(m, p.charts, p.texel) : { P: m.P, N: m.N, I: m.I, UV: new Float32Array((m.P.length / 3) * 2), patches: [] as Patch[] }; say(`${flat.I.length / 3} triangles in ${flat.patches.length} pieces, ${p.texel ? stretched(flat, p.texel).toFixed(1) : 0}% of it too small in the picture`);
-  const uv = Float32Array.from(flat.UV, (v) => v / (p.texel || 1) / 8), L: Mesh = { P: flat.P, N: flat.N, I: flat.I }, mid = await simplify(L, p.tris[1], p.focus, uv), far = await simplify({ ...L, I: mid }, p.tris[2], undefined, uv, true);
+  const uv = Float32Array.from(flat.UV, (v) => v / (p.texel || 1) / 8), L: Mesh = { P: flat.P, N: flat.N, I: flat.I }, near0 = p.close ? await simplify(L, p.tris[0], p.focus, uv) : flat.I, mid = await simplify({ ...L, I: near0 }, p.tris[1], p.focus, uv), far = await simplify({ ...L, I: mid }, p.tris[2], undefined, uv, true);
   const nv = flat.P.length / 3, ao = new Float32Array(nv), seen = new Map<string, number>(), at = (v: number): V3 => [flat.P[v * 3], flat.P[v * 3 + 1], flat.P[v * 3 + 2]], nn = (v: number): V3 => [flat.N[v * 3], flat.N[v * 3 + 1], flat.N[v * 3 + 2]]; for (let v = 0; v < nv; v++) { const q = at(v), k = q.join(); let a = seen.get(k); if (a === undefined) { const out = near.filter((g) => g(...q) > 0.1); /* a corner inside another garment would be black, and darken what shows beside it */ a = open(out.length === near.length ? all : (x, y, z) => { let d = f(x, y, z); for (const g of out) d = Math.min(d, g(x, y, z)); return d; }, q, nn(v), 14); seen.set(k, a); } ao[v] = a; } say('corners shaded');
   const tex: Int8Array[] = [], cover: Uint8Array[] = [], H = p.depth ?? 0.5, o = blank(), S = p.fine ?? 1, e = 0.5 / (p.texel || 1), N: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
   for (const t of flat.patches) {
@@ -30,7 +31,7 @@ export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
           let hol = 1; for (const r of [0.12, 0.3, 0.7]) hol *= 1 - 0.38 * clamp(1 - f(q[0] + N[0] * r, q[1] + N[1] * r, q[2] + N[2] * r) / r, 0, 1); o.edge = edgeAt(f, q[0], q[1], q[2], N); o.deep = clamp((1 - hol) * 1.6, 0, 1); paintAt(p, q[0], q[1], q[2], N, o); acc[0] += N[0]; acc[1] += N[1]; acc[2] += N[2]; acc[3] += hol; acc[4] += o.gloss; acc[5] += o.b; acc[6] += o.c; acc[7] += o.d; acc[8] += o.shade * 0.5; }
         const k = 1 / (S * S), nl = Math.hypot(acc[0], acc[1], acc[2]) || 1; for (let c2 = 0; c2 < 3; c2++) D[i * CH + c2] = Math.round((acc[c2] / nl) * 127); for (let c2 = 3; c2 < CH; c2++) D[i * CH + c2] = Math.round(clamp(acc[c2] * k, 0, 1) * 254 - 127); } }
     tex.push(D); cover.push(C); } say(`${cover.reduce((s, c) => s + c.reduce((a, b) => a + (b ? 1 : 0), 0), 0)} texels baked`);
-  return { name: p.name, flat, lod: [flat.I, mid, far], ao, tex, cover };
+  return { name: p.name, flat, lod: p.close ? [near0, mid, far, flat.I] : [near0, mid, far], ao, tex, cover };
 }
 /** Share of the surface (in %) that got less than a third of the texels per cm it was meant to have: more than about 2% shows as smears. */
 function stretched(F: Flat, texel: number) { let all = 0, bad = 0; for (let t = 0; t < F.I.length; t += 3) { const v = [F.I[t], F.I[t + 1], F.I[t + 2]], p = (k: number, c: number) => F.P[v[k] * 3 + c] - F.P[v[0] * 3 + c], u = (k: number, c: number) => F.UV[v[k] * 2 + c] - F.UV[v[0] * 2 + c], a = Math.hypot(...cross([p(1, 0), p(1, 1), p(1, 2)], [p(2, 0), p(2, 1), p(2, 2)])), b = Math.abs(u(1, 0) * u(2, 1) - u(1, 1) * u(2, 0)); all += a; if (b < a * texel * texel * 0.03) bad += a; } return (bad / (all || 1)) * 100; }

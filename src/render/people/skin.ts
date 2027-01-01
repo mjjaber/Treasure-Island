@@ -7,11 +7,11 @@ import { PAGES } from './pages';
  * each corner names four colours of the wearer's palette, and the paint page says how much of each is at a pixel.
  * Every palette colour also carries what it is made of (see FEEL).
  */
-export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow'] as const;
+export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow', 'vest', 'vest2', 'rope', 'stocking', 'ink'] as const;
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], waxed: [0.3, 0, 0.25, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
 
@@ -73,9 +73,9 @@ const FRAG = /* glsl */ `
     alb*=vC.rgb;
     #endif
   }
-  if(!gl_FrontFacing){ n=-gn; gn=-gn; ao*=.3; red=0.; feel=vec4(.05,0.,.3,0.); } /* the inside of a cuff, an armhole or a collar: a dark lining, so that no gap ever shows the sky */ }`;
+  if(!gl_FrontFacing){ n=-gn; gn=-gn; red=0.; feel=vec4(.05,0.,.3,0.); if(sl.y==${SLOT.lining}){ alb=uPal[${SLOT.lining}].rgb*(.55+.45*ao); ao=.35+.4*vIn.z; } else ao*=.3; } /* the inside of a coat is its lining; the inside of a cuff or an armhole is dark, so that no gap ever shows the sky */ }`;
 const FLAT = /* glsl */ `
-  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } alb*=sqrt(base)*(gl_FrontFacing?1.:.5); }`;
+  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } if(!gl_FrontFacing&&sl.y==${SLOT.lining}&&vIn.y<.5) base=uPal[${SLOT.lining}].rgb*.6; else if(!gl_FrontFacing) base*=.25; alb*=sqrt(base); }`;
 
 /** Uniforms of one person: palette, and the face (smile -1..1, brows -1 angry .. 1 worried). */
 export interface Skin { uPal: { value: THREE.Vector4[] }; uMat: { value: THREE.Vector4[] }; uFace: { value: THREE.Vector4 }; }

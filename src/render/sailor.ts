@@ -5,7 +5,7 @@ import { sat, smooth, TAU } from '../core/math';
 
 /** Colours of the Look options. Also used for the swatches in the wardrobe. */
 export const SKINS = [0xf2c8a0, 0xd9a070, 0xb07848, 0x80502f, 0x5a3824, 0xe8b08c];
-export const COATS = [0x2f7f86, 0xc0503c, 0x6a4a8c, 0xd99a36, 0x3f6a48, 0x34406c, 0xa8456c, 0x7a5a40];
+export const COATS = [0x2f7f86, 0xc0503c, 0x6a4a8c, 0xd99a36, 0x3f6a48, 0x34406c, 0xa8456c, 0x7a5a40, 0xc9922e, 0x47608c, 0xe6dcc4, 0x93513a, 0x5d7180, 0x2b2c38];
 export const HAIRS = [0x3a2a24, 0x7a4a2c, 0xc8803c, 0xe8d8b0, 0x8a8a90, 0xb0402c];
 /** [skin, coat, hair, hat, beard, build] */
 export type Look = [number, number, number, number, number, number];
@@ -27,6 +27,13 @@ export const OUTFITS: Outfit[] = [
   { cut: 'coat', main: COATS[5], lining: 0xb8402f, trim: 0xe8b84c, under: 0xeadfc6, shirt: 0xf6efe0, stripe: '', pants: 0xd8ccb0, sash: 0, scarf: 0, boots: 0x3c3030 },
   { cut: 'jacket', main: COATS[6], lining: 0x5a2a44, trim: 0xf0d8a8, under: 0, shirt: 0xf4ece0, stripe: '', pants: 0x44566a, sash: 0x4a3a6c, scarf: 0, boots: 0x5a3c34 },
   { cut: 'vest', main: COATS[7], lining: 0x4a3626, trim: 0xb88a50, under: 0, shirt: 0xf0e6d0, stripe: 'red', pants: 0x4a6464, sash: 0, scarf: 0x2f8f8a, boots: 0x5c402c },
+  // from here on: what they are made of is in people/outfits.ts
+  { cut: 'coat', main: COATS[8], lining: 0x6a5a3c, trim: 0x8a6a34, under: 0x5a5a52, shirt: 0xe4dac6, stripe: 'navy', pants: 0x4c5058, sash: 0, scarf: 0, boots: 0x3e342c },
+  { cut: 'vest', main: COATS[9], lining: 0x34405c, trim: 0xe6dcc4, under: 0, shirt: 0xe9dfca, stripe: 'navy', pants: 0x8a7350, sash: 0, scarf: 0, boots: 0x6a452e },
+  { cut: 'vest', main: COATS[10], lining: 0xb8ab90, trim: 0xc8a45a, under: 0, shirt: 0xefe5cf, stripe: '', pants: 0x4b3a34, sash: 0, scarf: 0, boots: 0x54382a },
+  { cut: 'vest', main: 0x3c5a58, lining: 0x2c4442, trim: 0xc8a45a, under: 0, shirt: 0xf0e6d2, stripe: '', pants: COATS[11], sash: 0xd0a050, scarf: 0, boots: 0x4e3628 },
+  { cut: 'jacket', main: COATS[12], lining: 0x7a6a50, trim: 0xd8cdb0, under: 0, shirt: 0xe8dec8, stripe: 'red', pants: 0x6a5a48, sash: 0, scarf: 0xb8523c, boots: 0x3c2e28 },
+  { cut: 'coat', main: COATS[13], lining: 0x9c2c34, trim: 0xb9bcc4, under: 0x7c3038, shirt: 0xf2ecdf, stripe: '', pants: 0x3c3a40, sash: 0, scarf: 0, boots: 0x2e2826 },
 ];
 
 /** Smooth curve through [y, value...] rows. */
@@ -36,7 +43,7 @@ const BODY = [[0.8, 0.07, 0.07, 0.01], [0.835, 0.128, 0.102, 0.009], [0.88, 0.15
 export const HEAD: V3 = [0, 1.58, 0];
 
 export function sailor(l: Look, role: Role = ''): Figure {
-  const n = (v: number, m: number) => ((v % m) + m) % m, build = n(l[5], 3), fat = [0, 1, -0.45][build], sx = 0.2 + fat * 0.014;
+  const n = (v: number, m: number) => ((v % m) + m) % m, fat = [0, 1, -0.45, 0.3, -0.2][n(l[5], 5)], sx = 0.2 + fat * 0.014;
   const hat = n(l[3], 7), style = [0, 1, 2, 1, 0, 2][n(l[2], 6)], j = joints({ sho: [sx, 1.322, 0.01], elb: [sx, 1.06, 0.01], wri: [sx, 0.83, 0.01], knu: [sx, 0.737, 0.01], plume: hat === 4 ? [0.11, 1.8, 0.06] : hat === 1 ? [0.06, 1.62, 0.17] : hat === 6 ? [0, 1.86, -0.02] : hat === 2 ? [0, 1.8, 0.05] : [0, 1.6, 0.17] });
   const chin = n(l[4], 4) === 3; if (!chin) j.beard = [0, 1.35, -0.1];
   return { near: () => model(l, role, 0.82, fat, sx).build(true), far: () => model(l, role, 0.55, fat, sx).build(true), j, beardOn: chin ? 'jaw' : 'chest', plumeUp: hat === 2 || hat === 4 || hat === 6 };
@@ -44,7 +51,7 @@ export function sailor(l: Look, role: Role = ''): Figure {
 
 function model(l: Look, role: Role, q: number, fat: number, sx: number) {
   const g = new Sculpt(q), n = (v: number, m: number) => ((v % m) + m) % m, near = q > 0.7;
-  const o: Outfit = { ...OUTFITS[n(l[1], 8)] }, skin = SKINS[n(l[0], 6)], hair = HAIRS[n(l[2], 6)];
+  const o: Outfit = { ...OUTFITS[n(l[1], OUTFITS.length)] }, skin = SKINS[n(l[0], 6)], hair = HAIRS[n(l[2], 6)];
   if (role === 'shipwright' || role === 'keeper') { o.cut = 'vest'; o.scarf ||= 0; }
   const A: Ctx = { g, near, o, skin, hair, hat: n(l[3], 7), beard: n(l[4], 4), style: [0, 1, 2, 1, 0, 2][n(l[2], 6)], face: n(l[0] * 2 + l[2] + l[5], 3), fat, sx, role };
   // painted shade: under the chin, between the legs, under the arms and the coat

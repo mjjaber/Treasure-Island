@@ -16,6 +16,7 @@ export interface Part {
   /** texels per cm */ texel: number; charts: Chart[]; /** colours: names of the palette in src/render/people/skin.ts */ slots: string[];
   /** where triangles matter more (1 = normal) */ focus?: Sdf; /** cut openings: false = no skin here */ keep?: (x: number, y: number, z: number) => boolean; /** loose pieces smaller than this share of the whole are thrown away (0.004 if not given; lower it for buttons) */ loose?: number;
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
+  /** the same for your own arms, where every finger bends: bones of AB in src/render/arms.ts, right side */ own?: (x: number, y: number, z: number) => [number, number, number];
   /** sculpted once for +X, used for both sides with the same texture */ mirror?: boolean;
   /** smile and brow shapes: move a point, in cm */ morphs?: ((x: number, y: number, z: number) => V3)[];
   /** which way strands run, for hair: light then lies across them as a band */ grain?: (x: number, y: number, z: number) => V3;

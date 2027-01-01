@@ -1,7 +1,7 @@
 import { add, bell, bump, curve, drape, egg, fbm, lines, mul, noise, rod, sat, Sdf, smax, smin, smooth, unit, V3, cross, sub, dot, specks } from '../kit';
 import type { Part } from '../part';
 import { around, flat, sixWays } from '../unwrap';
-import { B } from '../../../src/render/bones';
+import { AB, B } from '../../../src/render/bones';
 import { armBind, J, limb, sided } from '../body';
 
 /** Places on the hand: u towards the palm (which faces the body), v down from the wrist, w forward (thumb side). */
@@ -62,6 +62,14 @@ const ink = (x: number, y: number, z: number) => { if (x < X - 1.5) return 0; co
   let m = Math.min(seg(0, 2.3, 0, -2.7), seg(-1.15, 1.35, 1.15, 1.35), Math.abs(Math.hypot(u, v - 2.95) - 0.6)); const r = Math.hypot(u, v + 0.3); if (v < -0.9) m = Math.min(m, Math.abs(r - 2.35)); m = Math.min(m, seg(-2.25, -0.9, -2.75, -1.6), seg(-2.25, -0.9, -1.5, -1.35), seg(2.25, -0.9, 2.75, -1.6), seg(2.25, -0.9, 1.5, -1.35)); /* a rope around the shank */ if (Math.abs(v) < 2.2) m = Math.min(m, Math.abs(u - 0.75 * Math.sin(v * 1.7)) + 0.06);
   if (Math.abs(u) < 3.1) for (const w of [-4.0, -4.9]) m = Math.min(m, Math.abs(v - w - 0.28 * Math.abs(Math.sin(u * 1.9 + w))) + 0.05); return line(m) * (0.75 + 0.25 * noise(x * 2, y * 2, z * 2)); };
 
+/** Bones of your own arms: the forearm, then every finger with a pair of its own. */
+const OWN = [[AB.index, AB.indexTip], [AB.fing, AB.tip], [AB.ring, AB.ringTip], [AB.little, AB.littleTip]], ownArm = (y: number): V3 => (y > 91.5 ? [AB.upper, AB.fore, smooth(119, 106.5, y)] : [AB.fore, AB.hand, smooth(91.5, 85.2, y)]);
+const along = (q: Finger, j: number, x: number, y: number, z: number) => { const c = q.joints[j], d = unit(sub(q.joints[j + 1], q.joints[j - 1])); return (x - c[0]) * d[0] + (y - c[1]) * d[1] + (z - c[2]) * d[2]; };
+const ownBind = (x: number, y: number, z: number): V3 => {
+  const v = J.wri[1] - y; if (v < 0.9) return ownArm(y); const t = thumb.f(x, y, z), rest = Math.min(palm(x, y, z), fingers(x, y, z)), near = smooth(1.1, -0.5, t - rest);
+  if (near > 0 && v < 11) { const P = thumbP, d = sub(P[1], P[0]), k = ((x - P[0][0]) * d[0] + (y - P[0][1]) * d[1] + (z - P[0][2]) * d[2]) / dot(d, d), tip = smooth(-0.9, 0.9, along(thumb, 2, x, y, z)); if (tip > 0 && t < rest) return [AB.thumb, AB.thumbTip, tip]; if (t < rest || v < 7.3) return v < 2.6 ? ownArm(y) : [AB.hand, AB.thumb, near * smooth(0.15, 0.95, k)]; }
+  if (v < 7.3) return ownArm(y); let n = 0, m = 9; F.forEach((q, i) => { const e = q.f(x, y, z); if (e < m) { m = e; n = i; } }); const tip = smooth(-0.85, 0.85, along(F[n], 1, x, y, z)); return tip > 0 ? [OWN[n][0], OWN[n][1], tip] : [AB.hand, OWN[n][0], smooth(7.3, 9.4, v)];
+};
 /** Forearm, hand and fingers, half closed. */
 export function hand(): Part {
   const cut = (y: number) => y > 90;
@@ -71,7 +79,7 @@ export function hand(): Part {
       /* hard skin where rope runs: under the fingers and along the thumb */ const hard = bell(Math.hypot(q[1] - 8.2, (q[2] % 2.1) * 0.0), 0.9) * smooth(0.6, 1.3, q[0]); o.gloss = 0.3 + 0.25 * hard; o.shade = (0.84 + 0.2 * (fl - 0.3)) * (1 - 0.5 * o.deep) * (1 + 0.12 * hard); r -= 0.25 * hard; if (y < 82 && nl < 0.05) { const tip = nailDir(x, y, z); o.d = 0.22 + 0.3 * smooth(0.55, 0.75, tip) + 0.12 * smooth(-0.5, -0.75, tip); r = 0.34; o.gloss = 0.75; o.shade = 1.02 * (1 - 0.55 * smooth(-0.14, 0.0, nl)) * (1 - 0.35 * smooth(0.8, 0.98, tip) /* dirt under the edge */); } else if (nl < 0.35) o.shade *= 1 - 0.18 * smooth(0.35, 0.1, nl);
       const hairy = smooth(88, 99, y) * smooth(-0.6, 0.6, (x - X) / 3) * smooth(0.58, 0.75, noise(x * 7 + y, y * 2.2, z * 7)); o.shade *= 1 - 0.16 * hairy; o.c = y > 88 && y < 104 ? 0.85 * ink(x, y, z) : 0; o.b = sat(r) * (1 - o.c - o.d * 0.5); } }],
     bind: (x, y, z) => { if (y > 86) return armBind(x, y); const v = J.wri[1] - y, t = thumb.f(x, y, z) < fingers(x, y, z) || v < 6.9, w = t ? 0 : smooth(7.3, 9.6, v); return v < 3 ? armBind(x, y) : [B.handR, B.fingR, w]; },
-    focus: (_x, y) => (y < 86 ? 1.3 : 0.8), under: { 'sleeve.roll': (_x, y) => 103.6 - y, 'sleeve.jersey': (_x, y) => 97.5 - y, 'sleeve.full': (_x, y) => 86 - y, 'sleeve.coat': (_x, y) => 89.5 - y, 'sleeve.oil': (_x, y) => 88 - y, 'sleeve.jacket': (_x, y) => 87.6 - y },
+    own: ownBind, focus: (_x, y) => (y < 86 ? 1.3 : 0.8), under: { 'sleeve.roll': (_x, y) => 103.6 - y, 'sleeve.jersey': (_x, y) => 97.5 - y, 'sleeve.full': (_x, y) => 86 - y, 'sleeve.coat': (_x, y) => 89.5 - y, 'sleeve.oil': (_x, y) => 88 - y, 'sleeve.jacket': (_x, y) => 87.6 - y },
     charts: [around([X, 100, Z], 3.5, 270, { where: (_x, y) => cut(y), scale: 0.68 }), flat([1, 0, 0], [0, 1, 0], { where: (_x, y) => !cut(y), bias: 0.15, scale: 1.15 }), flat([-1, 0, 0], [0, 1, 0], { where: (_x, y) => !cut(y), bias: 0.15, scale: 0.85 }), ...sixWays({ where: (_x, y) => !cut(y), scale: 0.9 })] };
 }
 
@@ -80,10 +88,12 @@ const ringOn = (f: Finger, t: number, r: number): ((x: number, y: number, z: num
 const mix3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 /** Right hand (+X): a signet ring and a plain one. Left hand: one with a stone, and three turns of cord with beads around the wrist. */
 const R1 = ringOn(F[2], 0.42, 1.0), R2 = ringOn(F[0], 0.44, 1.02), R3 = ringOn(F[1], 0.42, 1.06), band = (q: [number, number, number], w: number, top: number) => Math.hypot(Math.max(0, Math.abs(q[1]) - w - top * bell(q[2], 0.7)), q[0] - 0.04 - 0.16 * top * bell(q[2], 0.7)) - 0.13 - 0.1 * top * bell(q[2], 0.6);
+/** An oval plate with a groove around its edge. */
+const signet = (q: [number, number, number]) => smax((Math.hypot(q[2] / 0.6, q[1] / 0.52) - 1) * 0.5, Math.abs(q[0] - 0.2) - 0.13, 0.07) + 0.05 * bump(Math.hypot(q[2] / 0.42, q[1] / 0.36) - 1, 0.14) * (q[0] > 0.2 ? 1 : 0);
 const wristR = handBase, cord = (x: number, y: number, z: number, h: number, t: number) => { const a = Math.atan2(z - Z, x - X), v = y - h - 0.25 * Math.sin(a + h), c = wristR(x, y, z); return Math.hypot(v, c - 0.14) - t + 0.05 * Math.sin(a * 22 + v * 9); };
 const beads: Sdf = (() => { const P: V3[] = []; for (let i = 0; i < 15; i++) { const a = -1.5 + (i / 14) * 3.0, h = 86.5 + 0.25 * Math.sin(a + 86.5); let r = 6; for (let k = 0; k < 60; k++) { const d = wristR(X + Math.cos(a) * r, h, Z + Math.sin(a) * r); if (d < 0.01) break; r -= d * 0.8; } P.push([X + Math.cos(a) * (r + 0.2), h, Z + Math.sin(a) * (r + 0.2)]); } return (x, y, z) => { let d = 9; if (Math.abs(y - 86.5) > 2) return 9; for (const p of P) d = Math.min(d, Math.hypot(x - p[0], (y - p[1]) * 0.9, z - p[2]) - 0.42); return d; }; })();
 const cuffBand: Sdf = (x, y, z) => { const c = wristR(x, y, z), a = Math.atan2(z - Z, x - X), v = y - 88.4; return smax(Math.abs(c - 0.1 - 0.05 * Math.sin(a * 9 + v * 3)) - 0.17, Math.abs(v) - 1.5, 0.15) + 0.07 * bump(Math.abs(v) - 1.1, 0.15); };
-export function trinkets(): Part { const metalR: Sdf = (x, y, z) => (y > 82 ? 9 : Math.min(band(R1(x, y, z), 0.22, 0.42), band(R2(x, y, z), 0.12, 0))), metalL: Sdf = (X0, y, z) => (y > 82 ? 9 : band(R3(-X0, y, z), 0.15, 0.3)), stone: Sdf = (X0, y, z) => { if (y > 82) return 9; const q = R3(-X0, y, z); return Math.hypot(q[1], q[2] > 5 ? 9 : q[2], (q[0] - 0.2) * 1.3) - 0.38; }; return {
+export function trinkets(): Part { const metalR: Sdf = (x, y, z) => (y > 82 ? 9 : Math.min(band(R1(x, y, z), 0.14, 0), signet(R1(x, y, z)), band(R2(x, y, z), 0.12, 0))), metalL: Sdf = (X0, y, z) => (y > 82 ? 9 : band(R3(-X0, y, z), 0.15, 0.3)), stone: Sdf = (X0, y, z) => { if (y > 82) return 9; const q = R3(-X0, y, z); return Math.hypot(q[1], q[2] > 5 ? 9 : q[2], (q[0] - 0.2) * 1.3) - 0.38; }; return {
   name: 'trinkets', depth: 0.3, lo: [-26, 68, -6], hi: [26, 93, 8], cell: 0.085, close: 900, tris: [420, 170, 12], texel: 7, fine: 2, slots: ['metal', 'leather', 'sash', 'thread'], near: [(x, y, z) => handSkin(Math.abs(x), y, z)], loose: 0.0005,
   layers: [{ f: (x, y, z) => (x > 0 ? metalR(x, y, z) : metalL(x, y, z)), paint: (o) => { o.shade = (0.85 + 0.4 * o.edge) * (1 - 0.6 * o.deep); o.gloss = 0.8; } }, { f: (x, y, z) => (x < 0 ? stone(x, y, z) : 9), paint: (o) => { o.c = 1; o.gloss = 1; } }, { f: (x, y, z) => (x > 0 ? cuffBand(x, y, z) : Math.min(cord(-x, y, z, 88.0, 0.24), cord(-x, y, z, 89.0, 0.2))), paint: (o, x, y, z) => { if (x > 0) { o.b = 1; o.shade = (0.8 + 0.4 * fbm(x, y, z, 3)) * (1 + 0.5 * o.edge) * (1 - 0.5 * o.deep); o.gloss = 0.4; } else { o.d = 1; o.shade = (0.7 + 0.4 * noise(x * 4, y * 4, z * 4)) * (1 - 0.5 * o.deep); } } }, { f: (x, y, z) => (x < 0 ? beads(-x, y, z) : 9), paint: (o, x, y, z) => { const k = noise(Math.atan2(z - Z, -x - X) * 2.2, 3, 7); o.c = k > 0.55 ? 1 : 0; o.b = k > 0.55 ? 0 : 1; o.shade = k > 0.55 ? 1 : 1.8; o.gloss = 0.6; } }],
-  keep: (x, y, z) => handSkin(Math.abs(x), y, z) > -0.04, bind: sided((x, y) => (y > 82 ? armBind(x, y) : [B.handR, B.fingR, 0.94])), charts: [flat([1, 0, 0]), flat([-1, 0, 0]), flat([0, 0, -1]), flat([0, 0, 1]), ...sixWays({ scale: 0.7 })] }; }
+  keep: (x, y, z) => handSkin(Math.abs(x), y, z) > -0.04, bind: sided((x, y) => (y > 82 ? armBind(x, y) : [B.handR, B.fingR, 0.94])), own: (x, y, z) => (y > 82 ? ownArm(y) : x < 0 ? [AB.hand, AB.fing, 0.97] : z < Z - 1 ? [AB.hand, AB.index, 0.97] : [AB.hand, AB.ring, 0.97]), charts: [flat([1, 0, 0]), flat([-1, 0, 0]), flat([0, 0, -1]), flat([0, 0, 1]), ...sixWays({ scale: 0.7 })] }; }

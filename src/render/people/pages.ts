@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MAGIC, PartData, readBlock } from './format';
+import coatsUrl from './coats.bin?url';
 import sailorUrl from './sailor.bin?url';
+import wearUrl from './wear.bin?url';
 
 /**
  * Loads baked people and keeps their texture pages.
@@ -8,9 +10,11 @@ import sailorUrl from './sailor.bin?url';
  * All sets share two texture arrays (relief and paint, one layer per page), so a head from one set, a hat from another and
  * boots from a third are still drawn in one go. Files are only fetched when somebody needs them, after the first screen.
  */
-const FILES: Record<string, string> = { sailor: sailorUrl };
+const FILES: Record<string, string> = { sailor: sailorUrl, wear: wearUrl, coats: coatsUrl };
 export type SetName = keyof typeof FILES;
-interface Loaded { base: number; pages: number; parts: Map<string, PartData>; pictures: Blob[]; }
+/** Every file there is (for the studio). */
+export const ALL: SetName[] = Object.keys(FILES);
+interface Loaded { base: number; pages: number; parts: Map<string, PartData>; pictures: Blob[]; /** its pages are painted */ done?: boolean; }
 const sets = new Map<string, Loaded>(), asked = new Map<string, Promise<void>>(), waiting = new Set<() => void>(); let pages = 0;
 /** Shared uniforms: relief (normal x, y, hollows, gloss) and paint (shares of colours 2, 3, 4, shade). */
 export const PAGES = { uRelief: { value: null as THREE.Texture | null }, uPaint: { value: null as THREE.Texture | null } };
@@ -20,7 +24,9 @@ let gl: THREE.WebGLRenderer | null = null, size = 1024, aniso = 4, dirty = 0; co
 export function setPages(r: THREE.WebGLRenderer, tier: number) { const s = tier >= 2 ? 1024 : tier === 1 ? 512 : 0, first = !gl; gl = r; aniso = tier >= 2 ? 4 : 1; if (s === size && !first) return; size = s; if (pages) void compose(); }
 /** Asks for a set; `then` runs once it can be drawn (at once if it is there already). */
 export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); setTimeout(() => { asked.delete(name); if (waiting.size) want(name); }, 15000); /* no network: everybody stays a stand-in, and we ask again later */ })); }
-export const ready = (name: SetName) => sets.has(name) && !!PAGES.uPaint.value;
+export const ready = (name: SetName) => !!sets.get(name)?.done;
+/** Asks for several sets; `then` may run a few times before all of them are there, so it has to check `ready` itself. */
+export function wantAll(names: SetName[], then: () => void) { const left = names.filter((n) => !ready(n)); if (!left.length) then(); for (const n of left) want(n, then); }
 /** Forget a wish from `want`. */
 export const unwant = (then: () => void) => waiting.delete(then);
 /** A part and the page it is painted on. */
@@ -42,5 +48,5 @@ async function compose() {
   const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: null } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU=position.xy*.25+.25; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 vU; uniform sampler2D uT; void main(){ gl_FragColor=vec4(texture2D(uT,vU).r,texture2D(uT,vU+vec2(.5,0.)).r,texture2D(uT,vU+vec2(0.,.5)).r,texture2D(uT,vU+.5).r); }' });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const q = new THREE.Mesh(g, m); q.frustumCulled = false; const sc = new THREE.Scene(), cam = new THREE.Camera(), old = r.getRenderTarget(), auto = r.autoClear; sc.add(q); r.autoClear = false; px.sort((a, b) => a.k - b.k);
   px.forEach((p, i) => { const t = new THREE.Texture(p.im as never); t.format = THREE.RedFormat; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; m.uniforms.uT.value = t; const o = out[p.k]!; o.texture.generateMipmaps = i === px.length - 1 || px[i + 1].k !== p.k; r.setRenderTarget(o, p.page); r.render(sc, cam); t.dispose(); p.im.close(); });
-  r.setRenderTarget(old); r.autoClear = auto; g.dispose(); m.dispose(); for (const o of targets.splice(0)) o.dispose(); for (const o of out) if (o) targets.push(o); PAGES.uRelief.value = out[0]?.texture ?? out[1]!.texture; PAGES.uPaint.value = out[1]!.texture; const go = [...waiting]; waiting.clear(); for (const f of go) f();
+  r.setRenderTarget(old); r.autoClear = auto; g.dispose(); m.dispose(); for (const o of targets.splice(0)) o.dispose(); for (const o of out) if (o) targets.push(o); PAGES.uRelief.value = out[0]?.texture ?? out[1]!.texture; PAGES.uPaint.value = out[1]!.texture; for (const s of list) s.done = true; const go = [...waiting]; waiting.clear(); for (const f of go) f();
 }
