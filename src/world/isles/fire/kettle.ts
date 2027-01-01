@@ -43,7 +43,7 @@ function shape(x: number, z: number, h: number): number {
   // the hall of the forge, and the yard in front of it
   const [fr, ff] = into(FORGE.x, FORGE.z, FORGE.yaw, x, z), q = inBox(fr, ff - FORGE.l / 2, FORGE.w, FORGE.l / 2); if (q < 2.4 && ff > -1) h = mix(FORGE.y, h, sm(0, 2.2, q)); const yard = inBox(fr, ff + 7.5, FORGE.w + 1.5, 8); if (yard < 9 && ff <= 1) h = mix(FORGE.y, h, sm(0, 9, yard));
   const cell = inBox(fr - VAULT.r + 1, ff - VAULT.f, 3.4, 2); if (cell < 2) h = mix(FORGE.y, h, sm(0, 1.8, cell));
-  for (const [cx, cz, cr, cy] of TEA) { const e = Math.hypot(x - cx, z - cz); if (e < cr + 4) h = mix(cy, h, sm(cr, cr + 2.6, e)); }
+  for (const [cx, cz, cr, cy] of TEA) { const e = Math.hypot(x - cx, z - cz); if (e < cr + 4) h = h < cy ? mix(cy, h, sm(cr - 1.4, cr + 0.9, e)) : mix(cy, h, sm(cr, cr + 2.6, e)); }
   return h;
 }
 
@@ -122,7 +122,7 @@ function build(i: Island, t: Tools) {
   t.sight('kettle', 'The Kettle', 'Round walls, warm floor, no draughts. Somebody has been living in here.', i.x, i.z, 5.5, POT.floor); t.spot({ x: i.x - 1, z: i.z + 1.2, y: POT.floor, r: 1.9, label: 'Taste the soup', icon: 'use', deed: 'kettlesoup' }); put(i, t, 'fire', { k: 'camp', x: i.x - 1, y: POT.floor, z: i.z + 1.2, s: 0.9 }); put(i, t, 'junk', { k: 'bedroll', x: i.x - 4.2, y: POT.floor, z: i.z - 2.6, yaw: 0.9 }); put(i, t, 'junk', { k: 'chair', x: i.x + 1.4, y: POT.floor, z: i.z + 0.6, yaw: 1.3 }); put(i, t, 'motes', { k: 'embers', x: i.x, y: LAKE.y, z: i.z, rx: 11, h: 26, n: 90, size: 0.035 });
 
   // ── warm pools ──
-  TEA.forEach(([x, z, r, y], k) => { const [a, b] = W(x, z), R = r - 1.5; put(i, t, 'pool', { x: a, z: b, y: y + 0.28, r: R, tint: k % 2 ? 0x49c6bc : 0x5ad0d6, depth: 0.8, glow: 0.35 }); t.keep(a, b, r + 1); t.zone({ k: 'heal', x: a, z: b, r: R, y0: y - 1, y1: y + 1.4, p: 7 }); for (let j = 0; j < 2; j++) put(i, t, 'steam', { x: a + Math.cos(k + j * 2.6) * R * 0.5, y: y + 0.3, z: b + Math.sin(k + j * 2.6) * R * 0.5, r: R * 0.4, h: 3.6, n: 5, dense: 0.3, seed: k * 3 + j + 1 }); });
+  TEA.forEach(([x, z, r, y], k) => { const [a, b] = W(x, z), R = r - 1.5; put(i, t, 'pool', { x: a, z: b, y: y + 0.28, r: R, tint: k % 2 ? 0x49c6bc : 0x5ad0d6, depth: 0.8, glow: 0.35 }); t.keep(a, b, r + 2.4); for (let j = 0; j < 16; j++) { const q = (j / 16) * Math.PI * 2; t.solid(box(a + Math.sin(q) * (r - 0.75), b + Math.cos(q) * (r - 0.75), y - 2, y + 0.4, (r - 0.75) * 0.2, 0.72, q)); } t.zone({ k: 'heal', x: a, z: b, r: R, y0: y - 1, y1: y + 1.4, p: 7 }); for (let j = 0; j < 2; j++) put(i, t, 'steam', { x: a + Math.cos(k + j * 2.6) * R * 0.5, y: y + 0.3, z: b + Math.sin(k + j * 2.6) * R * 0.5, r: R * 0.4, h: 3.6, n: 5, dense: 0.3, seed: k * 3 + j + 1 }); });
   { const [x, z] = W(-5, 84); t.sight('tea', 'The Tea Steps', 'Four pools, each a little cooler than the last. Aches come out like stains.', x, z, 11); t.riddle('the tea steps', i.x + 6, i.z + 84, 5); const [a, b] = W(-26.5, 91); put(i, t, 'plaque', { x: a, z: b, yaw: -1.3, s: 1.15, glow: 0xff9a3c }); t.spot({ x: a, z: b, r: 2, label: 'Read the second tablet', icon: 'read', deed: 'kettletablet', n: 1 }); const [c, d] = W(-16, 76.4); t.spot({ x: c, z: d, r: 1.8, label: 'Sit in the warm water', icon: 'use', deed: 'rest' }); t.trail([8, 104], [6, 92], [6, 80], [2, 74]); }
 
   // ── pots that jump ──
