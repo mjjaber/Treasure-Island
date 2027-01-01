@@ -2,7 +2,7 @@ import type { V } from './forge';
 import { lerp } from './form';
 import { barrel, both, BRASS, CREAM, crate, flake, IRON, OAK, ROPE, Yard } from './kit';
 import { smoothLine, taper } from './hull';
-import { hang } from './movers';
+import { hang, lamps } from './movers';
 
 /** The bare inside of the ship: lining, floor, ceiling, end walls. Always there, because it can be seen through the hatch. */
 export function holdShell(y: Yard) {
@@ -37,7 +37,7 @@ export function holdThings(y: Yard) {
   const { F, s, i: g, rich } = y, fl = s.holdY; const wallX = (z: number, yy: number) => F.lining(z, yy).x;
   // ribs and knees
   if (rich) both([g], () => { for (let z = -F.H + 3; z < F.H - 0.5; z += 1.4) { const tp = z > s.zq ? s.qdY - 0.2 : s.deckY - 0.2, pts: V[] = []; for (let i = 0; i <= 4; i++) { const yy = lerp(fl, tp, i / 4); pts.push([wallX(z, yy) - 0.035, yy, F.lining(z, yy).z]); } g.color(0x7d5636).mat('wood').tube(pts, [0.09, 0.085, 0.08, 0.085, 0.1], 4); if (z < s.hatch.z0 || z > s.hatch.z1) g.tube(smoothLine([[pts[4][0] - 0.05, tp - 0.42, z], [pts[4][0] - 0.12, tp - 0.14, z], [pts[4][0] - 0.44, tp - 0.01, z]], 2), taper(0.075, 0.05, 5), 5); } });
-  stores(y); cabin(y); forward(y);
+  stores(y); forward(y); lamps(y);
 }
 function stores(y: Yard) {
   const { s, i: g, rich } = y; for (const c of s.stations) {
@@ -47,7 +47,7 @@ function stores(y: Yard) {
   }
 }
 /** The captain's cabin under the quarterdeck: chart table before the stern windows, rug, books, treasure. */
-function cabin(y: Yard) {
+export function cabin(y: Yard) {
   const { F, s, i: g, rich, ghost } = y, fl = s.holdY, tz = s.zq + 2.5, t = 0.17, gold = () => g.color(ghost ? 0x7f9a84 : BRASS).mat('metal');
   // rug
   { const rw = 1.15, rl = 1.25, cz = tz - 0.15, P: [number, number, number][] = ghost ? [[0, 0x3d4a46, 1], [0.3, 0x46544e, 1]] : [[0, 0x8f2f2f, 1], [0.09, 0xe0b45c, 1], [0.15, 0x8f2f2f, 1], [0.34, 0x24545c, 1], [0.4, 0xe0b45c, 1], [0.45, 0xa13b34, 1]]; P.forEach(([inset, c], k) => { g.color(c).mat('cloth'); const a = rw - inset * 1.1, b = rl - inset * 1.1; g.quad([-a, fl + 0.012 + k * 0.0035, cz + b], [a, fl + 0.012 + k * 0.0035, cz + b], [a, fl + 0.012 + k * 0.0035, cz - b], [-a, fl + 0.012 + k * 0.0035, cz - b]); }); if (rich) { g.color(0xe8d4a4); for (const e of [-1, 1]) for (let k = 0; k < 17; k++) g.tube([[-rw + 0.05 + k * 0.134, fl + 0.015, cz + e * rl], [-rw + 0.05 + k * 0.134 + 0.015, fl + 0.01, cz + e * (rl + 0.1)]], 0.012, 3, { caps: false }); } }
@@ -77,11 +77,13 @@ function treasure(y: Yard) {
   if (rich) { g.color(G).mat('metal'); g.push(-0.2, 0.13, -0.5, 0, 0.2).lathe([[0.05, 0], [0.055, 0.01], [0.014, 0.03], [0.014, 0.09], [0.055, 0.13], [0.065, 0.2], [0.055, 0.2], [0.045, 0.14], [0, 0.12]], 10).pop(); g.push(0.14, 0.47, -0.04, 0.3, 0.15); g.lathe([[0.1, 0], [0.105, 0], [0.11, 0.06], [0.1, 0.06]], 12); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283; g.ball(Math.cos(a) * 0.107, 0.1, Math.sin(a) * 0.107, 0.022, 0.045, 0.022, 6); } g.pop(); for (const [a, b, c, h] of [[0.02, 0.5, 0xd8324a, -0.14], [0.45, 0.13, 0x3fc2a0, -0.2], [-0.3, 0.1, 0x5b8ce0, -0.36]] as [number, number, number, number][]) g.color(c, 0.35).mat('metal').ball(a, b, h, 0.038, 0.034, 0.038, 6); }
   g.pop();
 }
+/** Where hammock k hangs (starboard side): its ends, and a point across (0..1) and along (0..1) the cloth. */
+export const hammock = (y: Yard, k: number) => { const { F, s } = y, zA = -F.H * (F.big ? 0.62 : 0.5) + k * 2.9, zB = zA + 2.35, yy = s.deckY - 0.42, xA = F.lining(zA, yy).x - 0.16, xB = F.lining(zB, yy).x - 0.16; return { zA, zB, xA, xB, yy, pivot: [(xA + xB) / 2, yy + 0.1, (zA + zB) / 2] as V, at: (u: number, v: number): V => { const w = 0.34 * Math.pow(Math.sin(Math.PI * (0.04 + v * 0.92)), 0.5), e = u * 2 - 1; return [lerp(xA, xB, v) - 0.12 + e * w, yy - 0.16 - 0.52 * Math.sin(Math.PI * v) * (1 - 0.45 * e * e), lerp(zA + 0.3, zB - 0.3, v)]; } }; };
 /** Forward part of the hold: hammocks, sea chests, sacks, spare rope. */
 function forward(y: Yard) {
   const { F, s, i: g, m, rich, ghost } = y, fl = s.holdY, a0 = -F.H + 2.7, n = F.big ? 3 : 2;
-  both([m, g], (sd) => { for (let k = 0; k < (F.big ? 2 : 1); k++) { const zA = -F.H * (F.big ? 0.62 : 0.5) + k * 2.9, zB = zA + 2.35, yy = s.deckY - 0.42, xA = F.lining(zA, yy).x - 0.16, xB = F.lining(zB, yy).x - 0.16, C = ghost ? [0x4a5751, 0x3d4a46] : [[0xe7d8b4, 0xc9563c], [0xe7d8b4, 0x2f8f8c]][(k + (sd > 0 ? 0 : 1)) % 2]; hang(y, [((xA + xB) / 2) * sd, yy + 0.1, (zA + zB) / 2], 0.8, k + sd);
-      const S = rich ? 12 : 6, W = rich ? 6 : 3; for (let b = 0; b < (rich ? 6 : 1); b++) { const u0 = b / (rich ? 6 : 1), u1 = (b + 1) / (rich ? 6 : 1); m.color(C[b % 2]).mat('cloth'); const at = (u: number, v: number): V => { const w = 0.34 * Math.pow(Math.sin(Math.PI * (0.04 + v * 0.92)), 0.5), e = (u * 2 - 1); return [lerp(xA, xB, v) - 0.12 + e * w, yy - 0.16 - 0.52 * Math.sin(Math.PI * v) * (1 - 0.45 * e * e * 1), lerp(zA + 0.3, zB - 0.3, v)]; }; for (const f of [false, true]) m.sheet(rich ? 1 : W, S, (i, j, o) => { const q = at(lerp(u0, u1, i / (rich ? 1 : W)), j / S); o[0] = q[0]; o[1] = q[1] + (f ? 0 : -0.008); o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; }, { flip: f }); }
+  both([m, g], (sd) => { for (let k = 0; k < (F.big ? 2 : 1); k++) { const { zA, zB, xA, xB, yy, at, pivot } = hammock(y, k), C = ghost ? [0x4a5751, 0x3d4a46] : [[0xe7d8b4, 0xa8482f], [0xe7d8b4, 0x2f6f6c]][(k + (sd > 0 ? 0 : 1)) % 2]; hang(y, [pivot[0] * sd, pivot[1], pivot[2]], 0.8, k + sd);
+      const S = rich ? 12 : 6, W = rich ? 6 : 3; for (let b = 0; b < (rich ? 6 : 1); b++) { const u0 = b / (rich ? 6 : 1), u1 = (b + 1) / (rich ? 6 : 1); m.color(C[b % 2]).mat('cloth'); for (const f of [false, true]) m.sheet(rich ? 1 : W, S, (i, j, o) => { const q = at(lerp(u0, u1, i / (rich ? 1 : W)), j / S); o[0] = q[0]; o[1] = q[1] + (f ? 0 : -0.008); o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; }, { flip: f }); }
       m.color(ROPE).mat('cloth'); for (const [z, x, e] of [[zA, xA, 0.3], [zB, xB, -0.3]] as [number, number, number][]) for (const q of rich ? [-0.1, 0, 0.1] : [0]) m.tube([[x, yy + 0.12, z], [x - 0.12 + q, yy - 0.18, z + e]], 0.01, 3, { caps: false }); m.color(0xfff4dc).push(lerp(xA, xB, 0.24) - 0.12, yy - 0.42, lerp(zA, zB, 0.3), 0, -0.35).box(0, 0, 0, 0.38, 0.12, 0.26, 0.06).pop(); m.x4 = [0, 0, 0, 0]; }
     // sea chests and barrels along the sides, clear of the breaches' planks
     for (let k = 0; k < n; k++) { const z = -F.H * 0.56 + 1.1 + k * 2.5, x = F.lining(z, fl + 0.25).x - 0.34; if (z > s.hatch.z0 - 0.3) break; g.push(x, fl, z, sd > 0 ? 0.06 : -0.06); g.color([0x7a4a2c, 0x3f5f66, 0x8a5632][(k + (sd > 0 ? 0 : 1)) % 3]).mat('wood').box(0, 0.19, 0, 0.44, 0.34, 0.78, 0.025).box(0, 0.4, 0, 0.47, 0.11, 0.82, 0.045); g.color(IRON).mat('metal'); if (rich) for (const q of [-0.26, 0.26]) g.box(0, 0.24, q, 0.49, 0.46, 0.05, 0.01); g.color(BRASS).box(-0.235, 0.34, 0, 0.02, 0.1, 0.09, 0.006); g.pop(); } });
