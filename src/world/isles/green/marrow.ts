@@ -15,7 +15,7 @@ export const BACK: Line = [[72, 25, 1.9], [63, 22.6, 1.9], [54, 19.2, 1.9], [45,
 export const spineAt = (d: number): { x: number; z: number; h: number; dx: number; dz: number } => { for (let k = 1; k < BACK.length; k++) { const a = BACK[k - 1], b = BACK[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= L || k === BACK.length - 1) { const t = Math.min(1, d / L); return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), h: lerp(a[2], b[2], t), dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L }; } d -= L; } return { x: 0, z: 0, h: 0, dx: 1, dz: 0 }; };
 /** A rib: its foot and the way out (away from the backbone), half the width of the chest there, height, thickness, what is missing at its tip. */
 export interface Rib { foot: P3; out: [number, number]; back: [number, number]; w: number; h: number; r: number; cut: number; seed: number; n: number; side: number }
-const RIBS: [number, number, number, number, number, number][] = [[11, 4.6, 9.5, 0.52, 0, 0], [16.5, 6.1, 13.6, 0.62, 0, 0.5], [22, 7.3, 16.6, 0.72, 0, 0], [27.5, 8, 18.6, 0.8, 0, 0], [33, 8.2, 19.4, 0.82, 0.12, 0], [38.5, 7.9, 18.4, 0.78, 0, 0], [44, 7, 15.8, 0.7, 0.42, 0], [49, 5.9, 12.6, 0.6, 0, 0.9], [53.5, 4.6, 9, 0.48, 0, 0.2]];
+const RIBS: [number, number, number, number, number, number][] = [[11, 4.6, 10.5, 0.52, 0, 0], [16.5, 6.1, 15.6, 0.64, 0, 0.5], [22, 7.3, 20, 0.76, 0, 0], [27.5, 8, 23, 0.86, 0, 0], [33, 8.2, 24.2, 0.9, 0.12, 0], [38.5, 7.9, 22.6, 0.84, 0, 0], [44, 7, 19, 0.74, 0.42, 0], [49, 5.9, 14.4, 0.62, 0, 0.9], [53.5, 4.6, 10, 0.5, 0, 0.2]];
 /** All ribs, in world metres: [south side, north side] of every pair. */
 export const ribs = (i: Island): Rib[] => RIBS.flatMap(([d, w, h, r, cn, cs], n) => [-1, 1].map((side): Rib => { const q = spineAt(d), out: [number, number] = [-q.dz * side, q.dx * side], x = i.x + q.x + out[0] * w, z = i.z + q.z + out[1] * w, k = 0.94 + 0.1 * noise2(n * 3.1, side * 5, 2); return { foot: [x, i.height(x, z), z], out, back: [q.dx, q.dz], w, h: h * k, r, cut: side < 0 ? cn : cs, seed: n * 2 + (side > 0 ? 1 : 0), n, side }; }).filter((p) => p.cut < 0.85));
 /** A point on a rib at u (0 = in the sand, 1 = tip) and its thickness there: out and up like the stave of a barrel, then in over your head. */
@@ -55,12 +55,14 @@ export const MARROW: Isle = {
   woods: { palms: 78, trees: 88, giants: 4, kinds: [['tree', 4], ['palm', 2], ['palmB', 2]], lush: 1.25, tropic: 0.85, high: 99 },
   mood: { haze: 1.05, fog: [0xd9dccb, 0.24], fogNight: [0x1d3b46, 0.42], sun: 0xfff3da, sky: 0xe2eef2, calls: [['gull', 7], ['bonesong', 4], ['chirp', 6], ['rattle', 2.4], ['warble', 3]], callsNight: [['bonesong', 8], ['drip', 3], ['owl', 1.4], ['rattle', 2], ['frog', 4]] },
   shape(x, z, h) {
-    if (h < 0.6) return h; const c = smooth(1, 5, h), n = noise2(x * 0.032 + 9, z * 0.032 + 3, 31), m = noise2(x * 0.1, z * 0.1, 6), d = Math.hypot(x + 37, z + 9); let y = 5 + 5.6 * n + 1.3 * m;
+    // the bank the skull lies on: its chin is in the sand, not over it
+    const sx = x - SKULL.x, sz = z - SKULL.z, sc = Math.cos(SKULL.yaw), ss = Math.sin(SKULL.yaw), bank = lerp(Math.min(h, 1.75), 1.75, smooth(1.62, 0.98, Math.hypot((sx * sc - sz * ss) / 8.2, (-sx * ss - sz * sc - 2) / 13.6)));
+    if (h < 0.6) return Math.max(h, bank); const c = smooth(1, 5, h), n = noise2(x * 0.032 + 9, z * 0.032 + 3, 31), m = noise2(x * 0.1, z * 0.1, 6), d = Math.hypot(x + 37, z + 9); let y = 5 + 5.6 * n + 1.3 * m;
     y = Math.max(y, 27 * (1 - smooth(5, 47, d)) + 2 + 2.4 * m * smooth(4, 12, d)); { const q = Math.hypot(x - COVE.x, z - COVE.z); y += 6.5 * smooth(9, 14, q) * smooth(27, 15, q); } y = lerp(h, y, c);
     // the bay with the bones in it: sand as far as the pond
     { const e = Math.hypot((x - 60) / 45, (z - 14) / 31), q = Math.hypot((x - 57) / 15, (z - 50) / 11), k = smooth(1.32, 0.94, Math.min(e, q)), s = 1.95 + 0.35 * (noise2(x * 0.09, z * 0.09, 14) - 0.5); y = lerp(y, h < 2.2 ? Math.min(h, s) : s, k); }
     y = level(x, z, y, -15, 8, 5.5, 13.2, 3.4); y = road(x, z, y, BACK.slice(8), 2, 5); y = level(x, z, y, -35, -5, 4, 28, 5); { const e = Math.hypot(x - 10.5, z + 1.6); if (e < 13) y = Math.min(y, lerp(0.5, 2, smooth(6.5, 11, e))); else y = lerp(2, y, smooth(12.5, 17, e)); }
-    y = road(x, z, y, [[14, 11, 2], [6, 22, 2], [-3, 34.5, 1.95]], 2, 5); y = level(x, z, y, COVE.x, COVE.z, 8.2, COVE.y, 4.5); y = carve(x, z, y, LEG, 1.5, 2.2); y = level(x, z, y, 14, -57, 6, 7.4, 7); { const e = Math.hypot(x - 68, z + 46); y = lerp(1.5 + 0.5 * m, y, smooth(9, 15, e)); } return y;
+    y = road(x, z, y, [[14, 11, 2], [6, 22, 2], [-3, 34.5, 1.95]], 2, 5); y = level(x, z, y, COVE.x, COVE.z, 8.2, COVE.y, 4.5); y = carve(x, z, y, LEG, 1.5, 2.2); y = level(x, z, y, 14, -57, 6, 7.4, 7); { const e = Math.hypot(x - 68, z + 46); y = lerp(1.5 + 0.5 * m, y, smooth(9, 15, e)); } return Math.max(y, bank);
   },
   build(i, t) {
     const X = i.x, Z = i.z, H = (x: number, z: number) => i.height(X + x, Z + z), w = (p: P3): P3 => [X + p[0], p[1], Z + p[2]];
