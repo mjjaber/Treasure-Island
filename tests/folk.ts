@@ -3,6 +3,10 @@ import { LOOT } from '../src/render/items';
 import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
 import { deeps } from '../src/world/deep';
+import * as THREE from 'three';
+import { room } from '../src/player/chase';
+import { toWorld } from '../src/sim/shipmath';
+import { spec } from '../src/sim/types';
 import { clearWay, FOLK, folkHomes } from '../src/world/folk';
 import { ground, islands } from '../src/world/world';
 import { ground } from '../src/world/world';
@@ -21,4 +25,7 @@ export function folkTests({ ok, test, mk, run }: Kit) {
     FOLK.forEach((f, v) => { const { s, p, m } = meet(v); const q = deeps().filter((k) => k.k !== 'hoard' && clearWay(m.x, m.z, k.x, k.z) && Math.hypot(k.x - m.x, k.z - m.z) > 6).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(p, { x: m.x + 2, y: m.y - 0.9, z: m.z }); s.act(1, ['folk', m.id, 'lead', q.id]); ok(m.st === 'lead', `${f.name} sets off`); let wait = 0, far = 0; const e = run(s, 120, () => { s.mobs = s.mobs.filter((k) => k.type === 'f'); const d = Math.hypot(m.x - p.x, m.z - p.z); far = Math.max(far, d); if (wait++ > 240 && d > 4) { p.x += ((m.x - p.x) / d) * (4 / 30); p.z += ((m.z - p.z) / d) * (4 / 30); p.y = Math.max(ground(p.x, p.z) + 0.3, -6); } return m.st === 'show'; }); ok(m.st === 'show', `${f.name} arrives (${m.st}, ${Math.hypot(m.x - q.x, m.z - q.z).toFixed(0)} m left)`); ok(far < 30, `${f.name} waits, ${far.toFixed(0)} m`); ok(Math.hypot(m.x - q.x, m.z - q.z) < 4, 'at the treasure'); void e; });
   });
   test('drifters do not stand inside one another', () => { const { s, p } = mk(); const i = islands.find((q) => q.type === 'jungle')!, d = i.digs[0]; Object.assign(p, { space: 0, x: d.x, y: d.y ?? 3, z: d.z }); p.y = ground(d.x, d.z); for (let k = 0; k < 5; k++) s.mob('d', d.x + 9 + (k % 2) * 0.1, d.z + 0.1 * k, 0, { y: ground(d.x + 9, d.z), home: { x: d.x, z: d.z, r: 12 } } as never); run(s, 7, () => { p.hp = 100; p.y = ground(p.x, p.z); }); const L = s.mobs.filter((m) => m.type === 'd'); ok(L.length >= 4, `${L.length} drifters`); let near = 9; for (const a of L) for (const b of L) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z)); ok(near > 0.62, `closest two are ${near.toFixed(2)} m apart`); ok(L.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < 3), 'they still come for you'); });
+  test('the third-person camera stays out of walls, masts and decks', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q), m = sp.masts[0], at = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => { const o = toWorld(q, x, y, z), e = toWorld(q, x + dx, y + dy, z + dz).sub(o).normalize(); return room(o, e, 3.6, q); };
+    ok(at(0, sp.deckY + 1.6, m.z + 1.5, 0, 0, -1) < 1.3, `${kind}: mast`); ok(at(1.2, sp.deckY + 1.6, sp.capZ, 0, -0.9, 0.3) < 1.8, `${kind}: deck`); ok(at(0.8, sp.holdY + 1.5, 0, 1, 0, 0) + 0.8 < (sp.B / 2) * 0.85, `${kind}: hold`); ok(at(1.1, sp.deckY + 1.9, sp.capZ + 0.5, 1, 0.15, 0) === 3.6, `${kind}: over the rail`); }
+    const i = islands.find((k) => k.type === 'jungle')!; let low = 9; for (let a = 0; a < 6.28; a += 0.5) for (const r of [0.3, 0.6]) { const x = i.x + Math.cos(a) * i.r * r, z = i.z + Math.sin(a) * i.r * r, o = new THREE.Vector3(x, ground(x, z) + 1.6, z), d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize(), k = room(o, d, 3.6, null); low = Math.min(low, o.y + d.y * k - ground(o.x + d.x * k, o.z + d.z * k)); } ok(low > 0.2, `over the ground by ${low.toFixed(2)} m`); });
 }
