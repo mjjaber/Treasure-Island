@@ -3,13 +3,13 @@ import type { Ctx, Scenery } from './ctx';
 import type { Tier } from './quality';
 import { fbm, noise2 } from '../core/rng';
 import { lerp, smooth } from '../core/math';
-import { ground, islandAt, seabed } from '../world/world';
+import { cyl, ground, islandAt, reefSolids, seabed, Solid } from '../world/world';
 import { DIVES } from '../world/layout';
 import { CLS, reefMats, reefU } from './reefmat';
 import { coralGeo, FAR, FarShape, grassGeo, kelpGeo, RockKind, RockModel, rockModel, Species } from './coral';
 import { garden, meadow, plan, Plan, Plant, rise, TILE, Weed } from './reefplan';
 import { ReefLight } from './reeflight';
-import { diveGrowth, diveVents, prepareDives } from './dives';
+import { diveGrowth, diveSolids, diveVents, prepareDives } from './dives';
 
 /** How far things reach, per quality level: near models, small things, everything (metres), cross-fade, share of plants, floor cells per tile, triangles that near models may use. */
 const REACH = [
@@ -30,7 +30,7 @@ const ROOM: Partial<Record<Key, number>> = { grass: 1100, kelp: 90, fKelp: 320, 
 interface Batch { mesh: THREE.InstancedMesh; m: Float32Array; c: Float32Array; n: number; cap: number; /** stands in for near models in the shadow pass */ shade?: Batch; }
 /** Instances of one kind in one tile: matrix (16) and colour code (3) each. */
 interface Pack { k: Key; m: Float32Array; c: Float32Array; n: number; }
-interface TileT { x: number; z: number; id: number; packs: Pack[]; floor: THREE.Mesh | null; plan: Plan | null; age: number; grown: boolean; job: Generator<void, void> | null; y0: number; y1: number; }
+interface TileT { x: number; z: number; id: number; packs: Pack[]; floor: THREE.Mesh | null; plan: Plan | null; age: number; grown: boolean; job: Generator<void, void> | null; y0: number; y1: number; /** what a diver bumps into */ solid: Solid[]; }
 
 const models = new Map<RockKind, RockModel>();
 const model = (k: RockKind) => { let m = models.get(k); if (!m) models.set(k, (m = rockModel(k, 3 + ROCKS.indexOf(k)))); return m; };
@@ -78,7 +78,7 @@ export class Reef implements Scenery {
   /** Keep the tiles around the camera built: a slice of work every frame, closest first. */
   private stream(c: Ctx, reach: number, under: boolean) {
     const { cam } = c, a = Math.floor(cam.x / TILE), b = Math.floor(cam.z / TILE), n = Math.ceil(reach / TILE); let best: TileT | null = null, bd = 1e9, hole = false;
-    if (reach > 0) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const id = (a + i + 500) * 1000 + b + j + 500, x = (a + i) * TILE, z = (b + j) * TILE, d = Math.hypot(x + TILE / 2 - cam.x, z + TILE / 2 - cam.z); if (d > reach) continue; let t = this.tiles.get(id); if (!t) { t = { x, z, id, packs: [], floor: null, plan: null, age: 0, grown: false, job: null, y0: 0, y1: 0 }; t.job = this.build(t, a + i, b + j, d); this.tiles.set(id, t); } if (t.job && d < bd) { bd = d; best = t; } if (t.job && d < 30) hole = true; }
+    if (reach > 0) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const id = (a + i + 500) * 1000 + b + j + 500, x = (a + i) * TILE, z = (b + j) * TILE, d = Math.hypot(x + TILE / 2 - cam.x, z + TILE / 2 - cam.z); if (d > reach) continue; let t = this.tiles.get(id); if (!t) { t = { x, z, id, packs: [], floor: null, plan: null, age: 0, grown: false, job: null, y0: 0, y1: 0, solid: [] }; t.job = this.build(t, a + i, b + j, d); this.tiles.set(id, t); } if (t.job && d < bd) { bd = d; best = t; } if (t.job && d < 30) hole = true; }
     // normally about a tenth of a frame; more right after a jump, when nothing is there yet
     if (best?.job) { const t0 = performance.now(), ms = hole && under ? Math.max(6, c.dt * 300) : Math.min(8, Math.max(1, c.dt * 90)); while (performance.now() - t0 < ms) if (best.job.next().done) { best.job = null; this.dirty = true; break; } }
     const keep = reach > 0 ? reach + TILE * 1.2 : 130; for (const [k, t] of this.tiles) if (Math.hypot(t.x + TILE / 2 - cam.x, t.z + TILE / 2 - cam.z) > keep) { this.drop(t); this.tiles.delete(k); this.dirty = true; }
@@ -88,7 +88,7 @@ export class Reef implements Scenery {
     let lo = 99, hi = -99; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const y = ground(t.x + (i / 4) * TILE, t.z + (j / 4) * TILE); lo = Math.min(lo, y); hi = Math.max(hi, y); } t.y0 = lo; t.y1 = hi; if (lo > -1) return; yield;
     const p: Plan = yield* plan(tx, tz, model, this.R.dens);
     for (const [i, d] of DIVES.entries()) if (Math.abs(d.x - t.x - TILE / 2) < 40 && Math.abs(d.z - t.z - TILE / 2) < 40) { let g = diveGrowth(i); while (!g) { yield; g = diveGrowth(i); } for (const q of g) if (Math.floor(q.x / TILE) === tx && Math.floor(q.z / TILE) === tz) p.plants.push(q); }
-    yield* this.floor(t); yield; this.pack(t, p); t.plan = p; t.grown = dist > this.R.far + TILE * 0.3;
+    yield* this.floor(t); yield; this.pack(t, p); for (const q of p.rocks) { const c = Math.cos(q.yaw), s = Math.sin(q.yaw); for (const [x, z, r, h] of model(q.k).cores) t.solid.push(cyl(q.x + (x * c + z * s) * q.s, q.z + (-x * s + z * c) * q.s, q.y - 1, q.y + h * q.s, r * q.s * 0.9)); } t.plan = p; t.grown = dist > this.R.far + TILE * 0.3;
   }
   /** Turn the plan into numbers for the graphics card. */
   private pack(t: TileT, p: Plan) {
@@ -115,13 +115,14 @@ export class Reef implements Scenery {
   // ---------------------------------------------------------------- what to draw
   /** Copy what can be seen into the draw lists. Runs when the camera has moved or turned a little, not every frame. */
   private gather(c: Ctx, reach: number, under: boolean) {
-    const { cam } = c, R = this.R, P = this.pl; for (const b of this.batch.values()) { b.n = 0; if (b.shade) b.shade.n = 0; }
+    const { cam } = c, R = this.R, P = this.pl; for (const b of this.batch.values()) { b.n = 0; if (b.shade) b.shade.n = 0; } reefSolids.length = 0;
     // four planes of the view, slightly widened
     { const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), f = [-sy * cp, sp, -cy * cp], r = [cy, 0, -sy], u = [sy * sp, cp, cy * sp], h = c.fov / 2, v = Math.atan(Math.tan(h) * (innerHeight / innerWidth)); const set = (q: THREE.Vector3, a: number[], k: number, an: number) => q.set(a[0] * k * Math.cos(an) + f[0] * Math.sin(an), a[1] * k * Math.cos(an) + f[1] * Math.sin(an), a[2] * k * Math.cos(an) + f[2] * Math.sin(an)); set(P[0], r, 1, h); set(P[1], r, -1, h); set(P[2], u, 1, v); set(P[3], u, -1, v); }
     const sees = (x: number, y: number, z: number, m: number) => { for (let i = 0; i < 4; i++) if (x * P[i].x + y * P[i].y + z * P[i].z < -m) return false; return true; };
     // from above the near models are kept for the last few metres
     const near = under ? R.near * (R.near > 0 ? this.crowd : 1) : Math.min(R.near, 12), small = under ? R.small * lerp(1, this.crowd, 0.6) : Math.min(R.small, 13), dens = R.dens; reefU.uReef.value.set(near, small, reach || R.far, R.fade); const vents: { x: number; y: number; z: number; d: number }[] = [], shade = under && this.tier > 0;
     for (const t of this.tiles.values()) {
+      if (under) for (const q of t.solid) if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 < 260) reefSolids.push(q);
       const dx = t.x + TILE / 2 - cam.x, dz = t.z + TILE / 2 - cam.z, d = Math.hypot(dx, dz), on = reach > 0 && d < reach + TILE * 0.72 && (under || t.y1 > -13) && sees(dx, (t.y0 + t.y1) / 2 - cam.y, dz, TILE * 0.72 + (t.y1 - t.y0) / 2 + 3); if (t.floor) t.floor.visible = on; if (!on || !t.plan) continue; const g = t.grown ? 1 : smooth(0, 1, t.age);
       for (const p of t.packs) {
         const weed = p.k === 'grass' || p.k === 'kelp', far: [Stand, number, number] | undefined = p.k === 'kelp' ? ['fKelp', 1, 0] : FAR[p.k as Species], A = this.batch.get(p.k), F = far ? this.batch.get(far[0]) : undefined; if (!A) continue; const tall = p.k === 'kelp' ? 8 : 2.6, rock = A.cap === 70, lim = rock ? reach : p.k === 'grass' ? small * 1.3 : p.k === 'starry' || p.k === 'shelly' ? small * 0.62 : far ? near : small, l2 = (lim + 0.7) ** 2, n0 = (near - R.fade - 0.7) ** 2, skip = !far && !weed && !rock && this.tier === 0 && p.k !== 'clam' && p.k !== 'plume' && p.k !== 'leather';
@@ -137,7 +138,7 @@ export class Reef implements Scenery {
     }
     const send = (b: Batch) => { const m = b.mesh; m.count = b.n; m.visible = b.n > 0; if (!b.n) return; for (const [A, k] of [[m.instanceMatrix, 16], [m.instanceColor!, 3]] as const) { A.clearUpdateRanges(); A.addUpdateRange(0, b.n * k); A.needsUpdate = true; } };
     for (const [k, b] of this.batch) { send(b); b.mesh.castShadow = under && this.casts(k); if (!b.mesh.castShadow) b.mesh.layers.disable(1); /* the shadow pass draws everything on layer 1 */ if (b.shade) send(b.shade); }
-    if (under) { for (const v of diveVents(cam.x, cam.z)) vents.push(v); vents.sort((a, b) => a.d - b.d); this.light.setVents(vents); }
+    if (under) { diveSolids(cam.x, cam.z, reefSolids); for (const v of diveVents(cam.x, cam.z)) vents.push(v); vents.sort((a, b) => a.d - b.d); this.light.setVents(vents); }
   }
 }
 /** Colour of the sand: warm by the shore like the beach above it, pale and clean further down. */

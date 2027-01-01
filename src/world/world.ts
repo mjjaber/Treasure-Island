@@ -329,6 +329,8 @@ export function nearestIsland(x: number, z: number, f: (i: Island) => boolean = 
 /** Solids around a point (static world). */
 const NONE: Solid[] = [];
 export const extraSolids: Solid[] = [];
+/** Rocks on the sea floor around the diver, kept up to date by the reef (render/reef.ts). */
+export const reefSolids: Solid[] = [];
 export function solidsNear(x: number, z: number): Solid[] { for (const d of DIVES) if (Math.abs(x - d.x) < 24 && Math.abs(z - d.z) < 24) return wreckSolids; const s = islandAt(x, z); if (!s) return NONE; return s.grid.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) ?? NONE; }
 export const wreckSolids: Solid[] = [];
 for (const d of DIVES) {

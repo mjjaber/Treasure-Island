@@ -102,7 +102,11 @@ function shelly(s: Shape) { const r = R(92); scallop(s, 0.2, 0.1, 0.13, 0.4, 0xf
 // ---------------------------------------------------------------- far models: same size and silhouette, a tenth of the triangles
 function fBush(s: Shape) { stag(s, 1); }
 function fPlate(s: Shape) { table(s, 1); }
-function fDome(s: Shape) { s.paint(3, PAT.none, POLYP); s.sheet(11, 4, (u, v) => { const a = u * TAU, t = v * 1.85, h = Math.sin(t), q = 1 + 0.04 * Math.sin(a * 3); return [Math.cos(a) * h * 0.72 * q, 0.2 + Math.cos(t) * 0.58, Math.sin(a) * h * 0.68 * q]; }, { wrap: true, flip: true, look: (_, v) => ({ k: 0.95 - 0.6 * v * v, glow: 0.03 }) }); }
+function fDome(s: Shape) {
+  s.paint(3, PAT.brain);
+  // the same two cushions as the near model, a little lumpy, darker in the folds
+  for (const [x, z, w, h, nu, nv, p] of [[0, 0, 0.72, 0.78, 12, 4, 0], [0.6, 0.34, 0.36, 0.34, 7, 2, 1]]) s.sheet(nu, nv, (u, v) => { const a = u * TAU, t = v * 1.85, k = Math.sin(t), q = 1 + 0.06 * Math.sin(a * 3 + p) + 0.07 * Math.sin(a * 5 + t * 2); return [x + Math.cos(a) * k * w * q, h * (0.26 + Math.cos(t) * 0.74), z + Math.sin(a) * k * w * 0.94 * q]; }, { wrap: true, flip: true, look: (u, v) => ({ k: (1 - 0.72 * v * v) * (0.86 + 0.14 * Math.sin(u * TAU * 5 + v * 3.7)), glow: 0.03 }) });
+}
 function fTube(s: Shape) { tube(s, 1); }
 function fFan(s: Shape) { fanWing(s, 0, 0.1, 1.5, 2, 2); fanWing(s, 0.75, -0.16, 1.05, 2, 2); }
 
@@ -113,7 +117,7 @@ const MAKE: Record<Species | FarShape, [(s: Shape) => void, number]> = {
 };
 export const coralGeo = (k: Species | FarShape, cls = MAKE[k][1]) => { const s = new Shape(); MAKE[k][0](s); return s.build(cls); };
 /** Which far model stands in for a species, at what size, and how many palette slots to shift. Species without one are small and simply end sooner. */
-export const FAR: Partial<Record<Species, [FarShape, number, number]>> = { stag: ['fBush', 1, 0], table: ['fPlate', 1, 0], brain: ['fDome', 1, 0], fan: ['fFan', 1, 0], tube: ['fTube', 1, 0], lettuce: ['fPlate', 0.6, 0], soft: ['fBush', 1.05, 1], anemone: ['fDome', 0.6, 2], leather: ['fPlate', 0.68, 2] };
+export const FAR: Partial<Record<Species, [FarShape, number, number]>> = { stag: ['fBush', 1, 0], table: ['fPlate', 1, 0], brain: ['fDome', 1, 0], fan: ['fFan', 1, 0], tube: ['fTube', 1, 0], lettuce: ['fPlate', 0.6, 0], soft: ['fBush', 1.05, 1], anemone: ['fBush', 0.55, 4], leather: ['fPlate', 0.68, 2] };
 
 // ---------------------------------------------------------------- rocks
 export type RockKind = 'arch' | 'head' | 'mound' | 'spire' | 'boulders';
@@ -155,7 +159,7 @@ export function kelpGeo(far: boolean, cls: number = far ? CLS.far : CLS.near) {
   for (let i = 0; i < leaves; i++) {
     const h = Math.pow((i + 0.5) / leaves, 0.82), a = i * 2.4 + jitter(r, 0.35), c = Math.cos(a), n = Math.sin(a), L = r.range(0.75, 1.15) * (0.7 + 0.5 * h), w = (0.042 + 0.018 * r.next()) * (far ? 1.7 : 1), up = r.range(0.75, 1.15), f = r.next(), base: V = [lerp(0.22, 0.38, f), lerp(0.33, 0.35, f), 0.1], tip: V = [lerp(0.46, 0.7, f), lerp(0.58, 0.56, f), 0.18];
     if (!far) { const q: V = [c * 0.07, 0.03, n * 0.07], v0 = s.count; for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as V[]) put(add(q, [x, y * 1.6, z], 0.027), [x, y, z], h, 0.02, [0.72, 0.62, 0.28], 1); for (const [x, y, z] of [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]]) s.ix.push(v0 + x, v0 + y, v0 + z); }
-    const v0 = s.count, across = far ? [-1, 1] : [-1, 0, 1], M = across.length; for (let k = 0; k <= N; k++) { const t = k / N, q = w * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)), 0.55) * (1 + (far ? 0 : 0.14 * Math.sin(t * 21 + i))), d = 0.08 + L * (0.42 * t + 0.34 * t * t), y = L * (up * t - 0.52 * up * t * t) + 0.04, rip = far ? 0 : 0.035 * Math.sin(t * 15 + i) * t; for (const e of across) { const x = e * q; put([c * d - n * x, y - Math.abs(e) * q * 0.5 + e * rip, n * d + c * x], norm([c * -0.35 - n * e * 0.5, 0.8, n * -0.35 + c * e * 0.5]), h, t, [lerp(base[0], tip[0], t), lerp(base[1], tip[1], t), lerp(base[2], tip[2], t)], (e ? 1 : 0.7) * (0.6 + 0.4 * h)); }
+    const v0 = s.count, across = far ? [-1, 1] : [-1, 0, 1], M = across.length; for (let k = 0; k <= N; k++) { const t = k / N, q = w * Math.min(1, 0.4 + t * 2.6) * Math.pow(1 - t * t, 0.75) * (1 + (far ? 0 : 0.14 * Math.sin(t * 21 + i))), d = 0.08 + L * (0.42 * t + 0.34 * t * t), y = L * (up * t - 0.52 * up * t * t) + 0.04, rip = far ? 0 : 0.035 * Math.sin(t * 15 + i) * t; for (const e of across) { const x = e * q; put([c * d - n * x, y - Math.abs(e) * q * 0.5 + e * rip, n * d + c * x], norm([c * -0.35 - n * e * 0.5, 0.8, n * -0.35 + c * e * 0.5]), h, t, [lerp(base[0], tip[0], t), lerp(base[1], tip[1], t), lerp(base[2], tip[2], t)], (e ? 1 : 0.7) * (0.6 + 0.4 * h)); }
       if (k) for (let e = 0; e < M - 1; e++) { const o = v0 + (k - 1) * M + e; s.ix.push(o, o + 1, o + M, o + 1, o + M + 1, o + M); } }
   }
   return s.build(cls);
