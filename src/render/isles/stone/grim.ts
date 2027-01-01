@@ -159,7 +159,6 @@ function coveArt(k: Kit, s: Stuff) {
 }
 
 /** Piece by piece, for measuring. */
-export const GRIM_PARTS = { latchArt, keyArt, officeArt, cagesArt, softArt, shaftArt, coveArt };
 export const GRIM_ART: IsleArt = {
   far(k) {
     const l = oneSite(k, 'latch'), R = new Rng(61), c = Math.cos(l.yaw), n = Math.sin(l.yaw), W = (x: number, y: number, z = 0): V3 => [l.x + x * c + z * n, l.y + y, l.z - x * n + z * c]; const pq = k.sites('pylon');
