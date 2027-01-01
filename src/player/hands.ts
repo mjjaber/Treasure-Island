@@ -24,7 +24,7 @@ export interface HandState { swim?: boolean; under?: boolean; ground?: boolean; 
 
 const AWAY: V = [0.36, -0.72, -0.3], hold = (): Hold => ({ on: 1, g: [0, 0, 0], d: [0, 0, -1], u: [0, 1, 0], fp: [0, 0, 0], fd: [0, 1, 0], fu: [0, 0, 1], c: 1, i: 1, t: 0.5, w: 0.5 });
 /** Two-handed loads: half width where the hands are, height and distance of the middle, height of the hands on it. */
-const LOAD: Record<string, [number, number, number, number]> = { chest0: [0.372, -0.4, -0.78, 0.03], chest1: [0.372, -0.4, -0.78, 0.03], chest2: [0.372, -0.4, -0.78, 0.03], chest3: [0.372, -0.41, -0.78, 0.03], chest4: [0.372, -0.42, -0.78, 0.03], crate: [0.315, -0.44, -0.78, 0.13], keg: [0.285, -0.46, -0.72, 0.17], maw: [0.35, -0.3, -0.68, 0], pearl: [0.225, -0.36, -0.64, 0], relic: [0.205, -0.38, -0.62, 0.03], relic2: [0.205, -0.34, -0.62, -0.02], idol: [0.15, -0.38, -0.62, -0.07], core: [0.132, -0.32, -0.56, 0], bosscore: [0.178, -0.42, -0.68, 0], bottle: [0.096, -0.26, -0.5, -0.02], fish: [0.07, -0.27, -0.5, 0] };
+const LOAD: Record<string, [number, number, number, number]> = { chest0: [0.372, -0.36, -0.8, 0.075], chest1: [0.372, -0.36, -0.8, 0.075], chest2: [0.372, -0.36, -0.8, 0.075], chest3: [0.372, -0.37, -0.8, 0.075], chest4: [0.372, -0.38, -0.8, 0.075], crate: [0.315, -0.41, -0.8, 0.14], keg: [0.285, -0.46, -0.72, 0.17], maw: [0.35, -0.3, -0.68, 0], pearl: [0.225, -0.36, -0.64, 0], relic: [0.205, -0.38, -0.62, 0.03], relic2: [0.205, -0.34, -0.62, -0.02], idol: [0.15, -0.38, -0.62, -0.07], core: [0.132, -0.32, -0.56, 0], bosscore: [0.178, -0.42, -0.68, 0], bottle: [0.096, -0.26, -0.5, -0.02], fish: [0.07, -0.27, -0.5, 0] };
 /** Sword cuts: time, place, direction of the blade, direction of its back. The edge always leads. */
 const CUTS: { len: number; a: number; b: number; K: number[][] }[] = [
   { len: 0.56, a: 0.07, b: 0.27, K: [[0, 0.27, -0.25, -0.5, 0.05, 0.72, -0.69, 0.6, 0.5, 0.6], [0.07, 0.43, -0.07, -0.42, 0.66, 0.62, 0.1, 0.5, -0.55, 0.3], [0.11, 0.41, -0.05, -0.5, 0.75, 0.32, -0.5, 0.6, -0.1, 0.7], [0.16, 0.18, -0.11, -0.64, 0.05, 0.12, -1, 1, 0.1, 0], [0.21, -0.14, -0.18, -0.58, -0.82, -0.05, -0.5, 0.6, 0.15, -0.8], [0.28, -0.3, -0.24, -0.44, -0.97, -0.12, 0.12, 0.1, 0.25, -1], [0.38, -0.27, -0.26, -0.43, -0.9, 0.05, 0.1, 0.1, 0.4, -0.9], [0.56, 0.27, -0.25, -0.5, 0.05, 0.72, -0.69, 0.6, 0.5, 0.6]] },
@@ -37,7 +37,7 @@ const SCOOP: number[][] = [[0, 0.16, -0.14, -0.6, -1, 0, 0, 0, 1, 0], [0.12, 0.0
 const CAST: number[][] = [[0, 0.2, -0.26, -0.5, -0.1, 0.5, -0.85, 0, 0.85, 0.5], [0.13, 0.24, -0.06, -0.38, 0.12, 0.85, 0.5, 0, 0.5, -0.85], [0.2, 0.22, 0.0, -0.42, 0.06, 0.98, 0.1, 0, 0.1, -1], [0.28, 0.12, -0.12, -0.62, -0.04, 0.16, -1, 0, 1, 0.15], [0.36, 0.11, -0.2, -0.62, -0.05, 0.08, -1, 0, 1, 0.1], [0.62, 0.16, -0.26, -0.52, -0.07, 0.36, -0.93, 0, 0.93, 0.36]];
 const CRAWL: number[][] = [[0, 0.36, -0.5, -0.2], [0.2, 0.42, -0.1, -0.36], [0.36, 0.27, -0.005, -0.62], [0.5, 0.12, -0.1, -0.84], [0.66, 0.13, -0.3, -0.74], [0.84, 0.27, -0.48, -0.45], [1, 0.36, -0.5, -0.2]], BREAST: number[][] = [[0, 0.07, -0.13, -0.86], [0.16, 0.1, -0.13, -0.86], [0.36, 0.42, -0.14, -0.72], [0.52, 0.44, -0.27, -0.5], [0.66, 0.16, -0.33, -0.4], [0.8, 0.07, -0.25, -0.52], [1, 0.07, -0.13, -0.86]];
 
-const A = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), U = new THREE.Vector3(), W = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Vector3(), P = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3(), H = new THREE.Vector3();
+const A = new THREE.Vector3(), W1 = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), U = new THREE.Vector3(), W = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Vector3(), P = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3(), H = new THREE.Vector3();
 const I = new THREE.Matrix4(), K = new THREE.Matrix4(), O = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), eu = new THREE.Euler(), qu = new THREE.Quaternion(), out: number[] = [];
 const basis = (o: THREE.Matrix4, x: THREE.Vector3, y: THREE.Vector3, z: THREE.Vector3, p: THREE.Vector3) => o.set(x.x, y.x, z.x, p.x, x.y, y.y, z.y, p.y, x.z, y.z, z.z, p.z, 0, 0, 0, 1);
 const set = (v: V, x: number, y: number, z: number) => { v[0] = x; v[1] = y; v[2] = z; };
@@ -52,7 +52,7 @@ export class Hands {
   private ho = new THREE.Group(); private item: THREE.Mesh | null = null; private extra: THREE.Mesh | null = null; private arms: THREE.Mesh | null = null; private bones = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private lookNow: Look = [0, 0, 1, 1, 0, 0]; private lookKey = ''; private builtKey = '';
   private kind = ''; private want = ''; private low = 1; private o: Pose = { p: [0, 0, 0], d: [0, 0, -1], s: [0, 1, 0], k: [1, 1, 1], R: hold(), L: hold() }; private from: number[] | null = null; private fromT = 0; private shift: V[] = [[0, 0, 0], [0, 0, 0]]; private at: V[] = [[...AWAY], [-AWAY[0], AWAY[1], AWAY[2]]]; private ori = [new THREE.Quaternion(), new THREE.Quaternion()];
   private t = 0; private act = ''; private actT = 9; private nCut = 0; private sinceCut = 9; private job = ''; private jobT = 9; private eatT = 9; private shotT = 9; private phase = 0; private walk = 0; private stroke = 0; private swimK = 0; private drawT = 0; private aimK = 0; private zoomK = 0; private squeeze = 0; private run = 0; private air = 0;
-  private sway = new Spring(190, 20, 0.3); private dip = new Spring(170, 15, 0.4); private kick = new Spring(210, 17, 1); private dangle = new Spring(70, 5, 0.8); private fell = 0; private trail = new Swoosh([0.8, 0.92, 1], 0.13);
+  private sway = new Spring(190, 20, 0.3); private dip = new Spring(170, 15, 0.4); private kick = new Spring(210, 17, 1); private dangle = new Spring(70, 5, 0.8); private fell = 0; private trail = new Swoosh([0.93, 0.98, 1], 0.2, 1.15); private cutN = 0; private cutS = 1; private fan = new THREE.Vector3(); private tipWas = new THREE.Vector3();
 
   constructor(cam: THREE.Camera) { this.root.add(this.ho); this.ho.add(this.trail.mesh); cam.add(this.root); this.root.scale.setScalar(0.62); }
   look(l: Look) { const k = l.join(); if (k !== this.lookKey) { this.lookKey = k; this.lookNow = [...l]; } }
@@ -62,6 +62,11 @@ export class Hands {
   doUse() { this.eatT = 0; }
   /** Called while the player holds the button for a job by hand; `what` is the icon of that job. */
   busy(what: string) { if (what !== 'bucket' && what !== 'plank' && what !== 'anchor') return; if (this.jobT > 0.3) this.t = 0; this.job = what; this.jobT = 0; }
+  /** A cut passes so close to the eye that its sheet of light would be seen edge-on, so it is fanned out across the view. */
+  private slash(dt: number, near: THREE.Vector3, tip: THREE.Vector3) {
+    if (this.cutN++) { W1.copy(tip).sub(this.tipWas); if (W1.lengthSq() > 1e-6) this.fan.crossVectors(W1, tip).normalize(); } else this.fan.set(0, 0, 0);
+    this.tipWas.copy(tip); W1.copy(near).sub(tip); const d = W1.dot(this.fan), want = 0.2; if (this.cutN === 2) this.cutS = d < 0 ? -1 : 1; const have = d * this.cutS; if (have < want) near.addScaledVector(this.fan, this.cutS * (want - have)); this.trail.update(dt, near, tip);
+  }
   dispose() { this.trail.dispose(); this.arms?.geometry.dispose(); this.root.removeFromParent(); }
 
   private start(a: string) { const o = this.o; this.from = [...o.p, ...o.d, ...o.s]; this.fromT = 0; this.act = a; this.actT = 0; }
@@ -89,7 +94,7 @@ export class Hands {
     if (this.item) { this.item.matrix.copy(I).scale(A.set(...o.k)); if ((this.kind === 'bucket' && (this.act !== 'bail' || this.actT > 0.56)) || this.kind === 'lantern') { K.makeRotationFromEuler(eu.set(this.dangle.x * 0.6, 0, this.dangle.z * 0.6)); this.item.matrix.multiply(K); } this.item.matrixWorldNeedsUpdate = true; }
     this.solve(0, o.L, dt); this.solve(1, o.R, dt); if (this.extra) { this.extra.matrix.copy(this.bones2).multiply(K.makeTranslation(-0.034 * HK, -0.064 * HK, 0)); this.extra.matrixWorldNeedsUpdate = true; }
     // the blade leaves a trail while it cuts
-    const cut = this.act.startsWith('cut') && this.kind === 'sword' ? CUTS[+this.act[3]] : null; if (cut && this.actT > cut.a && this.actT < cut.b + 0.03) this.trail.update(dt, A.set(0, 0.03, -0.38).applyMatrix4(I), C.set(0, 0.125, -0.8).applyMatrix4(I)); else this.trail.update(dt, null);
+    const cut = this.act.startsWith('cut') && this.kind === 'sword' ? CUTS[+this.act[3]] : null; if (cut && this.actT > cut.a && this.actT < cut.b + 0.03) this.slash(dt, A.set(0, 0.03, -0.38).applyMatrix4(I), C.set(0, 0.125, -0.8).applyMatrix4(I)); else { this.cutN = 0; this.trail.update(dt, null); }
   }
   private loading() { return this.kind === 'pistol' ? this.shotT < 1.35 : this.kind === 'scatter' ? this.shotT < 2 : false; }
   private bones2 = new THREE.Matrix4();

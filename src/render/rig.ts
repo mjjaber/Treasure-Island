@@ -39,7 +39,7 @@ export function figureMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }) 
 }
 export const FINISH_FRAG = /* glsl */ `
   float fk=floor(vK+.5); { vec3 V=normalize(uCam-vW);
-  if(fk>.5&&fk<1.5){ alb*=.87; float nl=dot(gn,uSunDir); em+=alb*vec3(.42,.17,.1)*uSunCol*smoothstep(-.45,.05,nl)*smoothstep(.5,.0,nl)*.26; em+=alb*uAmbSky*.05; gloss=.14; float f=1.-max(dot(gn,V),0.); alb*=1.+f*f*vec3(.22,.06,.02); }
+  if(fk>.5&&fk<1.5){ alb*=vec3(.88,.84,.93); float nl=dot(gn,uSunDir); em+=alb*vec3(.42,.17,.1)*uSunCol*smoothstep(-.45,.05,nl)*smoothstep(.5,.0,nl)*.26; em+=alb*uAmbSky*.05; gloss=.14; float f=1.-max(dot(gn,V),0.); alb*=1.+f*f*vec3(.22,.06,.02); }
   else if(fk>1.5&&fk<2.5){ vec3 R=normalize(n+vec3(0.,.35,0.)); float h=max(dot(R,normalize(V+uSunDir)),0.),q=texture2D(uNoise,vec2(vT.x*.7,vT.y*9.)).g; alb*=.52+.9*q*q+.25*q; em+=alb*uSunCol*pow(h,22.)*.3*q; gloss=.1; }
   else if(fk>2.5&&fk<3.5) gloss=.5;
   else if(fk>3.5&&fk<4.5) {}

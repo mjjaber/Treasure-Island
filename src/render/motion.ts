@@ -59,7 +59,7 @@ export class Solver {
   }
 
   /** Two bones from S to T with the joint pushed towards P. Returns the joint in E; T is pulled in if it is out of reach. */
-  private reach(a: number, b: number) { N.copy(T).sub(S); let d = N.length(); const max = (a + b) * 0.9985; if (d > max) { T.copy(S).addScaledVector(N, max / d); d = max; } d = Math.max(d, Math.abs(a - b) + 0.01, 0.02); N.normalize(); const k = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - k * k)); P.addScaledVector(N, -P.dot(N)); if (P.lengthSq() < 1e-8) P.set(0.01, 0, 1).addScaledVector(N, -N.z); P.normalize(); E.copy(S).addScaledVector(N, k).addScaledVector(P, h); }
+  private reach(a: number, b: number) { N.copy(T).sub(S); let d = N.length(); const max = (a + b) * 0.9985; if (d > max) { T.copy(S).addScaledVector(N, max / d); d = max; } d = Math.max(d, 0.02); N.normalize(); const min = (a + b) * 0.33; if (d < min) { d = min; T.copy(S).addScaledVector(N, d); } /* an elbow or knee cannot fold flat */ const k = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - k * k)); P.addScaledVector(N, -P.dot(N)); if (P.lengthSq() < 1e-8) P.set(0.01, 0, 1).addScaledVector(N, -N.z); P.normalize(); E.copy(S).addScaledVector(N, k).addScaledVector(P, h); }
   /** A bone running from `from` to `to` (its -Y axis) that hinges around the axis H. */
   private bone(o: THREE.Matrix4, from: THREE.Vector3, to: THREE.Vector3) { const y = X.copy(from).sub(to).normalize(), x = D.copy(H).addScaledVector(y, -H.dot(y)).normalize(), z = U.crossVectors(x, y); axes(o, x, y, z, from); }
 
@@ -75,7 +75,7 @@ export class Solver {
       H.crossVectors(P, N); const el = W.copy(E); this.bone(M[id.u], S, el); this.bone(M[id.f], el, T);
       // hand
       mk(L, 0, -(j.elb[1] - j.wri[1]), 0, A.wx, A.wy, s * A.wz); M[id.h].multiplyMatrices(M[id.f], L); if (h > 0.001) { U.set(hx, hy, hz); D.set(A.dx, A.dy, A.dz).normalize(); const z = v.copy(D).negate(), x = X.crossVectors(U, z); axes(L2, x, U, z, T); this.turn(M[id.h], L2, h); }
-      M[id.g].multiplyMatrices(M[id.h], mk(L, 0, j.knu[1] - j.wri[1], 0, 0, 0, -s * A.g * 0.75));
+      M[id.g].multiplyMatrices(M[id.h], mk(L, 0, j.knu[1] - j.wri[1], 0, 0, 0, -s * A.g * (A.g > 0 ? 1.02 : 0.75)));
       // leg
       const F = p.leg(s), il = leg(s); S.set(s * j.thi[0] - j.hips[0], j.thi[1] - j.hips[1], j.thi[2] - j.hips[2]).applyMatrix4(M[B.hips]); T.set(F.x, F.y, F.z); P.set(s * F.k + Math.sin(-F.w) * 0.7, 0, -1).transformDirection(M[B.hips]); this.reach(this.th, this.sh); H.crossVectors(N, P); const kn = W.copy(E); this.bone(M[il.t], S, kn); this.bone(M[il.s], kn, T);
       mk(L, 0, -(j.kne[1] - j.ank[1]), 0, F.p, 0, 0); M[il.f].multiplyMatrices(M[il.s], L); if (F.a > 0.001) { mk(L2, T.x, T.y, T.z, F.p, F.w, 0); this.turn(M[il.f], L2, F.a); }

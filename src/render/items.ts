@@ -18,7 +18,7 @@ export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'l
 /** How a thing sits in the hand: turn around X, shift, both hands, width that stretches with the hands, length of a blade. */
 export interface Grip { rx: number; y: number; z: number; two?: boolean; stretch?: number; blade?: number; tip?: number; }
 const GUN: Grip = { rx: -Math.PI / 2, y: 0, z: 0, tip: 0.4 };
-const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: 0 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
+const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: -0.24 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
 for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg', 'maw']) GRIPS[k] = { rx: 0, y: 0.1, z: -0.07, two: true };
 for (const k of ['relic', 'relic2', 'idol', 'pearl', 'core', 'bosscore', 'bottle']) GRIPS[k] = { rx: 0, y: 0.06, z: -0.03, two: true };
 const NO: Grip = { rx: 0, y: 0, z: 0 };
