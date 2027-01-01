@@ -70,6 +70,7 @@ const HINTS: Record<string, Hint> = {
   box: { t: 'Tap to play. Your crew can join in on the same tune.', k: 'Click to play. Your crew can join in on the same tune.', n: 1 },
   spy: { t: 'Tap to raise the glass.', k: 'Click or right-click to raise the glass.', n: 1 },
   holes: { t: 'You are taking on water. Go below, hold to patch, then bail.', k: 'You are taking on water. Go below, hold E to patch, then bail.', n: 3 },
+  hide: { t: 'Small shot only annoys the head. Turn the cannons on it.', k: 'Small shot only annoys the head. Turn the cannons on it.', n: 2 },
   kraken: { t: 'Shoot the arms off with the cannons, or cut them when they hit the deck.', k: 'Shoot the arms off with the cannons, or cut them when they hit the deck.', n: 3 },
   loot: { t: 'Carry it to your ship, then sell it at a haven.', k: 'Carry it to your ship, then sell it at a haven.', n: 2 },
   sell: { t: 'The harbourmaster on the dock will unload the whole ship for you.', k: 'The harbourmaster on the dock will unload the whole ship for you.', n: 2 },
