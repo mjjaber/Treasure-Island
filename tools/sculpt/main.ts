@@ -4,7 +4,7 @@ import { compact, crumbs, Mesh, simplify, skin } from './mesh';
 import { blank, field, hollow, paintAt, Part } from './part';
 import type { V3 } from './kit';
 import { PARTS, SETS, QUALITY } from './sets';
-import { Baked, bake, lighter } from './bake';
+import { Baked, bake, lighter, mend } from './bake';
 import { gridShape } from './grid';
 import { pack } from './pack';
 import { createHash } from 'crypto'; import { serialize, deserialize } from 'v8'; import { createRequire } from 'module'; import { execSync } from 'child_process';
@@ -25,7 +25,7 @@ export async function main(A: string[], here: string) {
     const name = A.shift() ?? '', set = SETS[name]; if (!set) throw new Error(`no set ${name}; have ${Object.keys(SETS).join(' ')}`); const only = A[0]?.split(','), dir = path.join(here, '.cache'), file = (n: string) => path.join(dir, `${n}.part`);
     if (cmd !== 'pack') for (const n of set.flat()) { if (only && !only.includes(n)) continue; const b = await bake(PARTS[n](), (s) => console.log(s)); fs.writeFileSync(file(n), serialize(b)); }
     if (cmd !== 'bake') {
-      const L: { p: Part; b: Baked }[][] = []; for (const g of set) { const o: { p: Part; b: Baked }[] = []; for (const n of g) { if (!fs.existsSync(file(n))) throw new Error(`bake ${n} first`); const p = PARTS[n](), b = deserialize(fs.readFileSync(file(n))) as Baked; if (!b.hand && !b.bind && !p.grid && !p.sheet) b.lod = await lighter(p, b.flat); o.push({ p, b }); } L.push(o); }
+      const L: { p: Part; b: Baked }[][] = []; for (const g of set) { const o: { p: Part; b: Baked }[] = []; for (const n of g) { if (!fs.existsSync(file(n))) throw new Error(`bake ${n} first`); const p = PARTS[n](), b = deserialize(fs.readFileSync(file(n))) as Baked; if (!b.hand && !b.bind && !p.grid && !p.sheet) b.lod = await lighter(p, b.flat); const k = mend(p, b); if (k) console.log(`  ${n}: ${k} corners turned the right way`); o.push({ p, b }); } L.push(o); }
       const P = pack(name, L); P.pictures.forEach((q, i) => fs.writeFileSync(path.join(dir, `${name}-${i}.png`), q.png)); const bin = P.bin(await webp(P.pictures.map((q, i) => ({ png: q.png, quality: QUALITY[name]?.q ?? q.quality, size: (QUALITY[name]?.size ?? 1024) >> (i & 1) })))), to = path.resolve(here, '../../src/render/people', `${name}.bin`); fs.writeFileSync(to, bin); console.log(P.note + `${to}: ${(bin.length / 1024).toFixed(0)} kB, ${createHash('md5').update(bin).digest('hex').slice(0, 8)}`); }
   }
 }

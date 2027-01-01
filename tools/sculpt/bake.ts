@@ -21,6 +21,16 @@ export async function lighter(p: Part, flat: Flat): Promise<Uint32Array[]> {
   const uv = Float32Array.from(flat.UV, (v) => v / (p.texel || 1) / 8), L: Mesh = { P: flat.P, N: flat.N, I: flat.I }, split = p.tris[0] < (flat.I.length / 3) * 0.93, near = split ? await simplify(L, p.tris[0], p.focus, uv) : flat.I, none = new Uint32Array(0), mid = p.tris[1] ? await simplify({ ...L, I: near }, p.tris[1], p.focus, uv) : none, far = p.tris[2] ? await simplify({ ...L, I: mid }, p.tris[2], undefined, uv, true) : none; return split ? [near, mid, far, flat.I] : [near, mid, far];
 }
 
+/**
+ * Fewer triangles sometimes means a tiny one folded over, and the corners it touches then look the wrong way: a hard
+ * edge on a smooth cheek. Such corners take their direction from the sculpt, and their shade from their neighbours.
+ */
+export function mend(p: Part, b: Baked): number {
+  if (b.hand || b.bind || p.grid || p.sheet || p.uv) return 0; const f = p.hull ?? field(p), F = b.flat, nv = F.P.length / 3, bad = new Uint8Array(nv), g: V3 = [0, 0, 0]; let n = 0;
+  for (let v = 0; v < nv; v++) { slope(f, F.P[v * 3], F.P[v * 3 + 1], F.P[v * 3 + 2], 0.25, g); if (p.half && Math.abs(F.P[v * 3]) < 0.01) { g[0] = 0; const l = Math.hypot(...g) || 1; g[1] /= l; g[2] /= l; } if (F.N[v * 3] * g[0] + F.N[v * 3 + 1] * g[1] + F.N[v * 3 + 2] * g[2] > 0.55) continue; F.N.set(g, v * 3); bad[v] = 1; n++; }
+  const sum = new Float32Array(nv), num = new Float32Array(nv); for (let t = 0; t < F.I.length; t += 3) for (let k = 0; k < 3; k++) for (let j = 1; j < 3; j++) { const a = F.I[t + k], o = F.I[t + ((k + j) % 3)]; if (bad[a] && !bad[o]) { sum[a] += b.ao[o]; num[a]++; } } for (let v = 0; v < nv; v++) if (num[v]) b.ao[v] = sum[v] / num[v]; return n;
+}
+
 export async function bake(p: Part, log: (s: string) => void): Promise<Baked> {
   if (p.grid) return bakeGrid(p, log);
   if (p.mesh) { const h = p.mesh(), I = h.I.map((l) => new Uint32Array(l)); log(`${p.name}: ${I.map((l) => l.length / 3).join(' / ')} triangles in, by hand`); return { name: p.name, flat: { P: new Float32Array(h.P), N: new Float32Array(h.N), I: I[0], UV: new Float32Array(h.UV), patches: [] }, lod: I as Baked['lod'], ao: new Float32Array(h.ao), tex: [], cover: [], hand: h }; }

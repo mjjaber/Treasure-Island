@@ -25,8 +25,8 @@ const sets = new Map<string, Loaded>(), asked = new Map<string, Promise<void>>()
  * room for the other, so the arrays never have to grow past what a phone can hold.
  */
 export const PAGES = { uRelief: { value: null as THREE.Texture | null }, uPaint: { value: null as THREE.Texture | null }, uLayer: { value: new Array<number>(16).fill(0) } };
-const ROOM = 8, GUESTS = new Set(['drifter', 'mer']);
-/** Texels along a page for relief and paint, by quality level. Level 2 is for phones: 8 pages are 36 MB there, 14 MB at level 1, 11 MB at level 0. */
+const ROOM = 9, GUESTS = new Set(['drifter', 'mer']);
+/** Texels along a page for relief and paint, by quality level. Level 2 is for phones: 9 pages are 40 MB there, 16 MB at level 1, 12 MB at level 0. */
 const SIZES = [[0, 512], [512, 256], [768, 512], [1024, 512]];
 let gl: THREE.WebGLRenderer | null = null, tier = -1, room = ROOM; const targets: (THREE.WebGLArrayRenderTarget | null)[] = [null, null]; let free: number[] = [];
 

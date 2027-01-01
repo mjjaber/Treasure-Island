@@ -42,6 +42,8 @@ export function bodyDyes(l: Look): Recipe['dyes'] {
 
 /** In the order of STYLES in looks.ts. */
 const HAIR_PARTS = ['hair.wind', 'hair.tail', 'hair.waves', 'hair.crop', 'hair.dreads', 'hair.plait', 'hair.curls', 'hair.undercut', 'hair.bun'];
+/** Hair that is combed back comes in two pieces: the cap of strands on the head, and what hangs from the tie. */
+export const hairParts = (hair: string) => (hair === 'hair.tail' || hair === 'hair.plait' ? ['comb.low', hair] : hair === 'hair.bun' ? ['comb.high', hair] : [hair]);
 const BEARD_PARTS = ['', 'beard.short', 'beard.moustache', 'beard.long', 'beard.braided', 'beard.goatee', 'beard.whiskers'];
 /** Where the skin is dark with the roots of each beard, see Recipe.shadow. */
 const SHADOW = [0, 1, 4, 1, 1, 2, 3];
@@ -55,7 +57,7 @@ const SCAR_INK = [on('ink.brow', [0.04, 0.012, -0.093], [-0.0165, 0, -0.005], [0
 const TATTOO_INK = [on('ink.anchor', [0.062, -0.1, 0.012], [-0.003, 0, -0.019], [0.003, 0.0235, 0]), on('ink.swallow', [-0.06, -0.099, 0.008], [-0.004, 0, 0.0255], [-0.003, 0.02, 0]), on('ink.star', [0.062, -0.045, -0.055], [-0.0135, 0, -0.0135], [0, 0.019, 0]), on('ink.waves', [-0.066, -0.047, -0.045], [-0.022, 0, 0.032], [0, 0.0108, 0]), on('ink.drops', [-0.046, -0.026, -0.088], [-0.0115, 0, 0.005], [0, 0.0125, 0])];
 /** Everything on the shoulders upwards for one choice of head: parts, pictures on the skin, and how the face rests. For sailors, traders and anybody else. */
 export function headParts(h: HeadChoice, hat = 0): { parts: string[]; ink: Ink[]; mood: number; skew: number; lid: number; shadow: number } {
-  const F = FACE_LIST[h.face], parts = [F.part, 'eye.b', 'teeth.b', 'bust', HAIR_PARTS[h.hair], ...(h.beard ? [BEARD_PARTS[h.beard]] : []), ...HAT_PARTS[hat], ...(h.patch ? h.patch === 1 ? ['patch.r', 'cord.r'] : ['patch.l', 'cord.l'] : []), ...RING_PARTS[h.rings]], ink = [...(h.scar ? [SCAR_INK[h.scar - 1]] : []), ...(h.tattoo ? [TATTOO_INK[h.tattoo - 1]] : [])];
+  const F = FACE_LIST[h.face], parts = [F.part, 'eye.b', 'teeth.b', 'bust', ...hairParts(HAIR_PARTS[h.hair]), ...(h.beard ? [BEARD_PARTS[h.beard]] : []), ...HAT_PARTS[hat], ...(h.patch ? h.patch === 1 ? ['patch.r', 'cord.r'] : ['patch.l', 'cord.l'] : []), ...RING_PARTS[h.rings]], ink = [...(h.scar ? [SCAR_INK[h.scar - 1]] : []), ...(h.tattoo ? [TATTOO_INK[h.tattoo - 1]] : [])];
   return { parts, ink, mood: F.mood, skew: F.skew, lid: F.lid, shadow: SHADOW[h.beard] };
 }
 /** Felt, wool, straw, brass, and what is red on a crab: the two colours of each hat. */
