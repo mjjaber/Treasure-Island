@@ -27,7 +27,7 @@ float sOut(float u,float v,float t){
 export const SAIL_VERT = /* glsl */ `
   
   #ifndef HI
-  c4.rgb*=vec3(.9,.81,.68)*(.9+.16*fract(ext.x*3.7+ext.y*5.3+uSeed.x));
+  c4.rgb*=vec3(.9,.81,.68)*(.8+.28*fract(sin(floor(ext.y*5.99)*7.1+floor(ext.x*3.2)*3.3+uSeed.x*9.)*43.7));
   #endif
   { float u=ext.x,v=ext.y; float H=ext.w-ext.z; vS=vec4(u,v,position.x,position.y);
   if(ext2.z>.5&&ext2.x<.5){ // headsails roll up round their stay
