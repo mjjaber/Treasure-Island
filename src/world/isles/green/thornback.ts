@@ -19,7 +19,7 @@ export const THORNS: Horn[] = ([
 /** Which one is hollow. */
 export const HOLLOW = 8;
 /** Two that stand on the beach and cross over the path, and one that fell long ago and is a bridge now. */
-export const GATE: Horn[] = [{ x: 95, z: -3.5, h: 13, r: 2, yaw: Math.PI + 0.25, lean: 0.62, seed: 91 }, { x: 93, z: 12.5, h: 11.5, r: 1.75, yaw: -0.2, lean: 0.6, seed: 92 }];
+export const GATE: Horn[] = [{ x: 95.5, z: -5, h: 17.5, r: 2.7, yaw: Math.PI + 0.25, lean: 0.6, seed: 91 }, { x: 93, z: 14.5, h: 15, r: 2.35, yaw: -0.2, lean: 0.62, seed: 92 }];
 export const FALLEN: P3[] = [[57.5, 0, 15], [58.2, 2.2, 19], [59, 2.75, 23], [59.8, 2.5, 27], [60.4, 1.5, 31], [60.8, 0.2, 34.5]];
 /** The temple: its middle, the height of its court, and its front (east). Tiers: half depth, half width, bottom, top, how far back. */
 export const TEMPLE = { x: 34, z: -12, y: 10, yaw: -Math.PI / 2 };
@@ -30,7 +30,7 @@ export const DRUMS: [number, number, number][] = [[-3.4, 19.2, 1.3], [3.4, 19.2,
 export const CAVE: [number, number, number][] = [[27, 25, 9.1], [16, 25, 9.4], [7, 18.5, 9.9]];
 export const STREAM: P3[] = [[40, 9, 29], [51, 7.9, 27.5], [62, 6.5, 26], [75, 4.6, 24], [88, 2.7, 22], [102, 0.7, 20], [113, 0, 18]];
 /** Trees one can live in: place, size, and how high the boards are. */
-export const TREES: { x: number; z: number; s: number; y: number }[] = [{ x: 52, z: 45, s: 1.5, y: 16 }, { x: 36, z: 52, s: 1.55, y: 20 }, { x: 20, z: 46, s: 1.35, y: 24 }];
+export const TREES: { x: number; z: number; s: number; y: number }[] = [{ x: 52, z: 45, s: 1.5, y: 16 }, { x: 36, z: 52, s: 1.55, y: 17.4 }, { x: 20, z: 46, s: 1.35, y: 21.4 }];
 /** Pitcher plants that throw you up: place, strength, size. */
 export const PITCHERS: [number, number, number, number][] = [[49.5, -25.5, 12, 1], [60, 48, 18, 1.2], [26, 34.5, 17, 1.15], [50, 62, 15.5, 1.1], [45, 58, 14, 0.9], [41, 62.5, 16.5, 1.2]];
 /** Giant mushrooms in the hollow: place, height, width of the cap. */
@@ -65,7 +65,7 @@ export const THORNBACK: Isle = {
     const X = i.x, Z = i.z, H = (x: number, z: number) => i.height(X + x, Z + z), w = (p: P3): P3 => [X + p[0], p[1], Z + p[2]], F = framed(X + TEMPLE.x, TEMPLE.y, Z + TEMPLE.z, TEMPLE.yaw), back = -TEMPLE.yaw, tb = (r: number, f: number, y0: number, y1: number, hr: number, hf: number) => { const q = F(r, 0, f); t.solid(box(q[0], q[2], TEMPLE.y + y0, TEMPLE.y + y1, hr, hf, TEMPLE.yaw)); };
     // ── the thorns ──
     THORNS.forEach((p, k) => { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.6 }; t.keep(q.x, q.z, p.r * 1.5); if (k !== HOLLOW) hornSolid(t, q); });
-    for (const p of GATE) { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.5 }; hornSolid(t, q); t.keep(q.x, q.z, 3); }
+    for (const p of GATE) { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.5 }; hornSolid(t, q); t.keep(q.x, q.z, 4); } for (const x of [84, 92, 100, 108, 115]) t.keep(X + x, Z + 5, 5.5);
     // ── the temple ──
     const Y = TEMPLE.y; t.keep(X + TEMPLE.x, Z + TEMPLE.z, 15); t.keep(X + 56, Z - 12, 9);
     { const [a, b, c] = TIERS; tb(0, a[4], -2, a[3], a[1], a[0]); const q = ROOM; tb(0, (q.f0 - b[0]) / 2, b[2], b[3], b[1], (q.f0 + b[0]) / 2); for (const s of [-1, 1]) { tb((s * (q.r + b[1])) / 2, (q.f0 + b[0]) / 2, b[2], b[3], (b[1] - q.r) / 2, (b[0] - q.f0) / 2); tb((s * (1 + q.r)) / 2, (q.f1 + b[0]) / 2, b[2], b[3], (q.r - 1) / 2, (b[0] - q.f1) / 2); } tb(0, (q.f0 + b[0]) / 2, b[2] + q.h, b[3], q.r, (b[0] - q.f0) / 2); tb(0, (q.f1 + b[0]) / 2, b[2] + 2.6, b[3], 1, (b[0] - q.f1) / 2); tb(0, c[4], c[2], c[3], c[1], c[0]); for (const s of [-1, 1]) for (const f of [-4.2, 1.2]) { const p = F(s * 3.1, 0, f); t.solid(cyl(p[0], p[2], Y + c[3], Y + c[3] + 2.9, 0.42)); } tb(0, c[4], c[3] + 2.9, c[3] + 4, 3.9, 3.6); }
@@ -78,9 +78,9 @@ export const THORNBACK: Isle = {
     { const a = F(0, 3, -1.6), c = F(0, 3, 0.6); t.secret('chest4', a[0], a[2], a[1]); t.sight('painted', 'The Painted Room', 'Forty people and one very large animal, all dancing. Then only the people.', c[0], c[2], 3.6, c[1]); const m = F(-2.6, 3, 1); t.spot({ x: m[0], y: m[1], z: m[2], r: 2, label: 'Look at the paintings', icon: 'map', deed: 'thornread', n: 3 }); put(i, t, 'fire', { k: 'candles', x: F(2.9, 0, -2.4)[0], y: Y + 3, z: F(2.9, 0, -2.4)[2], n: 5, r: 0.4 }); put(i, t, 'motes', { k: 'dust', x: c[0], y: Y + 3, z: c[2], rx: 3, rz: 3, h: 3 }); }
     { const c = F(0, 0, 21); t.sight('drums', 'The House of Three Drums', 'The steps are worn hollow in the middle. A great many people were in a hurry once.', c[0], c[2], 9); }
     { const p = F(0, 9.6, -1.5); t.sight('crown', 'The Top Step', 'From up here the hills have a spine. Best not to think about it.', p[0], p[2], 3.4, p[1]); }
-    for (const [r, f, h] of [[-11.5, 10.5, 2.6], [11.5, 10.5, 1.5]] as const) { const p = F(r, 3, f); put(i, t, 'column', { x: p[0], y: p[1], z: p[2], h, r: 0.36, broken: 0.1, moss: 0.6 }); }
+    for (const [r, f, h] of [[-11.5, 10.5, 2.6]] as const) { const p = F(r, 3, f); put(i, t, 'column', { x: p[0], y: p[1], z: p[2], h, r: 0.36, broken: 0.1, moss: 0.6 }); }
     // ── waterfall, cave behind it, pools and stream ──
-    put(i, t, 'rock', { ...cave({ line: CAVE.map(([x, z, f]): P3 => [X + x, Z + z, f]), r: 2.7, h: 4.1, thick: 1.7, sky: 0.97, seed: 5 }), moss: 0.85, cell: 0.62 });
+    put(i, t, 'rock', { ...cave({ line: CAVE.map(([x, z, f]): P3 => [X + x, Z + z, f]), r: 2.7, h: 4.1, thick: 1.7, sky: 0.97, seed: 5 }), moss: 0.85, cell: 0.86 });
     const top = H(-9.5, 27); put(i, t, 'pool', { x: X - 11, y: H(-11, 27) + 0.12, z: Z + 27, r: 1.7, depth: 0.5, tint: 0x3f9d92 });
     put(i, t, 'fall', { path: [w([-9.4, top + 0.1, 27]), w([-7.9, top - 1.4, 27]), w([-5.6, 23, 26.8]), w([-4.4, 16.4, 26.6])], w: 2.3, mist: 1, far: true });
     put(i, t, 'pool', { x: X - 1, y: 16.1, z: Z + 26.5, edge: blob(4.2, 3.2, 3), depth: 0.9, splash: [X - 4, Z + 26.6, 1.5], rim: 0.85, tint: 0x3f9d92 }); put(i, t, 'stream', { path: [w([2.6, 16.1, 26.4]), w([9, 16.05, 27]), w([17, 15.95, 25.6]), w([27.6, 15.75, 25])], w: 2.2, speed: 1.6, depth: 0.4 });
@@ -94,7 +94,7 @@ export const THORNBACK: Isle = {
     // ── from tree to tree ──
     for (const q of TREES) { giant(i, t, X + q.x, Z + q.z, q.s); t.solid(cyl(X + q.x, Z + q.z, q.y - 0.3, q.y, 2.6)); }
     const B = TREES[1]; for (const q of spans(i)) spanSolid(t, q); for (const q of ladders(i)) rungs(t, q);
-    t.sight('upstairs', 'The Upstairs Neighbour', 'A hammock, a kettle and a doormat, eleven metres up. The mat says WIPE THEM.', X + B.x, Z + B.z, 3.4, B.y); t.spot({ x: X + B.x + 1.2, y: B.y, z: Z + B.z + 1.5, r: 1.5, label: 'Read the carved bark', icon: 'map', deed: 'thornread', n: 2 }); t.spot({ x: X + B.x - 1.4, y: B.y, z: Z + B.z - 1.3, r: 1.5, label: 'Put your feet up', icon: 'heart', deed: 'rest', n: 0 }); t.lamp(X + B.x + 0.6, B.y + 2.1, Z + B.z + 1.8, { c: [0.6, 0.36, 0.14], r: 9, size: 0.8, day: 0.04 }); put(i, t, 'junk', { k: 'jars', x: X + B.x + 0.4, y: B.y, z: Z + B.z - 1.9, n: 3, s: 0.7 });
+    t.sight('upstairs', 'The Upstairs Neighbour', 'A hammock, a kettle and a doormat, eight metres up. The mat says WIPE THEM.', X + B.x, Z + B.z, 3.4, B.y); t.spot({ x: X + B.x + 1.2, y: B.y, z: Z + B.z + 1.5, r: 1.5, label: 'Read the carved bark', icon: 'map', deed: 'thornread', n: 2 }); t.spot({ x: X + B.x - 1.4, y: B.y, z: Z + B.z - 1.3, r: 1.5, label: 'Put your feet up', icon: 'heart', deed: 'rest', n: 0 }); t.lamp(X + B.x + 0.6, B.y + 2.1, Z + B.z + 1.8, { c: [0.6, 0.36, 0.14], r: 9, size: 0.8, day: 0.04 });
     // ── pitcher plants ──
     for (const [x, z, p, s] of PITCHERS) { const y = H(x, z); t.zone({ k: 'bounce', x: X + x, z: Z + z, r: 0.95 * s, y0: y - 0.6, y1: y + 1, p }); t.keep(X + x, Z + z, 1.9); }
     t.sight('belch', 'The Belching Garden', 'Plants that eat flies and spit out pirates. You are the wrong size of snack.', X + 46, Z + 60.5, 6.5);
@@ -106,17 +106,16 @@ export const THORNBACK: Isle = {
     for (const [ex, ez, h, r, open] of EGGS) { const y = H(ex, ez); t.solid(cyl(X + ex, Z + ez, y - 1, y + h * (open ? 0.42 : 0.86), r * 0.9)); } t.keep(X + NEST[0], Z + NEST[1], NEST[2] + 1.5); t.sight('clutch', 'The Clutch', 'Four eggs of stone, as tall as you. One is open, from the inside.', X + NEST[0], Z + NEST[1], 5.5); t.spot({ x: X + NEST[0], z: Z + NEST[1], r: 2.6, label: 'Knock on an egg', icon: 'hand', deed: 'thornegg' }); t.lamp(X + NEST[0], H(NEST[0], NEST[1]) + 1, Z + NEST[1], { c: [0.5, 0.3, 0.1], r: 8, size: 0, day: 0.02 });
     // ── the mushroom hollow ──
     for (const [x, z, h, r] of CAPS) { const y = H(x, z); t.solid(cyl(X + x, Z + z, y - 1, y + h * 0.9, 0.16 * r + 0.14)); t.solid(cyl(X + x, Z + z, y + h - 0.35, y + h, r * 0.86)); t.keep(X + x, Z + z, r + 0.4); } t.lamp(X + 37.5, H(37.5, -66) + 1.6, Z - 66, { c: [0.16, 0.5, 0.46], r: 12, size: 0, day: 0.03 }); t.lamp(X + 42, H(42, -62) + 1.4, Z - 61, { c: [0.3, 0.3, 0.6], r: 8, size: 0, day: 0.02 });
-    t.sight('lantern', 'The Lantern Hollow', 'Mushrooms with the lights on. Come back after dark, they try harder.', X + 38, Z - 65, 7); t.spot({ x: X + 36.6, z: Z - 62.5, r: 2.4, label: 'Tap a mushroom', icon: 'hand', deed: 'thorncap' }); put(i, t, 'motes', { k: 'spores', x: X + 38, z: Z - 65, rx: 9, rz: 8, h: 5, n: 90 }); put(i, t, 'junk', { k: 'basket', x: X + 34, z: Z - 57.6, s: 1 });
+    t.sight('lantern', 'The Lantern Hollow', 'Mushrooms with the lights on. Come back after dark, they try harder.', X + 38, Z - 65, 7); t.spot({ x: X + 36.6, z: Z - 62.5, r: 2.4, label: 'Tap a mushroom', icon: 'hand', deed: 'thorncap' }); put(i, t, 'motes', { k: 'spores', x: X + 38, z: Z - 65, rx: 9, rz: 8, h: 5, n: 90 });
     // ── the head ──
     const hx = X + 76, hz = Z + 90, hy = Math.max(0.3, H(76, 90)); t.keep(hx, hz, 12); for (const [a, b, r, y] of [[-7.5, -4.5, 4.4, 6.4], [-2.5, -2, 3.9, 6], [2.5, 0.8, 3.4, 4.6], [7, 3, 2.9, 3.3], [10.2, 4.8, 2.2, 2.3]] as const) t.solid(cyl(hx + a, hz + b, hy - 2, hy + y, r));
     { t.sight('sleeper', 'The Sleeper', 'A snout, a brow and one shut eye, all of it stone. The breath is warm, though.', X + 86, Z + 88, 9, Math.max(0, H(86, 88))); t.spot({ x: X + 88, z: Z + 91.5, y: Math.max(0, H(88, 91.5)), r: 4, label: 'Tickle its nose', icon: 'hand', deed: 'thornnose', hold: 0.8 }); t.secret('nightpearl', X + 91, Z + 90); }
     // ── the gate on the beach ──
-    t.sight('crossed', 'The Crossed Thorns', 'Two claws of stone over one small path. The path goes in. So do you.', X + 94, Z + 5, 7.5); put(i, t, 'cloth', { k: 'flags', a: w([95.2, H(95, -3) + 5.6, -0.6]), b: w([93.4, H(93, 12) + 5.3, 9.9]), cols: [0xc9a24a, 0x3f7f78, 0xb5573f], torn: 0.6, sag: 1.2, n: 11 });
-    put(i, t, 'junk', { k: 'boat', x: X + 109, z: Z - 9, yaw: 0.9 }); put(i, t, 'junk', { k: 'sign', x: X + 101.5, z: Z + 8.6, yaw: -Math.PI / 2 + 0.3 }); t.spot({ x: X + 102.2, z: Z + 8.6, r: 1.8, label: 'Read the sign', icon: 'map', deed: 'thornread', n: 4 });
+    t.sight('crossed', 'The Crossed Thorns', 'Two claws of stone over one small path. The path goes in. So do you.', X + 94, Z + 5, 7.5); put(i, t, 'cloth', { k: 'flags', a: w([95.6, H(95, -5) + 5.6, -1.4]), b: w([93.6, H(93, 14) + 5.3, 11.4]), cols: [0xc9a24a, 0x3f7f78, 0xb5573f], torn: 0.6, sag: 1.2, n: 11 });
+    put(i, t, 'junk', { k: 'sign', x: X + 101.5, z: Z + 8.6, yaw: -Math.PI / 2 + 0.3 }); t.spot({ x: X + 102.2, z: Z + 8.6, r: 1.8, label: 'Read the sign', icon: 'map', deed: 'thornread', n: 4 });
     // ── along the way ──
     put(i, t, 'rock', { ...pile({ x: X + 72, y: H(72, -14), z: Z - 14, r: 3, h: 2.6, seed: 3 }), moss: 0.9, cell: 0.55 }); put(i, t, 'rock', { ...pile({ x: X + 47, y: H(47, 12), z: Z + 12, r: 2.4, h: 2, seed: 8 }), moss: 0.9, cell: 0.5 });
-    put(i, t, 'column', { x: X + 66, z: Z - 4, h: 4.4, r: 0.4, broken: 0.3, fallen: true, moss: 0.75 });
-    put(i, t, 'life', { k: 'bird', x: X + 62, z: Z - 6, r: 3.5, n: 5, col: 0xd8503a }); put(i, t, 'life', { k: 'bird', x: X + 20, y: H(20, 60) + 0.1, z: Z + 60, r: 3, n: 3, col: 0x3f8fc0 }); put(i, t, 'life', { k: 'butterfly', x: X + 44, z: Z + 22, r: 7, n: 6 }); put(i, t, 'life', { k: 'butterfly', x: X + 48, z: Z + 60, r: 5, n: 4, col: 0xe8a030 }); put(i, t, 'life', { k: 'lizard', x: X + 60, z: Z - 12, r: 6, n: 2 });
+    put(i, t, 'life', { k: 'bird', x: X + 62, z: Z - 6, r: 3.5, n: 5, col: 0xd8503a }); put(i, t, 'life', { k: 'bird', x: X + 20, y: H(20, 60) + 0.1, z: Z + 60, r: 3, n: 2, col: 0x3f8fc0 }); put(i, t, 'life', { k: 'butterfly', x: X + 44, z: Z + 22, r: 7, n: 5 }); put(i, t, 'life', { k: 'butterfly', x: X + 48, z: Z + 60, r: 5, n: 3, col: 0xe8a030 }); put(i, t, 'life', { k: 'lizard', x: X + 60, z: Z - 12, r: 6, n: 2 });
     for (const [x, z, r] of [[56, -14, 12], [44, 30, 10], [50, 50, 10], [-16, 6, 10]] as const) put(i, t, 'motes', { k: 'fireflies', x: X + x, z: Z + z, y: H(x, z) + 0.3, rx: r, rz: r, h: 4, n: 36 });
     // ── landmarks for treasure maps ──
     t.riddle('the crossed thorns', X + 94, Z + 5, 5); t.riddle('the sleeping head', X + 80, Z + 88, 8); t.riddle('the bird drum', F(0, 0, 23.4)[0], F(0, 0, 23.4)[2], 4); t.riddle('the lantern mushrooms', X + 38, Z - 65, 7);
