@@ -5,6 +5,7 @@ import { sound } from '../core/audio';
 import { BLOSSOM_DEEDS } from './deeds/blossom';
 import { FIRE_DEEDS } from './deeds/fire';
 import { GREEN_DEEDS } from './deeds/green';
+import { NINTH_DEEDS } from './deeds/ninth';
 import { SHALLOWS_DEEDS } from './deeds/shallows';
 import { STONE_DEEDS } from './deeds/stone';
 
@@ -29,4 +30,4 @@ export const DEEDS: Record<string, Deed> = {
   rest: (g, _s, _i, mine) => { if (mine) g.player.emote = 'sit'; },
   bell: (_g, s) => sound.play('bell' + (s.n % 3), s.x, s.y + 1, s.z),
 };
-Object.assign(DEEDS, GREEN_DEEDS, BLOSSOM_DEEDS, FIRE_DEEDS, SHALLOWS_DEEDS, STONE_DEEDS);
+Object.assign(DEEDS, GREEN_DEEDS, BLOSSOM_DEEDS, FIRE_DEEDS, SHALLOWS_DEEDS, STONE_DEEDS, NINTH_DEEDS);

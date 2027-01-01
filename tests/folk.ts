@@ -1,11 +1,20 @@
+import { reach } from './isles';
 /** Checks on the Reefborn: they are where they should be, keep their manners, lead the way and take presents. */
+import { sound } from '../src/core/audio';
+import { Beasts } from '../src/player/beasts';
 import { LOOT } from '../src/render/items';
 import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
 import { deeps } from '../src/world/deep';
+import * as THREE from 'three';
+import { damp, hyp } from '../src/core/math';
+import { room } from '../src/player/chase';
+import { Body, stepBody } from '../src/player/physics';
+import { SeaLegs } from '../src/player/sealegs';
+import { toWorld } from '../src/sim/shipmath';
+import { spec } from '../src/sim/types';
 import { clearWay, FOLK, folkHomes } from '../src/world/folk';
 import { ground, islands } from '../src/world/world';
-import { ground } from '../src/world/world';
 
 interface Kit { ok: (c: unknown, m: string) => void; test: (n: string, f: () => void) => void; mk: () => { s: Sim; p: PlayerS }; run: (s: Sim, sec: number, f?: () => boolean | void) => Ev[]; }
 export function folkTests({ ok, test, mk, run }: Kit) {
@@ -21,4 +30,15 @@ export function folkTests({ ok, test, mk, run }: Kit) {
     FOLK.forEach((f, v) => { const { s, p, m } = meet(v); const q = deeps().filter((k) => k.k !== 'hoard' && clearWay(m.x, m.z, k.x, k.z) && Math.hypot(k.x - m.x, k.z - m.z) > 6).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(p, { x: m.x + 2, y: m.y - 0.9, z: m.z }); s.act(1, ['folk', m.id, 'lead', q.id]); ok(m.st === 'lead', `${f.name} sets off`); let wait = 0, far = 0; const e = run(s, 120, () => { s.mobs = s.mobs.filter((k) => k.type === 'f'); const d = Math.hypot(m.x - p.x, m.z - p.z); far = Math.max(far, d); if (wait++ > 240 && d > 4) { p.x += ((m.x - p.x) / d) * (4 / 30); p.z += ((m.z - p.z) / d) * (4 / 30); p.y = Math.max(ground(p.x, p.z) + 0.3, -6); } return m.st === 'show'; }); ok(m.st === 'show', `${f.name} arrives (${m.st}, ${Math.hypot(m.x - q.x, m.z - q.z).toFixed(0)} m left)`); ok(far < 30, `${f.name} waits, ${far.toFixed(0)} m`); ok(Math.hypot(m.x - q.x, m.z - q.z) < 4, 'at the treasure'); void e; });
   });
   test('drifters do not stand inside one another', () => { const { s, p } = mk(); const i = islands.find((q) => q.type === 'jungle')!, d = i.digs[0]; Object.assign(p, { space: 0, x: d.x, y: d.y ?? 3, z: d.z }); p.y = ground(d.x, d.z); for (let k = 0; k < 5; k++) s.mob('d', d.x + 9 + (k % 2) * 0.1, d.z + 0.1 * k, 0, { y: ground(d.x + 9, d.z), home: { x: d.x, z: d.z, r: 12 } } as never); run(s, 7, () => { p.hp = 100; p.y = ground(p.x, p.z); }); const L = s.mobs.filter((m) => m.type === 'd'); ok(L.length >= 4, `${L.length} drifters`); let near = 9; for (const a of L) for (const b of L) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z)); ok(near > 0.62, `closest two are ${near.toFixed(2)} m apart`); ok(L.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < 3), 'they still come for you'); });
+  test('the third-person camera stays out of walls, masts and decks', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q), m = sp.masts[0], at = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => { const o = toWorld(q, x, y, z), e = toWorld(q, x + dx, y + dy, z + dz).sub(o).normalize(); return room(o, e, 3.6, q); };
+    ok(at(0, sp.deckY + 1.6, m.z + 1.5, 0, 0, -1) < 1.3, `${kind}: mast`); ok(at(1.2, sp.deckY + 1.6, sp.capZ, 0, -0.9, 0.3) < 1.8, `${kind}: deck`); ok(at(0.8, sp.holdY + 1.5, 0, 1, 0, 0) + 0.8 < (sp.B / 2) * 0.85, `${kind}: hold`); ok(at(1.1, sp.deckY + 1.9, sp.capZ + 0.5, 1, 0.15, 0) === 3.6, `${kind}: over the rail`); }
+    const i = islands.find((k) => k.type === 'jungle')!; let low = 9; for (let a = 0; a < 6.28; a += 0.5) for (const r of [0.3, 0.6]) { const x = i.x + Math.cos(a) * i.r * r, z = i.z + Math.sin(a) * i.r * r, o = new THREE.Vector3(x, ground(x, z) + 1.6, z), d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize(), k = room(o, d, 3.6, null); low = Math.min(low, o.y + d.y * k - ground(o.x + d.x * k, o.z + d.z * k)); } ok(low > 0.2, `over the ground by ${low.toFixed(2)} m`); });
+  test('a storm slides people about, but not down the hatch and not overboard', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q); let far = 0; for (let n = 0; n < 24; n++) { const L = new SeaLegs(), z = -sp.L * 0.32 + (n / 23) * sp.L * 0.5, b = { x: (n % 2 ? 1 : -1) * 1.9, y: sp.deckY, z, vx: 0, vy: 0, vz: 0, ground: true, water: false } as unknown as Body, x0 = b.x; if (Math.abs(z - sp.hatch.z0) > 90) continue;
+      for (let k = 0; k < 900; k++) { q.roll = 0.42 * Math.sin(k * 0.021 + n); q.pitch = 0.3 * Math.sin(k * 0.017 + n * 2); L.update(q, b, 1 / 30, false, 1.6); b.vx = damp(b.vx, L.vx, 13, 1 / 30); b.vz = damp(b.vz, L.vz, 13, 1 / 30); stepBody(b, 1 / 30, sp); far = Math.max(far, Math.abs(b.x - x0)); } ok(b.y > sp.deckY - 0.4, `${kind} ${n}: fell to ${b.y.toFixed(1)} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`); ok(Math.abs(b.x) < sp.B / 2, `${kind} ${n}: still aboard`); } ok(far > 0.5, 'they do slide'); } });
+  test('the sea monsters can be heard', () => {
+    const { s } = mk('cutter'), q = s.mine!, B = new Beasts(), was = sound.play, heard: Record<string, number> = {}; sound.play = ((n: string) => { heard[n] = (heard[n] ?? 0) + 1; }) as typeof sound.play; Object.assign(q, { x: 430, z: -250 }); s.startKraken(q); let wrapped = false;
+    for (let i = 0; i < 30 * 45; i++) { q.water = 0; q.holes = 0; q.sink = 0; s.step(1 / 30); s.events.length = 0; if (s.mobs.some((m) => m.st === 'wrap')) wrapped = true; B.step(1 / 30, s.mobs, q.x, q.z, s.env.t); } sound.play = was;
+    ok((heard.armrise ?? 0) >= 4 && heard.armrise <= 9, `an arm coming up is heard once each (${heard.armrise})`); ok(heard.armwind > 1, `and when it winds up (${heard.armwind})`); ok(heard.breath > 1 && heard.breath < 14, `the head breathes (${heard.breath})`); ok(!wrapped || heard.squeezed > 1, `a squeezed hull groans (${heard.squeezed})`); ok(Object.values(heard).reduce((a, b) => a + b, 0) < 90, 'without a racket');
+  });
+  test('every village has a fire, a crowd after dark and room to walk', () => { for (const i of islands.filter((q) => q.type === 'haven')) { const K = i.noises.map((n) => n.k); ok(K.includes('fire') && K.includes('crowd'), `${i.name} can be heard: ${K.join()}`); ok(i.noises.every((n) => hyp(n.x - i.plaza.x, n.z - i.plaza.z) < 40), 'near the square'); const can = reach(i); for (const n of i.npcs) ok(can(n.x, n.y, n.z, 2.4, 2), `${n.role} on ${i.name} can be walked to`); } });
 }

@@ -3,6 +3,7 @@ import type { Island, Palette, PropType, Solid } from './world';
 import { BLOSSOM } from './isles/blossom';
 import { FIRE } from './isles/fire';
 import { GREEN } from './isles/green';
+import { NINTH } from './isles/ninth';
 import { SHALLOWS } from './isles/shallows';
 import { STONE } from './isles/stone';
 
@@ -17,7 +18,7 @@ export interface Isle {
   /** One line under the name when you arrive. */ line: string;
   /** Change the ground: `x`, `z` are metres from the middle of the island, `h` the height so far; return the new height. Runs for every corner, before anything is placed. */
   shape?(x: number, z: number, h: number, i: Island): number;
-  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood;
+  pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean;
   /** Place sites, sights, spots and secrets, before plants and rocks grow around them. */
   build?(i: Island, t: Tools): void;
 }
@@ -38,7 +39,7 @@ export interface Spot { x: number; y: number; z: number; r: number; label: strin
 /** Air or ground that acts on whoever is in it. bounce: throws you up at `p` m/s. lift: carries you up at `p` m/s. push: blows along `yaw` at `p` m/s. heal: `p` health per second. */
 export interface Zone { k: 'bounce' | 'lift' | 'push' | 'heal'; x: number; z: number; r: number; y0: number; y1: number; p: number; yaw?: number; }
 /** A sound that never stops: fall = falling water, lava = a deep rumble, wind = a whistle in stone, hiss = steam, hum = a low note, fire = a crackle. Heard within `r` metres; v is how loud (1). */
-export interface Noise { k: 'vent' | 'fall' | 'lava' | 'wind' | 'hiss' | 'hum' | 'fire'; x: number; y: number; z: number; r: number; v: number; }
+export interface Noise { /** only after dark */ night?: boolean; k: 'crowd' | 'vent' | 'fall' | 'lava' | 'wind' | 'hiss' | 'hum' | 'fire'; x: number; y: number; z: number; r: number; v: number; }
 /** Treasure that a solved riddle brings to light, see `secret` in the deeds. */
 export interface Secret { x: number; y: number; z: number; loot: string; }
 
@@ -62,7 +63,7 @@ export interface Tools {
 }
 export const ISLES: Record<string, Isle> = {};
 /** Called once, before the islands are made. */
-export function loadIsles() { Object.assign(ISLES, GREEN, BLOSSOM, FIRE, SHALLOWS, STONE); }
+export function loadIsles() { Object.assign(ISLES, GREEN, BLOSSOM, FIRE, SHALLOWS, STONE, NINTH); }
 
 // ── helpers for `shape` ──
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

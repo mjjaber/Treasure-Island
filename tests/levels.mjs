@@ -1,0 +1,9 @@
+/** Every step between quality levels during play: no errors from the graphics card, and the world is still there. */
+import { launch, ok, open, done } from './lib.mjs';
+const b = await launch(), { p, errs } = await open(b, process.env.URL + '?tier=2', { touch: false, w: 320, h: 180 }); await p.getByRole('button', { name: 'Set sail' }).click();
+await p.evaluate(() => { const g = saltlight; window.requestAnimationFrame = () => 0; g.input.lock = () => {}; g.hands.root.visible = false; const h = g.world.islands[0]; g.player.place(h.plaza.x, h.npcs[0].y + 0.1, h.plaza.z, 0, 0.6);
+  // how many different colours there are in the lower half: an empty world has hardly any
+  window.look = () => { const v = g.view, gl = v.r.getContext(); while (gl.getError()); for (let i = 0; i < 3; i++) g.frame(33); const e = gl.getError(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * (h >> 1) * 4); v.r.setRenderTarget(null); g.frame(33); gl.readPixels(0, 0, w, h >> 1, gl.RGBA, gl.UNSIGNED_BYTE, a); const S = new Set(); for (let i = 0; i < a.length; i += 28) S.add(((a[i] >> 4) << 8) | ((a[i + 1] >> 4) << 4) | (a[i + 2] >> 4)); return { e, n: S.size }; }; });
+const first = await p.evaluate(() => { for (let i = 0; i < 40; i++) saltlight.frame(33); return look(); }); ok(!first.e && first.n > 60, `level 2 to begin with (${first.n} colours)`);
+for (const t of [0, 2, 1, 0, 1, 3, 0, 3, 2]) { const r = await p.evaluate((t) => { saltlight.view.gov.set(t); for (let i = 0; i < 4; i++) saltlight.frame(33); return look(); }, t); ok(!r.e && r.n > 60, `to level ${t} (${r.e || 'no error'}, ${r.n} colours)`); }
+const bare = await p.evaluate(() => { const v = saltlight.view; v.applyTier(0); saltlight.frame(33); v.applyTier(2); return look(); }); ok(!bare.e && bare.n > 60, `and without the governor (${bare.e || 'no error'}, ${bare.n} colours)`); ok(!errs.length, `no errors ${errs.slice(0, 2).join(' | ')}`); await done(b);

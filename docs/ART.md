@@ -29,6 +29,9 @@ JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in verte
 - `ctx.ts`: a scenery module has `group`, `setTier(tier, T)` and `update(ctx)`.
 - `post.ts`: shadow map, HDR, glow, sun rays, grading.
 
+## Tales
+A tale is a chain of chapters that the whole crew lives through together. Each has four files: the words and places (`world/tales.ts`, `world/soup.ts`), the host's rules (`sim/`), the pirate's side with goals, buttons, menu and news (`player/`), and what it puts into the world (`render/tale.ts`, `render/soup.ts`). The host keeps where the crew has got to in `env.tale` as `name:chapter:...`, so somebody who joins late sees the right page. Only one tale is told at a time; `save.tale` remembers the last chapter reached, and 99 once it is done.
+
 ## Looking at your work
 ```
 npx vite build --outDir /some/dir        # or plain `npx vite build` into dist/

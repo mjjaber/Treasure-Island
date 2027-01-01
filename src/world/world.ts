@@ -3,6 +3,7 @@ import { clamp, hyp, lerp, smooth, TAU, sat } from '../core/math';
 import { DIVES, IslandDef, ISLANDS } from './layout';
 import { setDepthFn, setOpen } from './waves';
 import { Isle, ISLES, loadIsles, Noise, Secret, Sight, Site, Spot, Tools, Woods, Zone } from './isle';
+import { Decor, planFort, planHaven } from './village';
 
 export const CELL = 2;
 export const SEA_FLOOR = -27;
@@ -56,10 +57,10 @@ const LM: [string, string][] = [
 export class Island {
   readonly name: string; readonly x: number; readonly z: number; readonly r: number; readonly type: IslandDef['type'];
   readonly def: IslandDef; readonly half: number; readonly n: number; readonly h: Float32Array; readonly pal: Palette;
-  readonly id: number;
+  readonly id: number; readonly hidden: boolean;
   solids: Solid[] = []; props: Prop[] = []; landmarks: Landmark[] = []; npcs: Npc[] = []; buildings: Building[] = [];
-  /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight. */
-  lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number }[] = [];
+  /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight, `p` how strong (1 if left out). */
+  lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number; p?: number }[] = [];
   /** What makes this island its own, see isle.ts. */
   readonly isle: Isle; sites: Site[] = []; sights: Sight[] = []; spots: Spot[] = []; zones: Zone[] = []; secrets: Secret[] = []; noises: Noise[] = []; private ways: [number, number][][] = [];
   /** Good places to bury things, stash barrels and stand enemies. */
@@ -68,11 +69,13 @@ export class Island {
   plaza = { x: 0, z: 0 };
   path: { x: number; z: number }[] = [];
   flat: { x: number; z: number; r: number; y: number }[] = [];
+  /** Furniture of villages and forts, see village.ts. */
+  decor: Decor[] = [];
   grid = new Map<number, Solid[]>();
   peak = 0;
 
   constructor(def: IslandDef, id: number) {
-    this.def = def; this.id = id; this.name = def.name; this.x = def.x; this.z = def.z; this.r = def.r; this.type = def.type;
+    this.def = def; this.id = id; this.name = def.name; this.x = def.x; this.z = def.z; this.r = def.r; this.type = def.type; this.hidden = !!def.hidden;
     this.half = Math.ceil((def.r * 1.5 + 30) / (CELL * 24)) * CELL * 24;
     this.n = (this.half * 2) / CELL + 1;
     this.h = new Float32Array(this.n * this.n);
@@ -82,7 +85,7 @@ export class Island {
       const v = this.shape(i * CELL - this.half, j * CELL - this.half);
       this.h[j * this.n + i] = v;
     }
-    if (def.type !== 'spires' && def.type !== 'volcano' && def.type !== 'mesa') this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
+    if (def.type !== 'spires' && def.type !== 'volcano' && def.type !== 'mesa' && !this.isle.bare) this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
     this.populate();
     for (const s of this.solids) {
       const gx0 = Math.floor((s.x - s.r - 0.6) / 8), gx1 = Math.floor((s.x + s.r + 0.6) / 8), gz0 = Math.floor((s.z - s.r - 0.6) / 8), gz1 = Math.floor((s.z + s.r + 0.6) / 8);
@@ -185,6 +188,7 @@ export class Island {
     const busy: { x: number; z: number; r: number }[] = [];
     for (const b of this.buildings) busy.push({ x: b.x, z: b.z, r: b.kind === 'fort' ? 30 : b.kind === 'dock' ? 10 : 7.5 * b.s });
     if (type === 'haven') busy.push({ x: this.plaza.x, z: this.plaza.z, r: 13 });
+    if (type === 'haven') for (const d of this.decor) if (d.y > 0) busy.push({ x: d.x, z: d.z, r: d.k === 'lamp' ? 0.8 : d.k === 'tower' ? 5 : 2 });
     const free = (x: number, z: number, m: number) => busy.every((b) => d2s(b.x - x, b.z - z) > (b.r + m) * (b.r + m));
     if (this.isle.build) this.isle.build(this, this.tools(rng, busy, free));
     // landmarks used by riddles
@@ -233,7 +237,8 @@ export class Island {
       }
     };
     const some = (...l: [PropType, number][]): PropType => { let q = rng.next() * l.reduce((a, b) => a + b[1], 0); for (const [t, w] of l) if ((q -= w) < 0) return t; return l[0][0]; }, R = (a: number, b: number) => rng.range(a, b);
-    if (type === 'bar') {
+    if (this.isle.bare) scatter(26, 0.5, (y, sl) => y > -2.5 && y < 7.5 && sl < 1 && [some(['rockS', 3], ['pebble', 2], ['rockM', 1]), R(0.6, 1.4)]);
+    else if (type === 'bar') {
       scatter(3, 2, (y) => y > 1.1 && [some(['palm', 1], ['palmB', 1]), R(0.8, 1.15)]); scatter(4, 0.9, (y) => y > 1.7 && [some(['bush', 1], ['bushF', 1]), R(0.6, 0.95)]); scatter(1, 1.5, (y) => y > 0.5 && y < 1.5 && ['drift', R(0.9, 1.3)], { lie: true }); scatter(1, 2, (y) => y > -1.5 && y < 0.6 && ['rockM', R(0.7, 1)]);
       scatter(5, 0.6, (y) => y > -1.5 && y < 1.1 && ['rockS', R(0.7, 1.5)]); scatter(12, 0.3, (y) => y > 0.35 && y < 1.5 && [some(['shells', 2], ['pebble', 1]), R(0.8, 1.25)], { lie: true });
     } else {
@@ -332,8 +337,8 @@ export class Island {
     const hb = { x: D.x + sx * 1.1 + dx * (D.len - 9), z: D.z + sz * 1.1 + dz * (D.len - 9) };
     this.npcs.push({ id: this.id * 10 + 9, role: 'harbour', name: 'Harbourmaster ' + rng.pick(['Crumb', 'Pike', 'Loomis', 'Dray']), x: hb.x, y: D.y, z: hb.z, yaw: Math.atan2(sx, sz) });
     for (let d = 0; d <= 1; d += 0.1) this.path.push({ x: lerp(P.x, D.x, d), z: lerp(P.z, D.z, d) });
-    for (let i = 0; i < 12; i++) { const a = rng.range(0, TAU), q = { x: P.x + Math.cos(a) * rng.range(9, 12), z: P.z + Math.sin(a) * rng.range(9, 12) }; const t = rng.chance(0.5) ? 'crate' : 'barrel'; if (Math.abs((q.x - P.x) * sx + (q.z - P.z) * sz) < 4) continue; this.addProp(t, q.x, q.z, 1, rng, 3.4); this.solids.push(cyl(q.x, q.z, 2, 4.4, 0.55)); }
-    for (let i = 0; i < 7; i++) { const u = rng.range(0.1, 0.8), sd = rng.chance(0.5) ? 1.45 : -1.45, q = { x: D.x + dx * D.len * u + sx * sd, z: D.z + dz * D.len * u + sz * sd }; this.addProp(rng.chance(0.5) ? 'crate' : 'barrel', q.x, q.z, 0.85, rng, D.y); this.solids.push(cyl(q.x, q.z, D.y, D.y + 0.9, 0.45)); }
+    planHaven(this, { box, cyl });
+    for (const d of this.decor) { if (d.k === 'fire') this.noises.push({ k: 'fire', x: d.x, y: d.y, z: d.z, r: 17, v: 0.9 }); if (d.k === 'heart' && this.id) this.noises.push({ k: 'fall', x: d.x, y: d.y + 1, z: d.z, r: 22, v: 0.4 }); if (d.k === 'terrace') this.noises.push({ k: 'crowd', night: true, x: d.x, y: d.y + 1, z: d.z, r: 30, v: 0.9 }); }
   }
 
   private buildFort(rng: Rng) {
@@ -346,6 +351,7 @@ export class Island {
     wall(-5, 8, 0.6, 6, 8); wall(5, 8, 0.6, 6, 8); wall(0, 14, 5.6, 0.6, 8); wall(-3.4, 2, 2, 0.6, 8); wall(3.4, 2, 2, 0.6, 8);
     for (let i = 0; i < 10; i++) { const a = rng.range(0, TAU), d = rng.range(9, 18), p = { x: this.x + Math.cos(a) * d, z: this.z + Math.sin(a) * d }; this.spawns.push(p); }
     for (const [lx, lz] of [[-17, 12], [16, 15], [-15, -14]] as const) { const p = this.local(this.x, this.z, gate, lx, lz); this.stashes.push({ x: p.x, y, z: p.z, yaw: 0 }); this.solids.push(cyl(p.x, p.z, y - 1, y + 1.05, 0.5)); }
+    planFort(this, { box, cyl }, gate, W, y);
   }
   /** Fort-local to world. */
   fortPoint(lx: number, lz: number) { const b = this.buildings[0]; return this.local(b.x, b.z, b.yaw, lx, lz); }

@@ -4,6 +4,7 @@ import { MAP_HALF } from '../world/world';
 import { MEAN, NW, SEA_GLSL as WAVES_GLSL } from '../world/waves';
 import { makeShoreTex, SHORE_GLSL, TIDE_GLSL } from './shore';
 import { makeWaterTex } from './watertex';
+import { SKY_U } from './sky';
 import { foam } from './foam';
 import { Rng } from '../core/rng';
 
@@ -59,10 +60,13 @@ float inkAt(vec2 p){ return uInk.w*(1.-smoothstep(uInk.z*.55,uInk.z,length(p-uIn
 /** The sea with a graphics card. */
 const FRAG_HI = SHADE_GLSL + /* glsl */ `
 const mat2 R1=mat2(${rot(LAYERS[0][1])}),R2=mat2(${rot(LAYERS[1][1])}),R3=mat2(${rot(LAYERS[2][1])});
-varying vec2 vC; // cloud shadow as in cloudLit(), wind patches: both are broad enough for the corners of the sheet
+uniform float uRain; varying vec2 vC; // cloud shadow as in cloudLit(), wind patches: both are broad enough for the corners of the sheet
 vec2 rip(vec2 uv){ return texture2D(uRip,uv).rg*2.-1.; }
 /** Swell per pixel: slope (x, z), height, and how fast it is falling. Waves too small for the pixel (pl metres long) fade out. */
 vec4 swell(vec2 p,float pl){ vec4 o=vec4(0.); for(int i=0;i<${N};i++){ vec4 w=uWave[i]; float f=smoothstep(2.,7.,uWaveL[i]/pl); float a=dot(p,w.xy)+w.w; float e=exp(sin(a)-1.); float d=w.z*e*cos(a)*f; o.xy+=w.xy*d; o.z+=w.z*(e-${MEAN})*f; o.w+=d*sqrt(length(w.xy)*9.8); } return o; }
+/** Rings where raindrops land: slope of the water (x, z), and the splash itself. */
+vec3 drops(vec2 p,float t){ vec3 o=vec3(0.); for(int i=0;i<2;i++){ vec2 q=(i==0?p:R2*p+vec2(3.7,1.3))*(i==0?1.55:2.3),c=floor(q),h=fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453);
+  float a=t*1.5+h.x*9.,k=fract(a); vec2 d=q-c-(.32+.36*fract(h.yx*17.+floor(a)*vec2(.37,.61))); float r=length(d)+1e-4,w=r-k*.3; o.xy+=d/r*sin(w*55.)*smoothstep(.085,0.,abs(w))*(1.-k)*(1.-k); o.z+=smoothstep(.04,.01,r)*smoothstep(.14,.02,k); } return o; }
 /** Depth of a usual beach D metres out, see coast() in world/world.ts. */
 float beachAt(float D){ D=max(D,0.); return D*(.09+.3*smoothstep(0.,9.,D)); }
 /** One or two taps of the sun's shadow map: ships, palms and cliffs on the water. */
@@ -150,6 +154,8 @@ void main(){
     float cut=1.03-amt*1.02,w=.10+min(pl*.05,.5)+.14*(1.-min(amt,1.)); fo=smoothstep(cut,cut+w,la)*smoothstep(.03,.2,amt); thick=smoothstep(cut,cut+.5,la); }
   fo*=film;
 
+  float drip=0.; if(uRain>.03&&L<36.){ vec3 d=drops(p,t)*min(uRain*1.4,1.)*smoothstep(36.,12.,L); g+=d.xy*.24; drip=d.z*.7+clamp(dot(d.xy,V.xz)*.6,-.03,.4); }
+
   // 4. light ---------------------------------------------------------------------------------------------------------
   float slope2=.0011+.013*smoothstep(.02,2.6,pl)*(.5+.7*gust); // ripples too small to see still spread the light
   vec3 n=normalize(vec3(-g.x,1.,-g.y)); float nv=clamp(dot(n,V),.0,1.); float rg=sqrt(slope2);
@@ -184,7 +190,7 @@ void main(){
   // 5. put it together (premultiplied: what is not covered shows the sea floor) --------------------------------------
   float al=1.-(1.-F)*(1.-solid); vec3 col=sky*F+body*(1.-F)*solid;
   vec3 fc=(uAmbSky*.92+uSunCol*lit*(.34+.52*max(dot(n,uSunDir),0.))+vec3(uFlash))*mix(vec3(.66,.88,.92),vec3(.97,.99,1.),thick); fc*=1.-.30*rg0*smoothstep(.62,.30,texture2D(uRip,p*.061+g*.3).b)-.16*rg0*smoothstep(.6,.3,r1.b); float fk=fo*mix(.72,.96,thick); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); // by moonlight foam is grey, not blue
-  col=mix(col,fc,fk); al=mix(al,1.,fk); col+=spec*(1.-fk)+lampsAt(vW,n)*(fk*.8+.03); col*=film; al*=film;
+  col=mix(col,fc,fk); al=mix(al,1.,fk); col+=spec*(1.-fk)+lampsAt(vW,n)*(fk*.8+.03)+(uAmbSky*.9+uSunCol*.2)*drip; col=max(col,0.)*film; al*=film;
   gl_FragColor=vec4(outc(mix(col,vF.rgb*al,vF.a)),al); }`;
 
 /** The sea without one: two texture samples, everything else per corner. */
@@ -234,7 +240,7 @@ export class Ocean {
   constructor(front = 84, rows = 62) {
     G.uRip.value = makeWaterTex();
     this.mat = rawMat({
-      uniforms: { uInk: { value: this.ink }, uShore: { value: makeShoreTex() }, uFoam: foam.tex, uFn: foam.near, uFf: foam.far, uOff: { value: this.off }, uPix: this.pix },
+      uniforms: { uInk: { value: this.ink }, uShore: { value: makeShoreTex() }, uFoam: foam.tex, uFn: foam.near, uFf: foam.far, uOff: { value: this.off }, uPix: this.pix, uRain: SKY_U.uRain },
       transparent: true, depthWrite: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: LIGHT_GLSL + SEA_GLSL + HULL_GLSL + VERT, fragmentShader: `${LIGHT_GLSL}${SEA_GLSL}${HULL_GLSL}${FRAG_HEAD}\n#ifdef HI\n${FRAG_HI}\n#else\n${FRAG_LO}\n#endif\n`,
     });

@@ -3,6 +3,7 @@ import { sound, voices } from '../core/audio';
 import { hyp } from '../core/math';
 import { waveHeight } from '../world/waves';
 import { ground, islandAt, solidsNear } from '../world/world';
+import { foam } from '../render/foam';
 import type { Game } from '../game';
 
 export type Ground = 'wood' | 'stone' | 'sand' | 'grass' | 'ash' | 'gravel' | 'wade';
@@ -35,6 +36,9 @@ export class Steps {
     };
     for (const p of g.players.values()) { if (p.id === g.me) continue; const s = p.space ? g.ships.find((q) => q.id === p.space) : undefined; const a = s ? Math.cos(s.yaw) : 1, b = s ? Math.sin(s.yaw) : 0, x = s ? s.x + p.x * a + p.z * b : p.x, z = s ? s.z - p.x * b + p.z * a : p.z, y = s ? s.y + p.y : p.y; if (Math.hypot(x - c.x, y - c.y, z - c.z) > 26 || p.y < -0.9 || p.anim === 'swim') continue; step('p' + p.id, x, y, z, p.x, p.z, s ? 'wood' : null, 1.75); }
     for (const m of g.mobs) if (m.type === 'd' && m.hp > 0) { const s = m.space ? g.ships.find((q) => q.id === m.space) : undefined; if (s || Math.hypot(m.x - c.x, m.y - c.y, m.z - c.z) > 22) continue; step('m' + m.id, m.x, m.y, m.z, m.x, m.z, 'bone', 1.5); }
+    // rings spread from everybody who wades or swims; a still swimmer makes a small one now and then
+    for (const p of g.players.values()) { if (p.space || p.y > 0.6 || p.y < -2.2) continue; const me = p.id === g.me, b = me ? g.player.b : p, x = b.x, z = b.z; if (me && g.player.space) continue; if (hyp(x - c.x, z - c.z) > 40 || ground(x, z) > -0.1) continue; const top = waveHeight(x, z, g.env.t); if (b.y > top - 0.1 || b.y + 1.5 < top) continue;
+      const id = 'r' + p.id; let w = this.who.get(id); if (!w) this.who.set(id, (w = { x, z, far: 0, seen: 0 })); w.seen = this.n; const d = hyp(x - w.x, z - w.z); w.x = x; w.z = z; w.far += Math.min(d, 1) + 0.006; if (w.far < 0.75) continue; w.far = 0; foam.addRing(x, z, d > 0.015 ? 0.55 : 0.35, d > 0.015 ? 0.5 : 0.12); }
     if (this.n % 300 === 0) for (const [k, w] of this.who) if (this.n - w.seen > 200) this.who.delete(k);
   }
 }

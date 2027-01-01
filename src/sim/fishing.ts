@@ -15,7 +15,7 @@ export class Fishery {
   constructor(private sim: Sim) {}
   creel(pid: number) { let c = this.creels.get(pid); if (!c) this.creels.set(pid, (c = [])); return c; }
   leave(pid: number) { this.creels.delete(pid); this.last.delete(pid); }
-  private tell(pid: number) { this.sim.ev('creel', pid, ...packCreel(this.creel(pid))); }
+  tell(pid: number) { this.sim.ev('creel', pid, ...packCreel(this.creel(pid))); }
   /** The trader of this kind the player is standing with, if any. */
   private trader(p: PlayerS, role: Npc['role']) { if (p.space) return null; const i = islandAt(p.x, p.z, 30); return i?.npcs.find((n) => n.role === role && hyp(n.x - p.x, n.z - p.z) < 9) ?? null; }
   /** Returns false if the message was not about fish. */

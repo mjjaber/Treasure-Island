@@ -19,6 +19,8 @@ export function tentacle(mob: Mob, ship: ShipS | undefined, t: number, o: THREE.
   const sw = (k: number, a: number) => Math.sin(t * k + ph) * a; const H = 15; const ca = Math.cos(mob.yaw), sa = Math.sin(mob.yaw); // yaw faces the ship
   const fx = -sa, fz = -ca; o[0].set(bx, -5, bz); o[1].set(bx - fx * 2, 5, bz - fz * 2); o[2].set(bx + fx * 1 + sw(0.9, 2), 11.5, bz + fz * 1 + sw(0.7, 2)); o[3].set(bx + fx * 5.5 + sw(1.3, 2.4), 12 + sw(1.1, 2), bz + fz * 5.5 + sw(1.6, 2.4));
   if (mob.st === 'slam' && ship) { toWorld(ship, mob.tx, spec(ship).deckY + 0.4, mob.tz, A); const up = sat(s / 1.3), dn = smooth(1.5, 1.72, s), back = smooth(4, 5.2, s), k = dn * (1 - back); B.set(bx - fx * 6, H + 5, bz - fz * 6); o[2].lerp(C.set(bx - fx * 4, 15, bz - fz * 4), up * (1 - dn)); o[3].lerp(B, up * (1 - dn)); o[2].lerp(C.copy(A).lerp(o[0], 0.45).setY(6.5), k); o[1].lerp(C.copy(A).lerp(o[0], 0.8).setY(5), k); o[3].lerp(A, k); }
+  // down to the deck, a pause, and up again with something in its grip
+  if (mob.st === 'sip' && ship) { toWorld(ship, mob.tx, spec(ship).deckY + 1, mob.tz, A); const k = smooth(0.3, 2.6, s) * (1 - smooth(3.2, 5.2, s)); o[1].lerp(C.copy(A).lerp(o[0], 0.75).setY(7), k); o[2].lerp(C.copy(A).lerp(o[0], 0.3).setY(A.y + 7.5), k); o[3].lerp(A, k); }
   if (mob.st === 'wrap' && ship) { const k = smooth(0, 1.6, s), sp = spec(ship), sd = mob.tx > 0 ? 1 : -1; toWorld(ship, -sd * 1.5, sp.deckY + 3.4, mob.tz, A); o[3].lerp(toWorld(ship, -sd * 3, sp.deckY + 0.5 + sw(2, 0.4), mob.tz, B), k); o[2].lerp(A.setY(A.y + 3), k); o[1].lerp(toWorld(ship, sd * 6.5, sp.deckY + 3.5, mob.tz, C), k); }
   if (rise < 1) for (const v of o) v.y -= (1 - rise) * 21; return o;
 }
