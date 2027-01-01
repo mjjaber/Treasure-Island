@@ -1,3 +1,4 @@
+import { Rng } from '../../../core/rng';
 import type { Isle, Tools } from '../../isle';
 import { box, cyl, Island } from '../../world';
 import { pile, put } from '../stuff';
@@ -66,6 +67,11 @@ export const GANGWAY: Span = (() => { const e = RAMP[RAMP.length - 1], q = Math.
 export const LEGS: P2[] = [1.75, 3.9, 5.75].map((a) => [Math.cos(a) * 30, Math.sin(a) * 30]); export const TOP = 84;
 export const SLUICES = [-3.4, 0, 3.4], MOULDS: P2[] = [[-6.2, 13.6], [0, 13], [6.2, 13.6]];
 
+/** The slope where the smiths rolled everything that came out wrong: a bell on its side, a wheel, a sword, a fork [x, z, yaw]. */
+export const SCRAP = { bell: [31, -97, 0.35], cog: [16.5, -90, 0.95], sword: [37.5, -86, 0.4], fork: [10.5, -98, -0.5], nails: [24.5, -87.5, 0.2], shoe: [20.6, -87.6, 1.1] } as const;
+/** Stumps of basalt along the path around the mountain [x, z, r, h]. */
+export const STUMPS: [number, number, number, number][] = (() => { const R = new Rng(67), L: [number, number, number, number][] = []; for (const [x, z, n] of [[-57, -94, 6], [-27, -109, 4], [63, -93, 6], [94, -51, 5], [103, -12, 4], [104, 63, 6], [41, 101, 5]]) for (let k = 0; k < n; k++) { const a = k * 2.4 + R.range(-0.3, 0.3), d = k ? 1.55 * Math.sqrt(k) + 0.25 : 0; L.push([x + Math.cos(a) * d, z + Math.sin(a) * d, R.range(0.78, 0.95), Math.max(0.35, R.range(1.5, 3.1) * (1 - k * 0.14))]); } return L; })();
+
 const K = 'Kettle Isle/';
 function build(i: Island, t: Tools) {
   const W = (x: number, z: number): P2 => [i.x + x, i.z + z], H = (x: number, z: number) => i.height(i.x + x, i.z + z), F = (r: number, f: number): P2 => { const q = inForge(r, f); return W(q[0], q[1]); }, fy = FORGE.y, yaw = FORGE.yaw;
@@ -113,7 +119,7 @@ function build(i: Island, t: Tools) {
   // inside: a floor of old slag, walls, a landing at the rim and steps down
   t.solid(cyl(i.x, i.z, POT.floor - 2, POT.floor, POT.r - 0.6)); const a0 = Math.atan2(RAMP[RAMP.length - 1][1], RAMP[RAMP.length - 1][0]); for (let k = 0; k < 20; k++) { const a = a0 + ((k + 0.5) / 20) * Math.PI * 2, o = k === 0 || k === 19; t.solid(box(i.x + Math.cos(a) * POT.r, i.z + Math.sin(a) * POT.r, POT.y + 2, o ? POT.rim - 0.5 : POT.rim + 0.1, 0.45, 1.45, -a)); }
   for (let k = 0; k < 20; k++) { const a = a0 + 0.16 + k * 0.155, y = POT.rim - 0.5 - (k + 1) * 0.32; if (y < POT.floor) break; t.solid(box(i.x + Math.cos(a) * (POT.r - 1.25), i.z + Math.sin(a) * (POT.r - 1.25), y - 0.25, y, 0.85, 0.72, -a)); } t.solid(box(i.x + Math.cos(a0) * (POT.r - 1.2), i.z + Math.sin(a0) * (POT.r - 1.2), POT.rim - 0.8, POT.rim - 0.5, 0.95, 1.1, -a0));
-  t.sight('kettle', 'The Kettle', 'Round walls, warm floor, no draughts. Somebody has been living in here.', i.x, i.z, 5.5, POT.floor); t.spot({ x: i.x - 1, z: i.z + 1.2, y: POT.floor, r: 1.9, label: 'Taste the soup', icon: 'use', deed: 'kettlesoup' }); put(i, t, 'fire', { k: 'camp', x: i.x - 1, y: POT.floor, z: i.z + 1.2, s: 0.9 }); put(i, t, 'junk', { k: 'bedroll', x: i.x - 4.2, y: POT.floor, z: i.z - 2.6, yaw: 0.9 }); put(i, t, 'junk', { k: 'chair', x: i.x + 1.4, y: POT.floor, z: i.z + 0.6, yaw: 1.3 }); put(i, t, 'junk', { k: 'basket', x: i.x - 4.9, y: POT.floor, z: i.z + 2.8 }); put(i, t, 'motes', { k: 'embers', x: i.x, y: LAKE.y, z: i.z, rx: 11, h: 26, n: 90, size: 0.035 });
+  t.sight('kettle', 'The Kettle', 'Round walls, warm floor, no draughts. Somebody has been living in here.', i.x, i.z, 5.5, POT.floor); t.spot({ x: i.x - 1, z: i.z + 1.2, y: POT.floor, r: 1.9, label: 'Taste the soup', icon: 'use', deed: 'kettlesoup' }); put(i, t, 'fire', { k: 'camp', x: i.x - 1, y: POT.floor, z: i.z + 1.2, s: 0.9 }); put(i, t, 'junk', { k: 'bedroll', x: i.x - 4.2, y: POT.floor, z: i.z - 2.6, yaw: 0.9 }); put(i, t, 'junk', { k: 'chair', x: i.x + 1.4, y: POT.floor, z: i.z + 0.6, yaw: 1.3 }); put(i, t, 'motes', { k: 'embers', x: i.x, y: LAKE.y, z: i.z, rx: 11, h: 26, n: 90, size: 0.035 });
 
   // ── warm pools ──
   TEA.forEach(([x, z, r, y], k) => { const [a, b] = W(x, z), R = r - 1.5; put(i, t, 'pool', { x: a, z: b, y: y + 0.28, r: R, tint: k % 2 ? 0x49c6bc : 0x5ad0d6, depth: 0.8, glow: 0.35 }); t.keep(a, b, r + 1); t.zone({ k: 'heal', x: a, z: b, r: R, y0: y - 1, y1: y + 1.4, p: 7 }); for (let j = 0; j < 2; j++) put(i, t, 'steam', { x: a + Math.cos(k + j * 2.6) * R * 0.5, y: y + 0.3, z: b + Math.sin(k + j * 2.6) * R * 0.5, r: R * 0.4, h: 3.6, n: 5, dense: 0.3, seed: k * 3 + j + 1 }); });
@@ -127,6 +133,15 @@ function build(i: Island, t: Tools) {
   // ── the great chain ──
   CHAIN.forEach(([x, z], k) => { const [a, b] = W(x, z), y = H(x, z), n = CHAIN[Math.min(CHAIN.length - 1, k + 1)], l = CHAIN[Math.max(0, k - 1)], w = Math.atan2(-(n[0] - l[0]), -(n[1] - l[1])); t.solid(box(a, b, y - 1, y + (k % 2 ? 1.5 : 0.55), k % 2 ? 0.4 : 1.3, 1.9, w)); t.keep(a, b, 2.3); });
   { const [x, z] = W(119, 20); t.sight('chain', 'The Long Pull', 'Each link weighs more than your ship. They hauled the kettle up by hand.', x, z, 9); put(i, t, 'rock', pile({ x: x + 5, z: z - 5, r: 3, h: 1.6, seed: 4 })); }
+  // ── what the smiths would rather forget, and a path all around the mountain ──
+  { const [bx, bz, byaw] = SCRAP.bell, by = H(bx, bz), B2 = (r: number, f: number, y0: number, y1: number, hw: number, hd: number) => { const q = from(bx, bz, byaw, r, f), [x, z] = W(q[0], q[1]); t.solid(box(x, z, by + y0, by + y1, hw, hd, byaw)); }; for (const e of [-1, 1]) { B2(e * 2.45, 0.2, -1, 3.1, 0.35, 2.7); B2(e * 2.95, 2.5, -1, 3.0, 0.3, 0.5); } B2(0, 0.2, 3.5, 4.0, 2.2, 2.7); B2(0, -2.5, -1, 3.6, 2.2, 0.4);
+    const q = from(bx, bz, byaw, 0.3, -0.6), [qx, qz] = W(q[0], q[1]); t.spot({ x: qx, z: qz, r: 1.7, label: 'Knock on the bell', icon: 'hand', deed: 'kettledunk' }); t.noise('hum', qx, by + 1.4, qz, 9, 0.5); put(i, t, 'junk', { k: 'lantern', x: qx + 0.9, z: qz + 1.1 }); t.lamp(qx + 0.9, H(q[0], q[1]) + 0.5, qz + 1.1, { size: 0.5, r: 7 }); for (let k = -3; k < 7; k += 2) { const c = from(bx, bz, byaw, 0, k); t.keep(i.x + c[0], i.z + c[1], 3.2); } t.trail(...[-1.6, 1, 4, 7].map((f): P2 => from(bx, bz, byaw, 0, f)));
+    const [cx, cz, cyaw] = SCRAP.cog, cy = H(cx, cz), [cgx, cgz] = W(cx, cz); for (const [hw, top] of [[1.5, 4.9], [2.7, 4.0], [3.6, 2.6]]) t.solid(box(cgx, cgz, cy - 1, cy + top, hw, 0.5, cyaw)); t.keep(cgx, cgz, 4.6); for (const [x, z] of [SCRAP.sword, SCRAP.fork]) { const [a, c] = W(x, z), y = H(x, z); t.solid(cyl(a, c, y - 1, y + 4, 0.55)); t.keep(a, c, 2.6); } { const [a, c] = W(SCRAP.nails[0], SCRAP.nails[1]); t.solid(cyl(a, c, H(SCRAP.nails[0], SCRAP.nails[1]) - 1, H(SCRAP.nails[0], SCRAP.nails[1]) + 0.5, 1.1)); t.keep(a, c, 2.4); }
+    const [sx, sz] = W(22, -95); t.sight('scrap', 'The Smiths’ Regrets', 'Everything that came out wrong was rolled down here and never mentioned again.', sx, sz, 9); t.spot({ x: i.x + 18.5, z: i.z - 98.6, r: 2, label: 'Read the tags', icon: 'read', deed: 'kettletags' }); t.noise('wind', sx, 6, sz, 26, 0.4);
+    t.trail([10, -119], [15, -106], [21, -96], [28, -91]); t.trail([-88, -66], [-74, -80], [-54, -88], [-30, -102], [0, -107], [15, -106]); t.trail([21, -96], [40, -94], [60, -86], [80, -70], [90, -48], [99, -22], [110, 4]); t.trail([112, 27], [99, 60], [84, 72], [66, 76], [44, 92], [24, 101], [8, 104]);
+    for (const e of [-1, 1]) { const q = from(18.5, -98.6, 2.7, e * 1.15, 0), [a, c] = W(q[0], q[1]); t.solid(cyl(a, c, H(q[0], q[1]) - 1, H(q[0], q[1]) + 1.7, 0.12)); } t.keep(i.x + 18.5, i.z - 98.6, 2.4);
+    for (const [x, z, r, h] of STUMPS) { const [a, c] = W(x, z), y = H(x, z); t.solid(cyl(a, c, y - 1, y + h, r * 0.93)); t.keep(a, c, r + 1.2); }
+    ([[-40, -98], [47, -86], [88, -60], [106, 42], [56, 88], [-8, -110]] as P2[]).forEach(([x, z], k) => { const [a, c] = W(x, z), y = H(x, z); put(i, t, 'steam', { x: a, z: c, y: y - 0.1, r: 0.55, h: 3.4 + (k % 3), n: 4, dense: 0.4, seed: 40 + k }); t.noise('hiss', a, y + 0.5, c, 12, 0.35); t.keep(a, c, 1.6); }); }
   // broken lava at the coast, for a rugged edge
   for (const [x, z, h, s] of [[-116, 60, 3.4, 3], [-112, 24, 2.6, 7], [58, -99, 4, 11], [-20, -128, 3.2, 13]]) { const [a, b] = W(x, z); put(i, t, 'rock', pile({ x: a, z: b, r: 4, h, n: 8, seed: s, cell: 0.6, moss: 0.15 })); }
 }
