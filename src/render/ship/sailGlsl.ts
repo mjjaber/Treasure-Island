@@ -42,7 +42,7 @@ export const SAIL_FHEAD = /* glsl */ `varying vec4 vS; uniform sampler2D uEmb; u
 float sHash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float sBox(vec2 p,vec2 b){ vec2 d=abs(p)-b; return max(d.x,d.y); }`;
 /** Shot holes and torn edges, on every ship. Only the cloth is cut, never the spars. */
-export const SAIL_CUT = /* glsl */ `if(vT.z>10.5&&vT.z<11.5){ float rg=texture2D(uNoise,vec2(vS.z*.11,vS.w*.83)+uSeed.xy).g,f=fract(vS.y*6.); if(vS.x>1.-.085*max(rg-.36,0.)*(4.*f*(1.-f))*3.||vS.x<.03*max(rg-.45,0.)*(4.*f*(1.-f))*3.) discard; if(vS.y>.84&&f>.93+.28*(texture2D(uNoise,vec2(vS.z*.33,.31)+uSeed.zw).g-.42)) discard;
+export const SAIL_CUT = /* glsl */ `if(vT.z>10.5&&vT.z<11.5){ float rg=texture2D(uNoise,vec2(vS.z*.11,vS.w*.83)+uSeed.xy).g,f=fract(vS.y*6.); if(vS.x>1.-.05*max(rg-.33,0.)*(4.*f*(1.-f))*3.||vS.x<.03*max(rg-.45,0.)*(4.*f*(1.-f))*3.) discard; if(vS.y>.84&&f>.93+.28*(texture2D(uNoise,vec2(vS.z*.33,.31)+uSeed.zw).g-.42)) discard;
   vec2 g=vS.zw/vec2(1.45,1.15),i=floor(g); float h=sHash(i+uSeed.xz*77.); if(h>.8){ vec2 c=(fract(g)-.5)*vec2(1.45,1.15)+(vec2(sHash(i+3.),sHash(i+9.))-.5)*.6; if(length(c*vec2(1.,.8))+(texture2D(uNoise,vS.zw*.9).g-.5)*.13<.02+.3*(h-.8)) discard; } }`;
 /** Both looks: how much emblem paint is here (emb). */
 export const SAIL_EMB = /* glsl */ `float cloth=step(10.5,vT.z)*step(vT.z,11.5); vec2 sq=(vS.zw-uEmbP.xy)/uEmbP.z+.5;
@@ -57,7 +57,7 @@ export const SAIL_FRAG = /* glsl */ `if(cloth>.5){ vec2 m=vS.zw; float f=fract(v
     float hem=min(f,1.-f)*1.4; float pocket=1.-smoothstep(.085,.1+px,hem); float edge=1.-smoothstep(.012,.035,min(vS.x,1.-vS.x));
     float dn=texture2D(uNoise,m*.061+uSeed.xy).g,dm=texture2D(uNoise,m*.31+.4).g,ds=texture2D(uNoise,vec2(m.x*.9,m.y*.11)+uSeed.zw).g,l=dot(alb,vec3(.3,.55,.15)),dye=clamp((max(alb.r,max(alb.g,alb.b))-min(alb.r,min(alb.g,alb.b)))/max(l,.02)-.5,0.,1.);
     // sun and salt: plain cloth goes brown, dyed cloth goes pale
-    alb=mix(alb*vec3(.80,.67,.50),mix(alb,vec3(l)*vec3(1.1,1.,.82),.2)*.88,dye); float own=sHash(vec2(floor(cu),uSeed.x*9.)); alb*=.84+.24*own; alb*=.72+.56*dm*.5+.28*dn;
+    alb=mix(alb*vec3(.70,.66,.63),mix(alb,vec3(l)*vec3(1.1,1.,.82),.2)*.88,dye); float own=sHash(vec2(floor(cu),uSeed.x*9.)); alb*=.84+.24*own; alb*=.72+.56*dm*.5+.28*dn;
     alb=mix(alb,alb*vec3(.62,.5,.36),smoothstep(.5,.66,dn)*.75); float ring=abs(dn-.52)+(dm-.5)*.03; alb*=1.-.3*smoothstep(.014+px*.15,.002,ring); // stains with a brown rim
     alb*=mix(vec3(1.),vec3(.6,.56,.42),smoothstep(.45,.66,ds)*(.25+.6*vS.y)*.8); alb*=mix(vec3(1.),vec3(.50,.47,.36),smoothstep(.72,1.05,vS.y+(dm-.5)*.3)*.75);
     alb*=1.-(s1*.5+st*.3+pocket*.2)*smoothstep(.09,.014,px); alb=mix(alb,alb*vec3(.7,.38,.2),smoothstep(.16,.0,length(vec2((fract(cu)-.5)*.78,hem-.06))+(dm-.5)*.1)*.7); alb*=1.-edge*.4;
@@ -66,8 +66,8 @@ export const SAIL_FRAG = /* glsl */ `if(cloth>.5){ vec2 m=vS.zw; float f=fract(v
       vec3 o=q<.25?vec3(.23,.085,.05):q<.45?vec3(.12,.155,.15):q<.7?vec3(.36,.25,.11):q<.85?vec3(.40,.34,.25)*mix(1.,.35,step(.5,fract(c.x*6.))):vec3(.19,.15,.1); alb=mix(alb,o*(.55+.9*dm),in1*.9); alb*=1.-.35*smoothstep(.05,0.,abs(bx))*(1.-in1)*open;
       float stp=(1.-smoothstep(.007,.014+px,abs(bx+.012)))*step(.5,fract((abs(c.x)>hb.x-.03?c.y:c.x)*13.))*open*smoothstep(.06,.02,px); alb=mix(alb,vec3(.5,.42,.29),stp*.8); }
     // the emblem: thick paint brushed on, flaked where the cloth folds
-    float worn=mix(.3,1.,smoothstep(.36,.47,texture2D(uNoise,vec2(m.x*.55+m.y*.2,m.y*1.9)).g*.5+dm*.5))*(1.-.5*s1)*(1.-.35*pocket); emb*=worn; alb=mix(alb,uEmbC*uEmbC*(.55+.6*dm),emb);
-    vec2 w=(texture2D(uNoise,vec2(m.x*.16,m.y*.5+m.x*.1)).ba-.5)*1.2+(texture2D(uNoise,m*.6).ba-.5)*.5; n=normalize(n+vec3(w.x,w.y,0.)*.55); ao*=mix(1.,.8,pocket); trans=mix(.42,.16,emb)*(1.-.5*pocket)*(1.-.5*s1)*(1.15-.5*dn); gloss=0.; }
+    float worn=mix(.42,1.,smoothstep(.34,.43,texture2D(uNoise,vec2(m.x*.5,m.y*.8)).g*.5+dm*.5))*(1.-.5*s1)*(1.-.35*pocket); emb*=worn; alb=mix(alb,uEmbC*uEmbC*(.55+.6*dm),emb);
+    vec2 w=(texture2D(uNoise,vec2(m.x*.16,m.y*.5+m.x*.1)).ba-.5)*1.2+(texture2D(uNoise,m*.6).ba-.5)*.5; n=normalize(mix(n,gn,.55)+vec3(w.x,w.y,0.)*.55); ao*=mix(1.,.8,pocket); trans=mix(.42,.16,emb)*(1.-.5*pocket)*(1.-.5*s1)*(1.15-.5*dn); gloss=0.; }
   else { trans=0.; float a=texture2D(uNoise,vS.zw*vec2(.4,1.1)).g; alb=mix(alb,dot(alb,vec3(.3,.55,.15))*vec3(1.2,1.,.78),.5)*(.35+.6*a); }`;
 /** Rags: holes and a frayed lower edge. Only the cloth is cut, never the spars. */
 export const SAIL_TORN = /* glsl */ `if(vT.z>10.5&&vT.z<11.5){ float a=texture2D(uNoise,vS.zw*.045+.13).g, b=texture2D(uNoise,vS.zw*.19).g; float rag=a*.7+b*.3; float f=fract(vS.y*6.); if(rag<.36+.1*vS.y*(.5+.5*f)) discard; if(vS.y>.83&&f>.25+1.1*texture2D(uNoise,vec2(vS.z*.23,.31)).g) discard; }`;

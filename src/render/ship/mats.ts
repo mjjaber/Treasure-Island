@@ -40,11 +40,11 @@ const WEAR = /* glsl */ `
     float v=vT.y*2.+.002,row=floor(v),f=v-row,sx=vT.x*.5+wh(vec2(mod(row,4.),2.))*.97+.5,seg=floor(sx); bool many=form>1.5;
     vec2 key=many?vec2(row,seg):vec2(pid*255.,3.); float k1=wh(key+uSeed.xy*91.),k2=wh(key*1.7+uSeed.zw*57.+5.),k3=fract(k1*17.3+k2*5.1);
     vec2 u=vec2(vT.x,vT.y*.55)+(many?0.:pid)*vec2(37.,11.)+uSeed.xz*3.+k3*vec2(3.7,0.); vec4 A=texture2D(uNoise,u*vec2(.14,.23)),B=texture2D(uNoise,u*vec2(.3,2.7)); C=texture2D(uNoise,u*vec2(1.5,2.4));
-    float ds=many?min(f,1.-f)*.27:1.,db=many?min(fract(sx),1.-fract(sx))*2.:1.; bool coat=slot>.5&&slot<2.5;
+    float ds=many?min(f,1.-f)*.27:1.,db=many?min(fract(sx),1.-fract(sx))*2.:1.; bool coat=slot>.5&&slot<2.5||slot>5.5;
     // bare timber: silver-brown, every plank its own tone, now and then one from another tree
     vec3 old=coat?vec3(.185,.13,.085):mix(base,lum*vec3(1.25,1.02,.79),.55); float odd=step(many?.86:.93,k1)*step(.5,form);
     old=mix(old,(k2<.4?vec3(.33,.225,.125):k2<.7?vec3(.165,.066,.038):vec3(.17,.165,.145))*(coat?1.:clamp(lum*4.,.5,1.3)),odd*.9);
-    old*=(many?.5+.62*k3:.68+.3*k3)*(.55+.9*B.g)*mix(.8,1.1,A.g);
+    old*=(many?.5+.62*k3:.62+.34*k3)*(.5+B.g)*mix(.72,1.14,A.g)*(1.-.26*smoothstep(.2,.04,abs(fract(B.g*9.+C.g*.5)-.5))*near);
     DECK
     // checks and splits along the grain, open seams filled with tar
     float sg=B.g-.47+(C.g-.5)*.05,split=smoothstep(.009+fwidth(sg)*1.1,.002,abs(sg))*smoothstep(.52,.66,A.g+k3*.2)*near; old*=1.-.7*split; H-=split*.003;
@@ -58,14 +58,15 @@ const WEAR = /* glsl */ `
     if(many){ float sm=smoothstep(.013+px*.6,.003,ds+(C.g-.5)*.012)*smoothstep(.09,.02,px); alb=mix(alb,vec3(.008,.007,.006),sm*.9); H-=sm*.005; float bt=smoothstep(.011+px*.5,.003,db)*near; alb*=1.-.85*bt; H-=bt*.004;
       // rows of square nail heads, black rings round them
       vec2 nd=vec2(abs(fract(vT.x/.62)-.5)*.62,abs(abs(f-.5)-.27)*.27); float q=max(nd.x,nd.y),nl=smoothstep(.016,.011,q)*near; alb*=1.-.55*smoothstep(.045,.01,length(nd))*near; alb=mix(alb,mix(vec3(.05,.03,.022),vec3(.22,.075,.022),C.g),nl); H+=nl*.005; }
+    else if(form>.5){ vec2 h=vRim.zw,e=(1.-abs(vRim.xy))*h; float S=min(h.x,h.y),L=max(h.x,h.y); if(S>.05&&S<.16&&L>.2&&L<1.2){ vec2 nd=abs(h.x>h.y?vec2(e.x-.065,abs(vRim.y)*S-S*.5):vec2(e.y-.065,abs(vRim.x)*S-S*.5)); float nl=smoothstep(.015,.01,max(nd.x,nd.y))*near; alb*=1.-.6*smoothstep(.05,.012,length(nd))*near; alb=mix(alb,vec3(.15,.052,.018)*(.5+C.g),nl); H+=nl*.005; } }
     alb*=1.-.45*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
   else if(ly>12.5&&ly<13.5){ // ── metal
-    vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
+    vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5&&slot<5.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
       C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.5+C.g*.5; float k=smoothstep(slot>4.5?.53:.44,.6,w+.1*ridge+gn.y*.05); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.46,.4,.3):vec3(.56,.48,.38)),k); float gr=smoothstep(.53,.62,(1.-a)*.55+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
       alb=c*(.6+.8*C.g)*tx; gloss=.5*(1.-gr)*smoothstep(.4,.56,w); vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.6,1.1,smoothstep(-.35,.3,mr.y))+1.1*exp(-pow((mr.y-.38)*5.,2.))*gloss; n=normalize(mix(n,gn,.6)); }
     else { alb=iron(q,.02-.05*ridge+(pid-.5)*.1,H,gl)*mix(1.,tx,.5); gloss=gl; n=normalize(mix(n,gn,.5));
-      if(form>.5&&min(vRim.z,vRim.w)>.1&&vRim.z+vRim.w<2.4){ // rivets round the edge of a plate
-        vec2 h=vRim.zw,c=vRim.xy*h,e=h-abs(c); float a=e.x<e.y?c.y:c.x,d=length(vec2(min(e.x,e.y)-.035,(fract(a/.1+.5)-.5)*.1)),rv=smoothstep(.02,.008,d)*near; H+=rv*.008; alb*=1.-.5*smoothstep(.034,.02,d)*(1.-rv)*near; } } }
+      vec2 h=vRim.zw; float hm=min(h.x,h.y); if(form>.5&&hm>.03&&h.x+h.y<2.4){ // rivets: round the edge of a plate, down the middle of a strap
+        vec2 c=vRim.xy*h,e=h-abs(c); float a=hm<.1?(h.x>h.y?c.x:c.y):e.x<e.y?c.y:c.x,gap=hm<.1?.15:.1,d=length(vec2(min(e.x,e.y)-(hm<.1?hm:.04),(fract(a/gap+.5)-.5)*gap)),rv=smoothstep(.021,.009,d)*near; H+=rv*.008; alb*=1.-.5*smoothstep(.034,.02,d)*(1.-rv)*near; } } }
   else if(vC.a<.05&&(ly<.5||ly>10.5&&ly<11.5)){ float d=texture2D(uNoise,vO.xz*.37+vO.y*.29+pid).g; alb=mix(alb,lum*tx*vec3(1.12,1.,.82),.35)*(.45+.6*d); }`;
 const HULL = /* glsl */ `
   em=vec3(0.); { float Y=vO.y,hand=sign(vO.x); bool tr=abs(vOn.z)>.75&&vO.z>0.; float al=tr?vO.x:vO.z; int kd=vKin.w>1.5?1:0; vec2 w=vec2(vO.z+vO.x*.6,Y); float broad=texture2D(uNoise,w*vec2(.09,.16)+uSeed.zx).g,fine=texture2D(uNoise,w*vec2(.9,1.1)).g,run=texture2D(uNoise,vec2(al*1.3+hand*.31,Y*.14)+uSeed.xy).g,run2=texture2D(uNoise,vec2(al*3.1+hand*.17,Y*.24)+uSeed.yz).g;

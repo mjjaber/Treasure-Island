@@ -3,7 +3,7 @@ import { S, Surf } from '../surf';
 
 export type V = [number, number, number];
 /** Paint slots: a vertex in a slot takes its colour from the ship's paint instead of a fixed one, so all ships of a kind share one shape. */
-export const SLOT = { none: 0, hull: 1, trim: 2, deck: 3, glow: 4, gold: 5 } as const;
+export const SLOT = { none: 0, hull: 1, trim: 2, deck: 3, glow: 4, gold: 5, own: 6 } as const;
 export type Slot = keyof typeof SLOT;
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -68,6 +68,8 @@ export class Forge {
   // ── state ──
   color(hex: number, glow = 0) { this.cr = (hex >> 16) & 255; this.cg = (hex >> 8) & 255; this.cb = hex & 255; this.ca = Math.round(glow * 255); this.cs = 0; this.ck = 1; return this; }
   paint(slot: Slot, k = 1, glow = 0) { this.cs = SLOT[slot]; this.ck = k; this.ca = Math.round(glow * 255); return this; }
+  /** Painted wood in a colour of its own (figureheads): it chips like the ship's paint. */
+  coat(hex: number, k = 1) { this.color(hex); this.cs = SLOT.own; this.ck = k; return this; }
   mat(s: Surf) { this.ly = S[s]; return this; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s: number | V = 1) {
     this.st.push(this.m.clone()); _m.compose(_a.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? _s.set(s, s, s) : _s.set(...s)); this.m.multiply(_m); this.fresh(); return this;
@@ -187,7 +189,7 @@ export class Forge {
     const probe = new THREE.BufferGeometry(); probe.setAttribute('position', pos); probe.computeBoundingSphere(); probe.computeBoundingBox();
     return {
       tris, far: this.far || tris, paint(colors, fade) {
-        const c = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const k = shade[i], s = slot[i], j = i * 4; let r = rgb[j], g = rgb[j + 1], b = rgb[j + 2]; if (s) { const h = colors[s]; r = (h >> 16) & 255; g = (h >> 8) & 255; b = h & 255; } else if (fade) [r, g, b] = fade([r, g, b]); c[j] = Math.min(255, r * k); c[j + 1] = Math.min(255, g * k); c[j + 2] = Math.min(255, b * k); c[j + 3] = rgb[j + 3]; }
+        const c = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const k = shade[i], s = slot[i], j = i * 4; let r = rgb[j], g = rgb[j + 1], b = rgb[j + 2]; if (s && s !== SLOT.own) { const h = colors[s]; r = (h >> 16) & 255; g = (h >> 8) & 255; b = h & 255; } else if (fade) [r, g, b] = fade([r, g, b]); c[j] = Math.min(255, r * k); c[j + 1] = Math.min(255, g * k); c[j + 2] = Math.min(255, b * k); c[j + 3] = rgb[j + 3]; }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setAttribute('lay', lay); g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); if (e1) g.setAttribute('ext', e1); if (e2) g.setAttribute('ext2', e2); if (rim && kin) { g.setAttribute('rim', rim); g.setAttribute('kin', kin); } g.setIndex(index); g.boundingSphere = probe.boundingSphere!.clone(); g.boundingBox = probe.boundingBox!.clone(); return g;
       },
     };
