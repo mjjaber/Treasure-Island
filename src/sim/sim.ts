@@ -3,7 +3,8 @@ import { Act, Env, Ev, Fac, Item, Mob, MobType, PlayerS, ShipLook, ShipS, spec, 
 import { Rng } from '../core/rng';
 import { approach, clamp, damp, dampAngle, fx, fz, hyp, lerp, sat, smooth, TAU, wrapPi, yawTo } from '../core/math';
 import { box, extraSolids, ground, Island, islandAt, islands, nearestIsland, solidsNear } from '../world/world';
-import { sea, waveHeight } from '../world/waves';
+import { openAt, setStorm, stormAt, waveHeight } from '../world/waves';
+import { floatShip } from './buoy';
 import { DIVES, INKWELL, MAWS, WORLD_R } from '../world/layout';
 import { halfW, railTop, ShipKind } from '../world/shipspec';
 import { BALL_G, BALL_V, bezier, lob, muzzle, tentacle, toLocal, toWorld } from './shipmath';
@@ -132,23 +133,35 @@ export class Sim {
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();
   }
   private weather(dt: number) {
-    const e = this.env, r = this.r; e.wind += (Math.sin(e.t * 0.011) * 0.5 + Math.sin(e.t * 0.037) * 0.5) * 0.012 * dt * 1.5; e.windF = 0.75 + Math.sin(e.t * 0.02) * 0.2; this.stormT -= dt; if (this.stormT < 0) { if (e.storm > 0) { e.storm = Math.max(0, e.storm - dt * 0.08); if (!e.storm) this.stormT = r.range(200, 380); } else { const a = r.range(0, TAU); e.sx = Math.cos(a) * 600; e.sz = Math.sin(a) * 600; e.storm = 0.001; this.stormT = r.range(150, 260); } } else if (e.storm > 0) { e.storm = Math.min(1, e.storm + dt * 0.1); e.sx -= fx(e.wind) * -3.2 * dt; e.sz += fz(e.wind) * 3.2 * dt; }
-    this.fogT -= dt; if (this.fogT < 0) this.fogT = 420; e.fog = smooth(0, 25, this.fogT) * smooth(95, 65, this.fogT) * 0.8; sea.sx = e.sx; sea.sz = e.sz; sea.sr = 260; sea.si = e.storm * 1.15; if (e.storm > 0.6 && r.chance(dt * 0.22)) { const a = r.range(0, TAU), d = r.range(20, 200); this.ev('bolt', e.sx + Math.cos(a) * d, e.sz + Math.sin(a) * d); }
+    const e = this.env, r = this.r; e.wind += (Math.sin(e.t * 0.011) * 0.5 + Math.sin(e.t * 0.037) * 0.5) * 0.012 * dt * 1.5; e.windF = 0.75 + Math.sin(e.t * 0.02) * 0.2; this.stormT -= dt; if (this.stormT < 0) { if (e.storm > 0) { e.storm = Math.max(0, e.storm - dt * 0.08); if (!e.storm) this.stormT = r.range(200, 380); } else { this.brew(); e.storm = 0.001; this.stormT = r.range(260, 420); } } else if (e.storm > 0) { e.storm = Math.min(1, e.storm + dt * 0.045); e.sx += (fx(e.wind) * 2.2 - e.sx * 0.0016) * dt; e.sz += (fz(e.wind) * 2.2 - e.sz * 0.0016) * dt; }
+    this.fogT -= dt; if (this.fogT < 0) this.fogT = 420; e.fog = smooth(0, 25, this.fogT) * smooth(95, 65, this.fogT) * 0.8; setStorm(e); if (e.storm > 0.6 && r.chance(dt * 0.22)) { const a = r.range(0, TAU), d = r.range(20, 200); this.ev('bolt', e.sx + Math.cos(a) * d, e.sz + Math.sin(a) * d); }
   }
-  inStorm(x: number, z: number) { return this.env.storm * (1 - smooth(120, 240, hyp(x - this.env.sx, z - this.env.sz))); }
+  /** A storm starts over open water, where the waves have room to grow. */
+  private brew() {
+    const e = this.env, r = this.r; let best = -1;
+    for (let k = 0; k < 40; k++) { const a = r.range(0, TAU), d = r.range(300, 900), x = Math.cos(a) * d, z = Math.sin(a) * d; let o = r.range(0, 0.12); for (let i = 0; i < 12; i++) { const b = i * 2.4, q = 60 + i * 20; o += openAt(x + Math.cos(b) * q, z + Math.sin(b) * q) / 12; } if (o > best) { best = o; e.sx = x; e.sz = z; } }
+  }
+  private broachT = 0;
+  /** A big wave from the side pushes the ship round, lays her over and comes across the rail. Bow or stern to the sea is the safe way. */
+  private broach(s: ShipS, w: { side: number; rage: number }, dt: number) {
+    const k = smooth(0.17, 0.5, Math.abs(w.side)) * w.rage; if (k < 0.02) return; const push = -Math.sin(w.side) * 9.8 * 0.3 * dt * Math.min(1, w.rage); s.x += Math.cos(s.yaw) * push * 2; s.z -= Math.sin(s.yaw) * push * 2;
+    s.water = Math.min(1.02, s.water + k * 0.022 * dt / spec(s).hp); this.broachT -= dt; if (k > 0.45 && s.team === 0 && this.broachT <= 0) { this.broachT = 14; this.ev('broach', s.id, Math.sign(w.side)); }
+  }
+  inStorm(x: number, z: number) { return stormAt(x, z); }
   private stepShip(s: ShipS, dt: number) {
-    const sp = spec(s), t = this.env.t, f0 = fx(s.yaw), f1 = fz(s.yaw), r0 = Math.cos(s.yaw), r1 = -Math.sin(s.yaw), L2 = sp.L * 0.36, B2 = sp.B * 0.42;
+    const sp = spec(s), t = this.env.t, f0 = fx(s.yaw), f1 = fz(s.yaw);
     for (let i = 0; i < s.cd.length; i++) s.cd[i] = Math.max(0, s.cd[i] - dt); if (s.team === 1 && !s.sink) this.captain(s, dt);
-    const hb = waveHeight(s.x + f0 * L2, s.z + f1 * L2, t), hs = waveHeight(s.x - f0 * L2, s.z - f1 * L2, t), hl = waveHeight(s.x - r0 * B2, s.z - r1 * B2, t), hr = waveHeight(s.x + r0 * B2, s.z + r1 * B2, t);
-    s.y = damp(s.y, (hb + hs + hl + hr) / 4 - s.water * 0.85 - s.sink * s.sink * 15, 3.2, dt); s.pitch = damp(s.pitch, Math.atan((hb - hs) / (2 * L2)) * 0.85 + s.sink * 0.5 - s.v * 0.0016, 2.6, dt); const th = this.env.wind - s.yaw - s.trim * 0.75, eff = Math.max(0, Math.cos(th)); s.roll = damp(s.roll, Math.atan((hr - hl) / (2 * B2)) * 0.5 - s.yr * s.v * 0.045 + Math.sin(th) * s.sail * 0.05 + s.sink * 0.35, 2.4, dt);
+    const th = this.env.wind - s.yaw - s.trim * 0.75, eff = Math.max(0, Math.cos(th));
+    const w = floatShip(s, t, dt, -s.water * 0.85 - s.sink * s.sink * 15, s.sink * 0.5 - s.v * 0.0016, -s.yr * s.v * 0.045 + Math.sin(th) * s.sail * 0.05 + s.sink * 0.35);
+    if (w.slam) { this.ev('plunge', s.id, +w.slam.toFixed(2)); s.v *= 1 - w.slam * 0.25; }
     // rig
     s.sail = approach(s.sail, s.sailT, dt * 0.34); if (s.auto) s.trimT = clamp((wrapPi(this.env.wind - s.yaw) / 2) / 0.75, -1, 1) * 0.85; s.trim = approach(s.trim, s.trimT, dt * 0.6); if (s.anchorDown) s.anchor = Math.min(1, s.anchor + dt * 0.8);
-    const held = s.held > 0 ? 0.15 : 1, stormy = this.inStorm(s.x, s.z); let tv = sp.maxV * s.sail * (0.48 + 0.52 * eff * this.env.windF + stormy * 0.15) * (1 - s.water * 0.45) * held; if (s.anchor > 0.05) tv = 0; if (s.sink) tv = 0; s.v = damp(s.v, tv, s.anchor > 0.05 ? 0.9 * s.anchor + 0.25 : tv > s.v ? 0.3 : 0.22, dt); if (Math.abs(s.v) < 0.02) s.v = 0;
+    const held = s.held > 0 ? 0.15 : 1, stormy = this.inStorm(s.x, s.z); let tv = sp.maxV * s.sail * (0.48 + 0.52 * eff * this.env.windF + stormy * 0.15) * (1 - s.water * 0.45) * held * (1 - 0.3 * Math.min(1, w.rage) * sat(Math.sin(s.yaw))); if (s.anchor > 0.05) tv = 0; if (s.sink) tv = 0; s.v = damp(s.v, tv, s.anchor > 0.05 ? 0.9 * s.anchor + 0.25 : tv > s.v ? 0.3 : 0.22, dt); if (w.rage > 0.05 && !s.anchor && !s.sink) { s.v = clamp(s.v - Math.sin(w.slope) * 9.8 * 0.42 * dt, -2, sp.maxV * 1.6); this.broach(s, w, dt); } if (Math.abs(s.v) < 0.02) s.v = 0;
     const grip = s.anchor > 0.3 && s.v > 3 ? 2.1 : 1; s.yr = damp(s.yr, -s.wheel * sp.turn * grip * (s.anchor > 0.5 && s.v < 1 ? 0.02 : 0.14 + 0.86 * Math.min(1, Math.abs(s.v) / 5.5)) * held, 1.5, dt); if (stormy > 0.5 && s.team === 0) s.wheel = clamp(s.wheel + Math.sin(t * 0.7) * dt * 0.12, -1, 1);
     s.yaw = wrapPi(s.yaw + s.yr * dt); s.x += f0 * s.v * dt; s.z += f1 * s.v * dt; const R = Math.hypot(s.x, s.z); if (R > WORLD_R) { s.x *= WORLD_R / R; s.z *= WORLD_R / R; if (s.team === 0) { s.yaw = dampAngle(s.yaw, yawTo(-s.x, -s.z), 0.4, dt); if (this.r.chance(dt * 0.2)) this.ev('toast', 0, 'The lanterns end here. Turn back.'); } }
     this.grounding(s, dt);
     // water in the hold
-    let n = 0; for (let h = s.holes; h; h &= h - 1) n++; const away = s.team === 0 && !this.alive().some((p) => p.space === s.id) ? 0.4 : 1; if (!s.sink) s.water = Math.min(1.02, s.water + away * (n * 0.0054 / sp.hp + (stormy > 0.4 ? 0.0032 * stormy : 0)) * dt); if (!n && stormy < 0.3 && s.water > 0 && s.team === 1) s.water = Math.max(0, s.water - dt * 0.02);
+    let n = 0; for (let h = s.holes; h; h &= h - 1) n++; const away = s.team === 0 && !this.alive().some((p) => p.space === s.id) ? 0.4 : 1; if (!s.sink) s.water = Math.min(1.02, s.water + away * (n * 0.0054 / sp.hp + (stormy > 0.4 ? 0.0012 * stormy : 0)) * dt); if (!n && stormy < 0.3 && s.water > 0 && s.team === 1) s.water = Math.max(0, s.water - dt * 0.02);
     if (s.water >= 1 && !s.sink) { s.sink = 0.001; this.ev('sinking', s.id, s.team, s.name); if (s.team === 1) this.spoils(s); } if (s.sink) { s.sink += dt / 8; if (s.sink >= 1) { const mine = s.team === 0, hid = nearestIsland(s.x, s.z, (i) => i.type === 'haven').id; this.removeShip(s); if (mine) { this.lost = 4; this.havenId = hid; } } }
   }
   private grounding(s: ShipS, dt: number) {
@@ -193,7 +206,7 @@ export class Sim {
     let p = this.swimmers().sort((a, b) => hyp(a.x - m.x, a.z - m.z) - hyp(b.x - m.x, b.z - m.z))[0]; m.life = (m.life ?? 0) + dt; if (p && hyp(p.x - m.x, p.z - m.z) > 70) p = undefined as never; let wx = m.x + fx(m.yaw) * 10, wz = m.z + fz(m.yaw) * 10, wy = -3, v = 3; if (!p) { m.st = 'go'; if (m.life > 25) { this.mobs.splice(this.mobs.indexOf(m), 1); return; } wx = m.x + fx(m.yaw + 0.3) * 10; wz = m.z + fz(m.yaw + 0.3) * 10; } else { m.life = 0; const d = Math.hypot(p.x - m.x, p.y + 0.9 - m.y, p.z - m.z); if (m.st === 'go') { m.a = (m.a ?? this.r.range(0, TAU)) + dt * 0.5; wx = p.x + Math.cos(m.a) * 10; wz = p.z + Math.sin(m.a) * 10; wy = p.y + 0.5; v = 5.2; if (m.t > 5 + (m.id % 3) * 1.5 && d < 20) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'shark', m.x, m.y, m.z); } } else if (m.st === 'rush') { wx = p.x; wz = p.z; wy = p.y + 0.9; v = 9.2; if (d < 1.9) { this.ev('dmg', p.id, 20, (p.x - m.x) * 2, (p.z - m.z) * 2, 'shark'); m.st = 'flee'; m.t = 0; } else if (m.t > 4.5) { m.st = 'go'; m.t = 0; } } else { wx = m.x * 2 - p.x; wz = m.z * 2 - p.z; v = 7; if (m.t > 2.4) { m.st = 'go'; m.t = 0; } } }
     this.swim(m, wx, wy, wz, v, m.st === 'rush' ? 3.4 : 2, dt, 1.4);
   }
-  private swim(m: Mob, wx: number, wy: number, wz: number, v: number, turn: number, dt: number, clear: number) { m.yaw = dampAngle(m.yaw, yawTo(wx - m.x, wz - m.z), turn, dt); m.sp = damp(m.sp ?? 0, v, 2, dt); let x = m.x + fx(m.yaw) * m.sp * dt, z = m.z + fz(m.yaw) * m.sp * dt; const g = ground(x, z); if (g > -clear - 0.9) { m.yaw += 2.4 * dt; x = m.x; z = m.z; const e = 3; m.x -= (ground(m.x + e, m.z) - ground(m.x - e, m.z)) * dt * 2; m.z -= (ground(m.x, m.z + e) - ground(m.x, m.z - e)) * dt * 2; } else { m.x = x; m.z = z; } m.y = damp(m.y, clamp(wy, g + clear, waveHeight(m.x, m.z, this.env.t) - clear * 0.45), 1.7, dt); }
+  private swim(m: Mob, wx: number, wy: number, wz: number, v: number, turn: number, dt: number, clear: number) { if (this.env.storm > 0.05) wy += waveHeight(m.x, m.z, this.env.t) * Math.exp(Math.min(0, wy) / 9); m.yaw = dampAngle(m.yaw, yawTo(wx - m.x, wz - m.z), turn, dt); m.sp = damp(m.sp ?? 0, v, 2, dt); let x = m.x + fx(m.yaw) * m.sp * dt, z = m.z + fz(m.yaw) * m.sp * dt; const g = ground(x, z); if (g > -clear - 0.9) { m.yaw += 2.4 * dt; x = m.x; z = m.z; const e = 3; m.x -= (ground(m.x + e, m.z) - ground(m.x - e, m.z)) * dt * 2; m.z -= (ground(m.x, m.z + e) - ground(m.x, m.z - e)) * dt * 2; } else { m.x = x; m.z = z; } m.y = damp(m.y, clamp(wy, g + clear, waveHeight(m.x, m.z, this.env.t) - clear * 0.45), 1.7, dt); }
   private mega(m: Mob, dt: number) {
     const s = this.mine; m.life = (m.life ?? 0) + dt; if (!s || s.sink || !isNear(s, m, 260) || ground(m.x, m.z) > -5) { if (m.life > 20) { this.mobs.splice(this.mobs.indexOf(m), 1); this.ev('toast', 0, 'The great shape sinks back into the dark.'); return; } } else m.life = 0; if (!s) return; const d = Math.hypot(s.x - m.x, s.z - m.z); let wx = s.x, wz = s.z, wy = -2, v = 9;
     if (m.st === 'go') { m.a = (m.a ?? 0) + dt * 0.22; wx = s.x + Math.cos(m.a) * 36; wz = s.z + Math.sin(m.a) * 36; wy = -1.1; v = 11 + s.v * 0.5; if (m.t > 11) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'roar', m.x, 0, m.z); this.ev('toast', 0, 'Gallowmaw is charging! Hold on!'); } } else if (m.st === 'rush') { wy = -1.6; v = 17; if (d < 9) { toLocal(s, m.x, 0, m.z, V); this.shipHit(s, V, 2); this.ev('crash', s.id, 9); s.roll += (V.x > 0 ? 1 : -1) * 0.35; m.st = 'stun'; m.t = 0; } else if (m.t > 9) { m.st = 'go'; m.t = 0; } } else { v = 1.2; wy = 1.4; if (m.t > 4.5) { m.st = 'go'; m.t = 0; } } this.swim(m, wx, wy, wz, v, m.st === 'rush' ? 1.9 : 1.1, dt, 2.5); if (m.st === 'stun') m.y = damp(m.y, waveHeight(m.x, m.z, this.env.t) + 0.4, 2, dt);

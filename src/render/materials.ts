@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAP_HALF, heightMap, MAP_N } from '../world/world';
-import { NW } from '../world/waves';
+import { giants, NG, NW, OPEN_N, openMap, sea, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
 
 /** Uniforms shared by every material; updated once per frame. */
@@ -13,6 +13,7 @@ export const G = {
   uNight: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3(1, 0, 1) },
   uLp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 1)) }, uLc: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
   uWave: { value: Array.from({ length: NW }, () => new THREE.Vector4()) }, uWaveL: { value: new Float32Array(NW) },
+  uGiant: { value: Array.from({ length: NG }, () => new THREE.Vector4()) }, uSetP: { value: new THREE.Vector2() }, uOpen: { value: null as THREE.Texture | null },
   uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uSea: { value: 0.5 },
   uMap: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
@@ -25,7 +26,7 @@ export const G = {
   uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(0.1, 0, 0.001, 0) }, uShadow: { value: null as THREE.Texture | null },
 };
 export function initTextures() {
-  const m = new THREE.DataTexture(heightMap, MAP_N, MAP_N, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; G.uMap.value = m;
+  const m = new THREE.DataTexture(heightMap, MAP_N, MAP_N, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; G.uMap.value = m; const o = new THREE.DataTexture(openMap, OPEN_N, OPEN_N, THREE.RedFormat); o.minFilter = o.magFilter = THREE.LinearFilter; o.needsUpdate = true; G.uOpen.value = o;
   G.uNoise.value = makeNoiseTex();
 }
 /** R: foam cells, G: soft noise, BA: normal of the soft noise. Tiles. */
@@ -280,3 +281,9 @@ const TERRAIN_FRAG = /* glsl */ `
 /** The workhorse materials. */
 export const M = { base: null as never as THREE.ShaderMaterial, two: null as never as THREE.ShaderMaterial, sway: null as never as THREE.ShaderMaterial, terrain: null as never as THREE.ShaderMaterial };
 export function initMaterials() { M.base = makeMat('base'); M.two = makeMat('base', { side: THREE.DoubleSide }); M.sway = makeMat('sway', { side: THREE.DoubleSide }); M.terrain = makeMat('terrain'); }
+
+/** Hands the state of the sea (world/waves.ts) to the shaders, once per frame. Phases are wrapped here, where numbers are exact. */
+export function setSeaUniforms(t: number) {
+  const P = Math.PI * 2; waves.forEach((w, i) => { G.uWave.value[i].set(w.kx, w.kz, w.A, -((w.w * t) % P)); G.uWaveL.value[i] = w.L; }); giants.forEach((w, i) => G.uGiant.value[i].set(w.kx, w.kz, w.A, -((w.w * t) % P)));
+  G.uSetP.value.set((sets[0].w * t) % P, (sets[1].w * t) % P); G.uStorm.value.set(sea.sx, sea.sz, sea.sr, sea.si); G.uSea.value = sea.base;
+}

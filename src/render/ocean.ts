@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { G, LIGHT_GLSL, rawMat } from './materials';
+import { LIGHT_GLSL, rawMat, setSeaUniforms } from './materials';
 import { MAP_HALF } from '../world/world';
-import { MEAN, NW, sea, waves } from '../world/waves';
+import { SEA_GLSL } from '../world/waves';
 
-const N = NW;
 /** One camera-centred radial sheet: dense in front of the camera, sparse behind it. */
 export class Ocean {
   mesh: THREE.Mesh; mat: THREE.ShaderMaterial;
@@ -14,15 +13,13 @@ export class Ocean {
     this.mat = rawMat({
       uniforms: { uHI: { value: this.hullInv }, uHD: { value: this.hullDim }, uInk: { value: this.ink } }, transparent: true, depthWrite: true, side: THREE.DoubleSide, defines: { HQ: '1' },
       vertexShader: LIGHT_GLSL + /* glsl */ `
-uniform vec4 uWave[${N}]; uniform float uWaveL[${N}]; uniform vec4 uStorm; uniform float uSea; uniform sampler2D uMap; uniform mat4 uHI[2];
+${SEA_GLSL} uniform sampler2D uMap; uniform mat4 uHI[2];
 varying vec3 vW; varying vec3 vN; varying vec4 vF; varying vec3 vQ; varying vec3 vH0,vH1;
 void main(){
   vec3 wp=(modelMatrix*vec4(position,1.)).xyz; float dist=length(position.xz);
   float dep=24.-texture2D(uMap,wp.xz*${(0.5 / MAP_HALF).toFixed(9)}+.5).r*32.;
-  float amp=(uSea+uStorm.w*(1.-smoothstep(uStorm.z*.45,uStorm.z,length(wp.xz-uStorm.xy))))*clamp(dep/11.,.05,1.);
-  float h=0.; vec2 g=vec2(0.);
-  for(int i=0;i<${N};i++){ vec4 w=uWave[i]; float f=1.-smoothstep(uWaveL[i]*5.,uWaveL[i]*11.,dist); if(f<=0.) continue; float a=dot(wp.xz,w.xy)+w.w; float e=exp(sin(a)-1.)*f; h+=w.z*(e-${MEAN}*f); g+=w.xy*(w.z*e*cos(a)); }
-  h*=amp; g*=amp; wp.y=h; vN=vec3(-g.x,1.,-g.y); vQ=vec3(h/max(amp*3.2,.3),dep,amp); vW=wp; vF=fogAt(wp);
+  float r=rageAt(wp.xz), amp=calmAt(wp.xz,dep,r); vec3 big=giantsAt(wp.xz,r,dist), sw=swellAt(wp.xz,dist)*amp;
+  float h=sw.x+big.x; vec2 g=sw.yz+big.yz; wp.y=h; vN=vec3(-g.x,1.,-g.y); vQ=vec3(mix(sw.x/max(amp*3.2,.3),big.x/9.,min(1.,r*1.6)),dep,amp+r*.4); vW=wp; vF=fogAt(wp);
   vH0=(uHI[0]*vec4(wp,1.)).xyz; vH1=(uHI[1]*vec4(wp,1.)).xyz;
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
       fragmentShader: LIGHT_GLSL + /* glsl */ `
@@ -71,8 +68,7 @@ void main(){
   }
   setQuality(front: number, rows: number, hq: boolean) { this.mesh.geometry.dispose(); this.mesh.geometry = this.geo(front, rows); if (hq) this.mat.defines.HQ = '1'; else delete this.mat.defines.HQ; this.mat.needsUpdate = true; }
   update(cam: THREE.Camera, yaw: number, t: number) {
-    for (let i = 0; i < N; i++) { const w = waves[i]; G.uWave.value[i].set(w.kx, w.kz, w.A, -((w.w * t) % (Math.PI * 2))); G.uWaveL.value[i] = w.L; }
-    G.uStorm.value.set(sea.sx, sea.sz, sea.sr, sea.si); G.uSea.value = sea.base;
+    setSeaUniforms(t);
     this.mesh.matrix.makeRotationY(yaw).setPosition(cam.position.x, 0, cam.position.z); this.mesh.matrixWorldNeedsUpdate = true;
   }
 }

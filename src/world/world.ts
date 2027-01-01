@@ -1,7 +1,7 @@
 import { Rng, fbm, noise2, ridge } from '../core/rng';
 import { clamp, hyp, lerp, smooth, TAU, sat } from '../core/math';
 import { DIVES, IslandDef, ISLANDS } from './layout';
-import { setDepthFn } from './waves';
+import { setDepthFn, setOpen } from './waves';
 
 export const CELL = 2;
 export const SEA_FLOOR = -27;
@@ -304,7 +304,7 @@ export function buildWorld(progress?: (p: number) => void) {
   };
   for (const s of islands) fill(s.x - s.half, s.x + s.half, s.z - s.half, s.z + s.half, (x, z) => s.height(x, z));
   for (const d of DIVES) fill(d.x - 92, d.x + 92, d.z - 92, d.z + 92, seabed);
-  setDepthFn(mapDepth); indexGround();
+  setDepthFn(mapDepth); setOpen(MAP_HALF, (x, z) => { let d = 1e9; for (const s of islands) d = Math.min(d, hyp(x - s.x, z - s.z) - s.r); return smooth(35, 215, d); }); indexGround();
 }
 /** Water depth from the map (bilinear), positive below sea level. */
 export function mapDepth(x: number, z: number) {
