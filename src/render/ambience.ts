@@ -27,13 +27,13 @@ uniform sampler2D uLeaf; varying vec2 vU; varying vec3 vL,vW; varying vec4 vF; v
     this.petals.frustumCulled = false; this.petals.matrixAutoUpdate = false; this.petals.visible = false; this.group.add(this.petals);
     this.smokeM = rawMat({ transparent: true, depthWrite: false, vertexShader: LIGHT_GLSL + /* glsl */ `
 attribute vec4 iS; varying vec2 vQ; varying vec4 vA; varying vec3 vW; varying float vR;
-void main(){ float q=fract(iS.x+uFogP.w*.011),t=uFogP.w; float up=q*(1.25-.25*q); vec3 o=modelMatrix[3].xyz; vec3 c=o+vec3(iS.y-.5,0.,iS.z-.5)*7.*(1.+q)+vec3(0.,up*74.,0.)+vec3(uWind.x,0.,uWind.z)*(q*q*(26.+46.*uWind.y))+vec3(sin(q*9.+iS.y*6.),0.,cos(q*8.+iS.z*6.))*3.*q; float R=mix(4.2,23.,pow(q,.75))*(.8+.4*iS.w);
+void main(){ float q=fract(iS.x+uFogP.w*.011),t=uFogP.w; float up=q*(1.25-.25*q); vec3 o=modelMatrix[3].xyz; vec3 c=o+vec3(iS.y-.5,0.,iS.z-.5)*7.*(1.+q)+vec3(0.,up*96.,0.)+vec3(uWind.x,0.,uWind.z)*(q*q*(26.+46.*uWind.y))+vec3(sin(q*9.+iS.y*6.),0.,cos(q*8.+iS.z*6.))*3.*q; float R=mix(6.5,34.,pow(q,.7))*(.8+.4*iS.w);
   vec3 f=normalize(uCam-c),x=normalize(vec3(f.z,0.,-f.x)),y=cross(f,x); float a=iS.w*6.28+t*.03*(iS.y-.5); vec2 p=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy; vQ=position.xy; vR=a; vW=c+(x*p.x+y*p.y)*R; vA=vec4(q,smoothstep(0.,.08,q)*pow(1.-q,1.3),iS.w,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fragmentShader: LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
 varying vec2 vQ; varying vec4 vA; varying vec3 vW; varying float vR;
-void main(){ float d=length(vQ); if(d>1.) discard; vec2 u=vQ*.17+vA.z*7.3; float n=texture2D(uNoise,u+uFogP.w*.002).g*.6+texture2D(uNoise,u*2.7-uFogP.w*.003).g*.4; float a=smoothstep(1.,.25,d+(.5-n)*1.5)*vA.y*.62; if(a<.004) discard;
+void main(){ float d=length(vQ); if(d>1.) discard; vec2 u=vQ*.17+vA.z*7.3; float n=texture2D(uNoise,u+uFogP.w*.002).g*.6+texture2D(uNoise,u*2.7-uFogP.w*.003).g*.4; float a=smoothstep(1.,.25,d+(.5-n)*1.5)*vA.y*.85; if(a<.004) discard;
   // soft light: each puff is a lump that is brighter towards the sun, and glows red just above the crater
   vec2 w=mat2(cos(vR),sin(vR),-sin(vR),cos(vR))*vQ; vec3 V=normalize(uCam-vW),x=normalize(vec3(V.z,0.,-V.x)),y=cross(V,x); vec3 N=normalize(x*w.x+y*w.y+V*sqrt(max(0.,1.-d*d))+vec3(0.,(n-.5)*1.2,0.)); float l=dot(N,uSunDir)*.5+.5;
-  vec3 c=mix(vec3(.23,.2,.22),vec3(.5,.47,.5),vA.x)*(mix(uAmbGnd,uAmbSky,N.y*.5+.5)*.9+uSunCol*l*l*.95*(.6+.8*n)); c+=vec3(2.2,.5,.08)*pow(1.-vA.x,9.)*(.35+.65*uNight)*clamp(.5-N.y,0.,1.); gl_FragColor=vec4(outc(veil(c,vW)),a); }` });
+  vec3 c=mix(vec3(.3,.26,.28),vec3(.72,.68,.7),sqrt(vA.x))*(mix(uAmbGnd,uAmbSky,N.y*.5+.5)*.9+uSunCol*l*l*.95*(.6+.8*n)); c+=vec3(2.2,.5,.08)*pow(1.-vA.x,9.)*(.35+.65*uNight)*clamp(.5-N.y,0.,1.); gl_FragColor=vec4(outc(veil(c,vW)),a); }` });
   }
   private plume(isl: Island) {
     let m = this.smoke.get(isl); if (m) return m; const n = look.hi ? 20 : 9, g = quad(), r = new Rng(77), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([i / n, r.next(), r.next(), r.next()], i * 4); g.setAttribute('iS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;

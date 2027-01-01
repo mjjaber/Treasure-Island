@@ -73,7 +73,7 @@ export class PropsView {
   private tints(p: Prop, isl: Island): [number, number] {
     const k = p.tint, h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233)) * 43758.5453 % 1, odd = isl.def.seed % 2, g = GREEN[isl.type === 'bloom' ? (odd ? 'bloomB' : 'bloomA') : isl.type], rock = SPEC[p.t].rock;
     if (rock) { const c = lin(isl.pal.rock, k * 1.12), d = lin(isl.pal.rock2), q = h * 0.45, m = lin(isl.pal.grass, 0.72), sand = p.y < 1.6 && p.t !== 'rockL' ? 0.35 : 0, s = lin(isl.pal.sand, 0.7); return [pack(c[0] * (1 - q) + d[0] * q + (s[0] - c[0]) * sand, c[1] * (1 - q) + d[1] * q + (s[1] - c[1]) * sand, c[2] * (1 - q) + d[2] * q + (s[2] - c[2]) * sand), pack(...m)]; }
-    const warm = (h - 0.5) * 0.3, f = p.t === 'bloom' ? BLOSSOM[odd ? 0 : 1][Math.floor(h * 4.999)] : p.t === 'bushF' ? HIBISCUS[Math.floor(h * 4.999)] : 0xffffff; return [pack(g[0] * k * (1 + warm), g[1] * k, g[2] * k * (1 - warm)), pack(...lin(f, 1.05))];
+    const warm = (h - 0.5) * 0.3, f = p.t === 'bloom' ? BLOSSOM[odd ? 0 : 1][Math.floor(h * 4.999)] : p.t === 'bushF' ? HIBISCUS[Math.floor(h * 4.999)] : 0xffffff; return [pack(g[0] * k * (1 + warm), g[1] * k, g[2] * k * (1 - warm)), pack(...lin(f, p.t === 'bloom' ? 1.02 : 0.74))];
   }
   /** Instance data of an island, sorted by kind; made when the island first comes into reach. */
   private patch(isl: Island) {

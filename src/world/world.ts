@@ -76,8 +76,9 @@ export class Island {
     this.plan();
     for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) {
       const v = this.shape(i * CELL - this.half, j * CELL - this.half);
-      this.h[j * this.n + i] = v; if (v > this.peak) this.peak = v;
+      this.h[j * this.n + i] = v;
     }
+    if (def.type !== 'spires' && def.type !== 'volcano') this.soften(); for (const v of this.h) if (v > this.peak) this.peak = v;
     this.populate();
     for (const s of this.solids) {
       const gx0 = Math.floor((s.x - s.r - 0.6) / 8), gx1 = Math.floor((s.x + s.r + 0.6) / 8), gz0 = Math.floor((s.z - s.r - 0.6) / 8), gz1 = Math.floor((s.z + s.r + 0.6) / 8);
@@ -151,6 +152,11 @@ export class Island {
     h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h);
     const k = smooth(this.half - 2, this.half - 26, d0);
     return lerp(bed, Math.max(h, bed), k);
+  }
+
+  /** Soil has no sharp tips: round off humps that stick out from their surroundings. */
+  private soften() {
+    const { n, h } = this; for (let t = 0; t < 2; t++) { const o = h.slice(); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i, v = o[k]; if (v < 2.5) continue; const m = (o[k - 1] + o[k + 1] + o[k - n] + o[k + n]) / 4, e = v - m - 0.14; if (e > 0) h[k] = v - e * 0.75; } }
   }
 
   /** Exact height of the rendered triangle mesh. */

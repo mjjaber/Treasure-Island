@@ -61,7 +61,7 @@ void main(){
 const LEAFLIGHT = /* glsl */ `
 vec3 leafLit(vec3 wp,vec3 n,vec3 alb,float bias,float trans){
   vec3 V=normalize(uCam-wp); float nl=dot(n,uSunDir); float sh=cloudLit(wp.xz)*sunLit(wp+uSunDir*bias,uSunDir);
-  vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.78+.22,0.,1.); w*=.55+.45*w; vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.86;
+  vec3 sun=uSunCol*sh*1.16; float w=clamp(nl*.78+.22,0.,1.); w*=.55+.45*w; vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.86;
   float back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.); vec3 l=amb+sun*w+vec3(uFlash)+lampsAt(wp,n);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.3;
   return alb*l+alb*vec3(1.12,1.1,.55)*sun*trans*(back*.95+.2*clamp(.25-nl,0.,1.)); }
@@ -102,15 +102,15 @@ void main(){
   else { vec3 gn=n; float gloss=0.,ao=1.;
     if(kd>19.5){ // rings left by old palm fronds
       float q=vU.x*5.2+.12*sin(vU.y*9.); float f=fract(q); alb*=.68+.42*smoothstep(0.,.3,f)*(1.-.3*smoothstep(.75,1.,f)); alb*=.86+.28*texture2D(uNoise,vU.xy*vec2(.5,1.1)).g; n=normalize(n+vec3(0.,-.5,0.)*(1.-smoothstep(0.,.16,f))+vec3(0.,.22,0.)*smoothstep(.5,1.,f)); ao=.7+.3*smoothstep(0.,.2,f); }
-    else if(kd>.5){ vec2 d1=dFdx(vU.xy),d2=dFdy(vU.xy); vec4 s=surfTex(kd,vU.xy,d1,d2); alb*=s.r*2.15; ao=.72+.34*s.g; gloss=surfInfo(kd).y*(.5+s.g); vec2 g=(s.ba-.5)*2.; vec3 bp=cross(Y,gn),ap=cross(gn,X),T=bp*d1.x+ap*d2.x,B=bp*d1.y+ap*d2.y; n=normalize(gn+(T*g.x+B*g.y)*inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12))*.85);
-      if(kd>6.5&&kd<7.5){ float m=smoothstep(.56,.8,texture2D(uNoise,vW.xz*.31+vW.y*.17).g+gn.y*.35-.05*vU.w); alb=mix(alb,vec3(.105,.17,.035)*(1.+s.g),m*.75); } }
+    else if(kd>.5){ bool bark=kd>6.5&&kd<7.5; vec2 uv=vU.xy*(bark?1.7:1.),d1=dFdx(uv),d2=dFdy(uv); vec4 s=surfTex(kd,uv,d1,d2); if(bark){ vec4 e=surfTex(7.,uv*vec2(2.3,3.1)+.4,d1*vec2(2.3,3.1),d2*vec2(2.3,3.1)); alb*=(.66+s.r*.62)*(.5+e.r*1.15)*(.86+.28*texture2D(uNoise,uv*vec2(.3,.4)).g); s.ba=mix(s.ba,e.ba,.6); } else alb*=s.r*2.15; ao=.72+.34*s.g; gloss=surfInfo(kd).y*(.5+s.g); vec2 g=(s.ba-.5)*2.; vec3 bp=cross(Y,gn),ap=cross(gn,X),T=bp*d1.x+ap*d2.x,B=bp*d1.y+ap*d2.y; n=normalize(gn+(T*g.x+B*g.y)*inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12))*.85);
+      if(bark){ float m=smoothstep(.56,.8,texture2D(uNoise,vW.xz*.31+vW.y*.17).g+gn.y*.35-.05*vU.w); alb=mix(alb,vec3(.105,.17,.035)*(1.+s.g),m*.75); } }
     if(vW.y<.5) { float wet=smoothstep(.5,.1,vW.y); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }
     c=shade(vW,n,gn,alb,gloss,ao,0.); }
   gl_FragColor=vec4(outc(veil(c,vW)),a);
   #endif
 }`;
 const ROCK_FRAG = LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
-varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
+uniform sampler2D uTurf; varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 #ifndef HI
 varying vec4 vF;
 #endif
@@ -119,7 +119,7 @@ void main(){
   #ifdef SHADOW
   gl_FragColor=vec4(1.);
   #elif !defined(HI)
-  gl_FragColor=vec4(mix(sqrt(tone(alb*vN)),vF.rgb,vF.a),1.);
+  alb*=vC.a; gl_FragColor=vec4(mix(sqrt(tone(alb*vN)),vF.rgb,vF.a),1.);
   #else
   vec3 gn=normalize(vN),n=gn,X=dFdx(vW),Y=dFdy(vW); vec3 b=pow(abs(gn),vec3(5.)); b/=b.x+b.y+b.z; vec4 s=vec4(0.); vec3 pn=vec3(0.);
   // three-way projected stone, only where a side counts
@@ -128,10 +128,11 @@ void main(){
   if(b.z>.03){ vec4 q=surfTex(3.,vW.xy,X.xy,Y.xy); s+=q*b.z; vec2 g=(q.ba-.5)*2.; pn+=vec3(g.x,g.y,0.)*b.z; }
   float big=texture2D(uNoise,vW.xz*.09+vW.y*.06).g,fine=texture2D(uNoise,(vW.xz+vW.y*.7)*.43).g;
   // bedding: thin layers of slightly different colour that run through the whole boulder
-  float bed=texture2D(uNoise,vec2(vW.y*.34+big*.22+dot(vW.xz,vec2(.02,.013)),.37)).g; alb*=.72+.56*bed; alb=mix(alb,alb*vec3(1.16,1.02,.86),smoothstep(.45,.62,big));
-  alb*=s.r*2.1; float ao=vC.r*(.7+.36*s.g); n=normalize(gn+pn*.85);
+  float bed=texture2D(uNoise,vec2(vW.y*.34+big*.22+dot(vW.xz,vec2(.02,.013)),.37)).g; alb*=.6+.8*bed; alb=mix(alb,alb*vec3(1.16,1.02,.86),smoothstep(.45,.62,big));
+  vec2 fu=b.x>b.z?vW.zy:vW.xy; if(b.y>.5) fu=vW.xz; vec4 f=surfTex(3.,fu*2.9+.37,dFdx(fu)*2.9,dFdy(fu)*2.9); float pit=texture2D(uNoise,fu*.9).g;
+  alb*=(.5+s.r*1.05)*(.62+.8*f.r)*(.78+.44*pit); float ao=vC.a*(.76+.28*s.g); alb*=.7+.3*vC.a; n=normalize(gn+pn*.42+(b.y>.5?vec3(f.b-.5,0.,f.a-.5):b.x>b.z?vec3(0.,f.a-.5,f.b-.5):vec3(f.b-.5,f.a-.5,0.))*.75);
   // moss and lichen from above, sea wear below
-  float dry=smoothstep(.9,2.6,vW.y),m=smoothstep(.42,.72,gn.y*.62+(fine-.5)*.9+(big-.5)*.7+.18*s.g)*dry; vec3 mc=vTint*(.55+.75*fine); alb=mix(alb,mc,m*.9); n=normalize(mix(n,gn+(texture2D(uNoise,vW.xz*1.3).bga-.5)*.9,m*.8));
+  float dry=smoothstep(.9,2.6,vW.y),cush=texture2D(uTurf,vW.xz*.9+vW.y*.2).a,m=smoothstep(.5,.66,gn.y*.62+(fine-.5)*.8+(big-.5)*.7+(cush-.4)*.35+.1*s.g)*dry; vec3 mc=vTint*(.3+.95*cush)*(.75+.5*fine); alb=mix(alb,mc,m*.94); n=normalize(mix(n,gn+(texture2D(uNoise,vW.xz*1.3).bga-.5)*.9,m*.8));
   alb=mix(alb,alb*1.5+.03,smoothstep(.66,.74,texture2D(uNoise,(vW.xy+vW.zz)*.9).g)*(1.-m)*.35*dry);
   float wet=smoothstep(.7+(big-.5)*.8,.15,vW.y); alb*=1.-.42*wet; float gloss=max(.05,wet*.45)*(1.-m);
   gl_FragColor=vec4(outc(veil(shade(vW,n,gn,alb,gloss,ao,0.),vW)),1.);
@@ -215,7 +216,7 @@ void main(){
   #else
   float sh=1.; if(uShP.y>.5){ vec3 s=(uShM*vec4(b+vec3(0.,.12,0.)+uSunDir*.12,1.)).xyz; vec2 j=abs(s.xy-.5)*2.; float f=smoothstep(1.,.82,max(j.x,j.y)); if(f>0.&&s.z<.999){ s.xy+=vec2(cos(r*40.),sin(r*40.))*uShP.z*1.8*r; sh=mix(1.,texture(uShadow,vec3(s.xy,s.z-.0012)),f); } }
   vec3 V=normalize(uCam-vW); float nl=dot(n,uSunDir),back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.);
-  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.32*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
+  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.18*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
   #endif
   gl_Position=live<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,

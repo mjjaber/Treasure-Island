@@ -79,4 +79,4 @@ export class Grass {
   }
 }
 /** Flower colours, linear: white, butter, coral, violet, sky, rose. */
-const FLOWER: [number, number, number][] = [[1, 0.97, 0.9], [1, 0.78, 0.26], [1, 0.27, 0.14], [0.55, 0.3, 0.95], [0.32, 0.5, 1], [1, 0.36, 0.55]];
+const FLOWER: [number, number, number][] = [[0.72, 0.7, 0.64], [0.78, 0.56, 0.16], [0.78, 0.2, 0.1], [0.42, 0.22, 0.72], [0.24, 0.37, 0.78], [0.78, 0.27, 0.42]];
