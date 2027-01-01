@@ -1,4 +1,6 @@
 /** Checks on the Reefborn: they are where they should be, keep their manners, lead the way and take presents. */
+import { sound } from '../src/core/audio';
+import { Beasts } from '../src/player/beasts';
 import { LOOT } from '../src/render/items';
 import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
@@ -33,4 +35,9 @@ export function folkTests({ ok, test, mk, run }: Kit) {
     const i = islands.find((k) => k.type === 'jungle')!; let low = 9; for (let a = 0; a < 6.28; a += 0.5) for (const r of [0.3, 0.6]) { const x = i.x + Math.cos(a) * i.r * r, z = i.z + Math.sin(a) * i.r * r, o = new THREE.Vector3(x, ground(x, z) + 1.6, z), d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize(), k = room(o, d, 3.6, null); low = Math.min(low, o.y + d.y * k - ground(o.x + d.x * k, o.z + d.z * k)); } ok(low > 0.2, `over the ground by ${low.toFixed(2)} m`); });
   test('a storm slides people about, but not down the hatch and not overboard', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q); let far = 0; for (let n = 0; n < 24; n++) { const L = new SeaLegs(), z = -sp.L * 0.32 + (n / 23) * sp.L * 0.5, b = { x: (n % 2 ? 1 : -1) * 1.9, y: sp.deckY, z, vx: 0, vy: 0, vz: 0, ground: true, water: false } as unknown as Body, x0 = b.x; if (Math.abs(z - sp.hatch.z0) > 90) continue;
       for (let k = 0; k < 900; k++) { q.roll = 0.42 * Math.sin(k * 0.021 + n); q.pitch = 0.3 * Math.sin(k * 0.017 + n * 2); L.update(q, b, 1 / 30, false, 1.6); b.vx = damp(b.vx, L.vx, 13, 1 / 30); b.vz = damp(b.vz, L.vz, 13, 1 / 30); stepBody(b, 1 / 30, sp); far = Math.max(far, Math.abs(b.x - x0)); } ok(b.y > sp.deckY - 0.4, `${kind} ${n}: fell to ${b.y.toFixed(1)} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`); ok(Math.abs(b.x) < sp.B / 2, `${kind} ${n}: still aboard`); } ok(far > 0.5, 'they do slide'); } });
+  test('the sea monsters can be heard', () => {
+    const { s } = mk('cutter'), q = s.mine!, B = new Beasts(), was = sound.play, heard: Record<string, number> = {}; sound.play = ((n: string) => { heard[n] = (heard[n] ?? 0) + 1; }) as typeof sound.play; Object.assign(q, { x: 430, z: -250 }); s.startKraken(q); let wrapped = false;
+    for (let i = 0; i < 30 * 45; i++) { q.water = 0; q.holes = 0; q.sink = 0; s.step(1 / 30); s.events.length = 0; if (s.mobs.some((m) => m.st === 'wrap')) wrapped = true; B.step(1 / 30, s.mobs, q.x, q.z, s.env.t); } sound.play = was;
+    ok((heard.armrise ?? 0) >= 4 && heard.armrise <= 9, `an arm coming up is heard once each (${heard.armrise})`); ok(heard.armwind > 1, `and when it winds up (${heard.armwind})`); ok(heard.breath > 1 && heard.breath < 14, `the head breathes (${heard.breath})`); ok(!wrapped || heard.squeezed > 1, `a squeezed hull groans (${heard.squeezed})`); ok(Object.values(heard).reduce((a, b) => a + b, 0) < 90, 'without a racket');
+  });
 }

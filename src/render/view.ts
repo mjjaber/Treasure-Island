@@ -67,7 +67,8 @@ export class View {
   addBall(id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ghost: boolean) { const o = new THREE.Mesh(itemGeo(ghost ? 'ghostball' : 'ball')!, M.base); o.position.set(x, y, z); this.scene.add(o); this.balls.set(id, { o, v: new THREE.Vector3(vx, vy, vz), t: 0, ghost }); }
   endBall(id: number) { const b = this.balls.get(id); if (b) { b.o.removeFromParent(); this.balls.delete(id); } }
   flashAt(x: number, y: number, z: number, r = 1, g = 0.7, b = 0.35, k = 1) { Object.assign(this.light, { x, y, z, t: 0.16 * k, r, g, b }); }
-  strike(x: number, z: number) { this.weather.strike(x, z); }
+  /** Never right beside the camera: from there a bolt is only a white pole. */
+  strike(x: number, z: number) { const c = this.cam.position, d = hyp(x - c.x, z - c.z), k = d < 80 ? 80 / Math.max(d, 1) : 1; this.weather.strike(c.x + (x - c.x) * k, c.z + (z - c.z) * k); }
   flare(x: number, y: number, z: number) { this.flares.push({ x, y, z, t: 0 }); }
   shipView(id: number) { return this.ships.get(id); }
   mobObj(id: number) { return this.mobs.get(id); }
