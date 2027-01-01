@@ -2,11 +2,15 @@ import type { ShipKind } from '../world/shipspec';
 import type { Look } from '../render/character';
 import { SHIPS, ShipSpec } from '../world/shipspec';
 export type ShipLook = [hull: number, sail: number, emblem: number, prow: number];
+/** What the owner of a ship has beaten; her trophies show it: krakens, Gallowmaws, sharks, ships sunk. */
+export type Feats = [krakens: number, maws: number, sharks: number, sunk: number];
 export interface ShipS {
   id: number; kind: ShipKind; team: 0 | 1; look: ShipLook; name: string;
   x: number; y: number; z: number; yaw: number; pitch: number; roll: number; v: number; yr: number;
   wheel: number; sail: number; sailT: number; trim: number; trimT: number; auto: boolean; anchor: number; anchorDown: boolean;
   holes: number; patched: number; water: number; sink: number; balls: number; planks: number; food: number; cd: number[]; held: number;
+  /** what makes her one of a kind; older hosts do not send these. Scars are pairs: how far aft, and how high (negative to port). */
+  seed?: number; feats?: Feats; scars?: number[];
 }
 export interface PlayerS { id: number; name: string; look: Look; x: number; y: number; z: number; yaw: number; pitch: number; space: number; anim: string; tool: string; hp: number; carry: number; st: string; sp: number; dead: boolean; seen: number; /** what the fishing line is doing, packed small for the crew: see LINE in player/fishing.ts */ fi?: number[]; }
 export type MobType = 'd' | 's' | 'm' | 'k' | 't' | 'c' | 'f';

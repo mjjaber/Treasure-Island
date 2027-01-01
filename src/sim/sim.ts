@@ -32,6 +32,7 @@ export class Sim {
   private ai = new Map<number, { wx: number; wz: number; cd: number[]; fix: number; side: number; hunt?: number; keen?: number; bored?: number; }>();
   private stormT = 90; private fogT = 260; private shipT = 150; private krakT = 300; private crabs = 0; private sharkT = 12; private ambushT = 30; private fortWave = 0; private fortT = 0; private stashT = new Map<string, number>(); private bottleT = 5; private flotT = 20; private lost = 0; private krak: { ship: number; t: number; headT: number; over: boolean; /** it is only visiting */ calm?: boolean } | null = null; private bite = new Map<number, number>(); private struck = new Map<number, number>(); private crash = 0; private voyT = 0;
   lastLook: ShipLook = [0, 0, 0, 0]; lastKind: ShipKind = 'cutter'; havenId = 0; crewName = '';
+  /** Goes with every ship of ours: see ShipS. */ crest: Pick<ShipS, 'seed' | 'feats'> = {};
   quiet = false; fishery = new Fishery(this); deeps = new Deeps(this); folk = new Reefborn(this); tales = new Tales(this);
   constructor() { this.env.almanac = this.r.int(1, 99999); }
   get mine() { return this.ships.find((s) => s.team === 0); }
@@ -43,7 +44,7 @@ export class Sim {
     const D0 = h.dock, sp = spec({ kind }), sx = -D0.dz, sz = D0.dx, off = 7 + sp.B / 2 + 0.85, d = D0.len - 1.5 + sp.gateZ; const s = this.mkShip(kind, 0, look, name, D0.x + D0.dx * d + sx * off, D0.z + D0.dz * d + sz * off, D0.yaw); s.anchor = 1; s.anchorDown = true; stow(s); return s;
   }
   mkShip(kind: ShipKind, team: 0 | 1, look: ShipLook, name: string, x: number, z: number, yaw: number): ShipS {
-    const sp = spec({ kind }); const s: ShipS = { id: this.id(), kind, team, look, name, x, y: 0, z, yaw, pitch: 0, roll: 0, v: 0, yr: 0, wheel: 0, sail: 0, sailT: 0, trim: 0, trimT: 0, auto: true, anchor: 0, anchorDown: false, holes: 0, patched: 0, water: 0, sink: 0, balls: 40, planks: 14, food: 10, cd: sp.cannons.map(() => 0), held: 0 }; this.ships.push(s); return s;
+    const sp = spec({ kind }); const s: ShipS = { id: this.id(), kind, team, look, name, x, y: 0, z, yaw, pitch: 0, roll: 0, v: 0, yr: 0, wheel: 0, sail: 0, sailT: 0, trim: 0, trimT: 0, auto: true, anchor: 0, anchorDown: false, holes: 0, patched: 0, water: 0, sink: 0, balls: 40, planks: 14, food: 10, cd: sp.cannons.map(() => 0), held: 0, ...(team ? {} : this.crest) }; this.ships.push(s); return s;
   }
   private removeShip(s: ShipS) { for (const i of this.items) if (i.space === s.id && !i.holder) { toWorld(s, i.x, i.y, i.z, V); i.x = V.x; i.z = V.z; i.space = 0; i.fl = true; i.y = 0; if (!s.team) i.keep = this.env.t + 1200; } this.mobs = this.mobs.filter((m) => m.space !== s.id); this.ships.splice(this.ships.indexOf(s), 1); this.ai.delete(s.id); if (this.krak?.ship === s.id) this.endKraken(false); }
   join(p: PlayerS) { p.look = sailorLook(p.look); this.players.set(p.id, p); }
@@ -106,7 +107,9 @@ export class Sim {
       b.life -= dt; if (hit || b.life < 0) { this.balls.splice(k, 1); this.ev('bx', b.id, +b.x.toFixed(1), +b.y.toFixed(1), +b.z.toFixed(1), hit || 's'); if (hit === 'g' || hit === 'w') this.blast(b.x, b.y, b.z, 3.4, b.team === 0 ? 45 : 26, b.team, false); }
     }
   }
-  private shipHit(s: ShipS, at: THREE.Vector3, n: number) { const sp = spec(s); for (let k = 0; k < n; k++) { let best = -1, bd = 1e9; sp.holes.forEach((h, i) => { if (s.holes & (1 << i)) return; const d = Math.abs(h.z - at.z) + (Math.sign(at.x || 1) === h.side ? 0 : 4) + this.r.next(); if (d < bd) { bd = d; best = i; } }); if (best >= 0) { s.holes |= 1 << best; s.patched &= ~(1 << best); } else s.water += 0.06; } this.ev('crack', s.id, +at.x.toFixed(1), +at.y.toFixed(1), +at.z.toFixed(1)); }
+  private shipHit(s: ShipS, at: THREE.Vector3, n: number) { const sp = spec(s); for (let k = 0; k < n; k++) { let best = -1, bd = 1e9; sp.holes.forEach((h, i) => { if (s.holes & (1 << i)) return; const d = Math.abs(h.z - at.z) + (Math.sign(at.x || 1) === h.side ? 0 : 4) + this.r.next(); if (d < bd) { bd = d; best = i; } }); if (best >= 0) { s.holes |= 1 << best; s.patched &= ~(1 << best); } else s.water += 0.06; } this.scar(s, at); this.ev('crack', s.id, +at.x.toFixed(1), +at.y.toFixed(1), +at.z.toFixed(1)); }
+  /** Hits leave marks for the rest of the voyage: the last six, never two in the same place. */
+  private scar(s: ShipS, at: THREE.Vector3) { const sp = spec(s), L = (s.scars ??= []), z = clamp(at.z, -sp.L * 0.42, sp.L * 0.46), y = clamp(at.y, 0.35, sp.deckY + 0.7), sd = at.x < 0 ? -1 : 1; for (let i = 0; i < L.length; i += 2) if (Math.abs(L[i] - z) < 1 && Math.sign(L[i + 1]) === sd) return; s.scars = [...L.slice(-10), +z.toFixed(1), +(y * sd).toFixed(2)]; }
   /** Explosion damage. Kegs hurt everyone; cannonballs only the other side. */
   private blast(x: number, y: number, z: number, r: number, dmg: number, team: number, big: boolean) { if (big) this.ev('boom', x, y, z, r); if (team !== 0 || big) for (const p of this.alive()) { this.wpos(p, W); const d = W.distanceTo(V.set(x, y, z)); if (d < r) this.ev('dmg', p.id, Math.round(dmg * (1 - d / r * 0.7)), (W.x - x) * 2, (W.z - z) * 2, 'blast'); } if (team === 0) for (const m of [...this.mobs]) { if (m.type === 't' || m.type === 'k') continue; this.wpos(m, W); const d = W.distanceTo(V.set(x, y, z)); if (d < r) this.hurt(m, dmg * (1 - (d / r) * 0.6), (W.x - x) * 2, (W.z - z) * 2, 0); } if (big) for (const s of this.ships) { toLocal(s, x, y, z, V); const sp = spec(s); if (Math.abs(V.x) < sp.B / 2 + 3 && Math.abs(V.z) < sp.L / 2 + 3 && Math.abs(V.y) < 6) this.shipHit(s, V, 4); } }
 

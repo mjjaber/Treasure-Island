@@ -3,7 +3,7 @@ import { MAP_HALF, heightMap, MAP_N } from '../world/world';
 import { giants, NG, NW, OPEN_N, openMap, sea, SEA_GLSL, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
 import { TIDE_GLSL } from './shore';
-import { SAIL_ALB, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
+import { SAIL_ALB, SAIL_CUT, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
 
 /** Uniforms shared by every material; updated once per frame. */
 /** Stands in for the ground cover picture until that has been painted. */
@@ -25,6 +25,8 @@ export const G = {
   uHI: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHD: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
   uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() },
   uFlash: { value: 0 },
+  /** What makes one ship's wear differ from another's: four numbers 0..1. Ships set it before they are drawn. */
+  uSeed: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.8) },
   /** Clouds and their shadows share this: drift x, drift z (metres), cover 0..1, unused */
   uCloud: { value: new THREE.Vector4(0, 0, 0.45, 0) },
   /** Surface textures, see surf.ts: R brightness, G height, BA normal */
@@ -120,7 +122,7 @@ float sunLit(vec3 wp,vec3 gn){
   if(uShP.y<.5) return 1.; float sl=1.-clamp(dot(gn,uSunDir),0.,1.); vec3 s=(uShM*vec4(wp+gn*uShP.x*(.8+1.9*sl),1.)).xyz; vec2 e=abs(s.xy-.5)*2.; float f=smoothstep(1.,.82,max(e.x,e.y)); if(f<=0.||s.z>.999) return 1.;
   float v=0.; float p=uShP.z; s.z-=.0006;
   #ifdef SOFT
-  float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; vec2 r=vec2(cos(a),sin(a))*p*1.6; vec2 q=vec2(-r.y,r.x);
+  float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; vec2 r=vec2(cos(a),sin(a))*p*1.2; vec2 q=vec2(-r.y,r.x);
   v=texture(uShadow,vec3(s.xy+r,s.z))+texture(uShadow,vec3(s.xy-r,s.z))+texture(uShadow,vec3(s.xy+q,s.z))+texture(uShadow,vec3(s.xy-q,s.z))+texture(uShadow,vec3(s.xy+(r+q)*.35,s.z)); v*=.2;
   #else
   p*=.75; v=(texture(uShadow,vec3(s.xy+vec2(p,p*.4),s.z))+texture(uShadow,vec3(s.xy+vec2(-p*.4,p),s.z))+texture(uShadow,vec3(s.xy+vec2(-p,-p*.4),s.z))+texture(uShadow,vec3(s.xy+vec2(p*.4,-p),s.z)))*.25;
@@ -261,6 +263,7 @@ ${kind === 'sail' ? SAIL_FHEAD : ''}
 ${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
 ${o.fhead ?? ''}
 void main(){
+  ${kind === 'sail' ? SAIL_CUT : ''}
   ${o.cut ?? ''}
   #ifdef SHADOW
   gl_FragColor=vec4(1.); return;

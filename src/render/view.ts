@@ -25,11 +25,12 @@ import { PropsView } from './props';
 import { Town, vaultDoor } from './buildings';
 import { diveSites } from './dives';
 import { Glows, Particles, Wake } from './fx';
+import { luckOf } from './ship/luck';
 import { EMBLEMS, GHOST, HULLS, Paint, PROWS, SAILS, ShipModel } from './shipModel';
 import { shipLook } from '../sim/door';
 import { Character } from './character';
 import { crabMesh, krakenMesh, sharkGeo, swimmer, Tentacle } from './creatures';
-import { itemGeo } from './items';
+import { itemGeo, LOOT } from './items';
 import { Governor, Tier, TIERS } from './quality';
 import { buildWorld, ground, Island, islands, nearestIsland } from '../world/world';
 import { DIVES } from '../world/layout';
@@ -92,15 +93,17 @@ export class View {
     const t = s.env.t, cam = this.cam.position;
     for (const [id, v] of this.ships) if (!s.ships.some((q) => q.id === id)) { v.m.root.removeFromParent(); v.m.dispose(); v.w.dispose(); this.ships.delete(id); }
     for (const q of s.ships) {
-      let v = this.ships.get(q.id); const key = q.kind + q.look.join(); if (!v || v.key !== key) { if (v) { v.m.root.removeFromParent(); v.m.dispose(); } const m = new ShipModel(q.kind, paintOf(q.look, q.team)); this.scene.add(m.root); const w = v?.w ?? new Wake(); this.scene.add(w.mesh); v = { m, w, key, kick: spec(q).cannons.map(() => 0), mat: new THREE.Matrix4(), spray: 0 }; this.ships.set(q.id, v); }
-      const d = hyp(q.x - cam.x, q.z - cam.z); v.m.root.visible = d < 1100; v.w.mesh.visible = d < 260 && !this.under; v.m.root.position.set(q.x, q.y, q.z); v.m.root.rotation.set(q.pitch, q.yaw, q.roll, 'YXZ'); shipMat(q, v.mat); v.m.root.updateMatrixWorld(); if (d > 700) continue; const sp = spec(q); const aim = sp.cannons.map((c, i) => { v!.kick[i] = Math.max(0, v!.kick[i] - dt * 2.6); let yaw = 0, pitch = 0.05; for (const p of s.players.values()) if (p.space === q.id && p.st === 'c' + i) { yaw = clamp(wrapPi(p.yaw - (c.side > 0 ? -Math.PI / 2 : Math.PI / 2)), -0.62, 0.62); pitch = clamp(p.pitch, -0.14, 0.95); /* higher than it shoots: see player/flight.ts */ } return { yaw, pitch, kick: v!.kick[i] }; });
-      const th = s.env.wind - q.yaw - q.trim * 0.75, eff = Math.max(0, Math.cos(th)); v.m.pose({ wheel: q.wheel, sail: q.sail, trim: q.trim, anchor: q.anchor, holes: q.holes, patched: q.patched, water: q.water, belly: 0.25 + eff * 0.9, aim }); if (v.w.mesh.visible) v.w.update(q, t, dt);
+      let v = this.ships.get(q.id); const key = q.kind + q.look.join() + q.team + (q.seed ?? ''); if (!v || v.key !== key) { if (v) { v.m.root.removeFromParent(); v.m.dispose(); } const m = new ShipModel(q.kind, paintOf(q.look, q.team), luckOf(q)); this.scene.add(m.root); const w = v?.w ?? new Wake(); this.scene.add(w.mesh); v = { m, w, key, kick: spec(q).cannons.map(() => 0), mat: new THREE.Matrix4(), spray: 0 }; this.ships.set(q.id, v); }
+      const d = hyp(q.x - cam.x, q.z - cam.z); v.m.root.visible = d < 1100; v.w.mesh.visible = d < 260 && !this.under; v.m.root.position.set(q.x, q.y, q.z); v.m.root.rotation.set(q.pitch, q.yaw, q.roll, 'YXZ'); shipMat(q, v.mat); v.m.root.updateMatrixWorld(); if (d > 700) continue; if (q.feats) v.m.dress(q.feats); const sp = spec(q); const aim = sp.cannons.map((c, i) => { v!.kick[i] = Math.max(0, v!.kick[i] - dt * 2.6); let yaw = 0, pitch = 0.05; for (const p of s.players.values()) if (p.space === q.id && p.st === 'c' + i) { yaw = clamp(wrapPi(p.yaw - (c.side > 0 ? -Math.PI / 2 : Math.PI / 2)), -0.62, 0.62); pitch = clamp(p.pitch, -0.14, 0.95); /* higher than it shoots: see player/flight.ts */ } return { yaw, pitch, kick: v!.kick[i] }; });
+      const th = s.env.wind - q.yaw - q.trim * 0.75, eff = Math.max(0, Math.cos(th)); v.m.pose({ wheel: q.wheel, sail: q.sail, trim: q.trim, anchor: q.anchor, holes: q.holes, patched: q.patched, water: q.water, belly: 0.25 + eff * 0.9, aim, scars: q.scars, hoard: d < 40 ? this.hoard(s, q.id) : 0 }); if (v.w.mesh.visible) v.w.update(q, t, dt);
       if (d < 130 && q.v > 4 && !this.under) { v.spray += dt * (q.v - 3) * 1.4; while (v.spray > 1) { v.spray--; for (const a of [-1, 1]) { toWorld(q, a * 0.9, 0.2, -sp.L * 0.44, V); const rx = Math.cos(q.yaw) * a, rz = -Math.sin(q.yaw) * a; this.parts.bow(V.x, Math.max(V.y, waveHeight(V.x, V.z, t)), V.z, rx, rz, fx(q.yaw), fz(q.yaw), q.v); } } }
     }
     this.syncChars(s, dt, firstPerson); this.syncMobs(s, dt); this.syncItems(s, dt); this.syncBalls(dt, t);
     for (const n of this.npcs) { const d = hyp(n.x - cam.x, n.z - cam.z), on = d < 75 && !this.under; n.c.root.visible = on; if (on) { const me = s.players.get(s.meId); n.c.update(dt, d < 5 && ((t * 0.3 + n.id) % 7) < 1.6 ? 'wave' : 'idle', 0, 0); void me; } }
     for (const d of this.doors) { const open = s.env.vault === 1 && s.env.fort === d.f; d.m.position.y = damp(d.m.position.y, open ? 4.2 : 9, 1.2, dt); } for (const f of [...this.flares]) { f.t += dt; f.y += dt * (f.t < 1.6 ? 34 : -2.4); if (Math.random() < dt * 40) this.parts.add(f.x, f.y, f.z, 0, -2, 0, 0.3, 0.9, 1, 0.45, 0.3, -0.9, 0.5); if (f.t > 9) this.flares.splice(this.flares.indexOf(f), 1); }
   }
+  /** How rich the ship looks inside, from what lies on board. */
+  private hoard(s: Scene3, id: number) { let v = 0; for (const i of s.items) if (i.space === id && !i.holder) v += LOOT[i.k]?.value ?? 0; return 1 - Math.exp(-v / 700); }
   private syncChars(s: Scene3, dt: number, fp: boolean) { for (const [id, c] of this.chars) if (!s.players.has(id)) { c.dispose(); this.chars.delete(id); } for (const p of s.players.values()) { let c = this.chars.get(p.id); const k = p.look.join(); if (c && c.root.name !== k) { c.dispose(); this.chars.delete(p.id); c = undefined; } if (!c) { c = new Character(p.look); c.root.name = k; this.chars.set(p.id, c); this.scene.add(c.root); } const vis = !(fp && p.id === s.meId); c.root.visible = vis; if (!vis) continue; const sh = p.space ? s.ships.find((q) => q.id === p.space) : undefined; if (sh) { toWorld(sh, p.x, p.y, p.z, V); c.root.position.copy(V); upright(c.root, sh, p.yaw); } else { c.root.position.set(p.x, p.y, p.z); c.root.rotation.set(0, p.yaw, 0, 'YXZ'); const q = p.st === 'fin' ? this.pals.pose(p.id) : null; if (q) { c.root.rotation.set(q.pitch, q.yaw, q.roll, 'YXZ'); V.set(0, -SEAT, 0).applyEuler(c.root.rotation); c.root.position.set(q.x + V.x, q.y + V.y, q.z + V.z); } } const it = p.carry ? s.items.find((i) => i.id === p.carry) : undefined; c.hold(p.st === 'fin' ? '' : it ? it.k : TOOL_ITEM[p.tool] ?? ''); c.via(p.x, p.z, p.yaw); c.update(dt, p.dead ? 'dead' : (p.anim as never), p.sp, p.pitch, sh ? sh.wheel : 0); } }
   private syncMobs(s: Scene3, dt: number) {
     const t = s.env.t; for (const [id, v] of this.mobs) if (!s.mobs.some((m) => m.id === id)) { v.ch?.dispose(); v.t?.dispose(); v.o.removeFromParent(); this.mobs.delete(id); }

@@ -39,7 +39,7 @@ export class Form {
   /** Inner face of the bulwark and hold. */
   inner(z: number, y: number, t = 0.14): Side { const a = this.side(z, y); return { x: Math.max(0, a.x - t), z: a.z + this.bow(z) * t * 0.6 }; }
   /** Lining of the hold. It stays inside the line where the sea is cut away around the ship (see ocean.ts), so no water shows between the planks. */
-  lining(z: number, y: number, off = 0): Side { const a = this.side(z, y), q = a.z + this.bow(z) * 0.1; return { x: Math.max(0, Math.min(a.x - 0.17, 0.885 * halfW(this.s, clamp(q, -this.H, this.H))) - off), z: q }; }
+  lining(z: number, y: number, off = 0): Side { const a = this.side(z, y), q = a.z + this.bow(z) * 0.1; return { x: Math.max(0, Math.min(a.x - 0.17, 0.885 * Math.sqrt(1 + clamp(y, -0.5, 0) / this.s.draft) * halfW(this.s, clamp(q, -this.H, this.H))) - off), z: q }; }
   pt(z: number, y: number, side: number, off = 0): V { const p = this.side(z, y); return [(p.x + off) * side, y, p.z]; }
   /** How far the stern boards bow out behind, across (-1..1) the ship. */
   swell(sx: number, y: number) { return (1 - sx * sx) * 0.32 * smooth(-0.1, 1.2, y) * (this.big ? 1.25 : 1); }

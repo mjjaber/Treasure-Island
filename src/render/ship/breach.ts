@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Forge, V } from './forge';
-import { IRON } from './kit';
+import { IRON, TAR } from './kit';
 
 /** Splintered hole in the planking. Local +x faces whoever looks at it, z runs along the planks. */
 let _hole: THREE.BufferGeometry, _patch: THREE.BufferGeometry, _jet: THREE.BufferGeometry;
@@ -10,15 +10,17 @@ export function holeGeo() {
   // broken plank ends, pale where the wood is raw, leaning out of the hole
   for (let row = -3; row <= 3; row++) for (const sd of [-1, 1]) {
     const y = row * 0.085, w = Math.sqrt(Math.max(0.05, 1 - (y / 0.3) ** 2)) * 0.4, L = 0.16 + g.rnd() * 0.17, tip = w - L, lean = 0.07 + g.rnd() * 0.12, h = 0.04, P = (z: number, yy: number, x: number): V => [x, y + yy, z * sd];
-    g.color([0xc99a62, 0xb5824e, 0xd8b07a][(row + 5) % 3]).mat('wood'); const a = P(w + 0.1, -h, 0.02), b = P(w + 0.1, h, 0.02), c = P(tip + g.rnd() * 0.08, h * 0.7, lean), d = P(tip + g.rnd() * 0.04, -h * 0.2, lean * 1.1), e = P(tip + 0.07, -h * 0.9, lean * 0.7);
-    const f = (p: V[]) => { for (let i = 1; i < p.length - 1; i++) { const q: [V, V, V] = sd > 0 ? [p[0], p[i], p[i + 1]] : [p[0], p[i + 1], p[i]]; g.quad(q[0], q[1], q[2], q[2], 1, 1.12); g.color(0x6d4a30); g.quad(q[0], q[2], q[1], q[1], 0.8); g.color([0xc99a62, 0xb5824e, 0xd8b07a][(row + 5) % 3]); } }; f([a, e, d, c, b]);
+    g.color([0xb98c5a, 0x8d6844, 0xc9a26c][(row + 5) % 3]).mat('wood'); const a = P(w + 0.1, -h, 0.02), b = P(w + 0.1, h, 0.02), c = P(tip + g.rnd() * 0.08, h * 0.7, lean), d = P(tip + g.rnd() * 0.04, -h * 0.2, lean * 1.1), e = P(tip + 0.07, -h * 0.9, lean * 0.7);
+    const f = (p: V[]) => { for (let i = 1; i < p.length - 1; i++) { const q: [V, V, V] = sd > 0 ? [p[0], p[i], p[i + 1]] : [p[0], p[i + 1], p[i]]; g.quad(q[0], q[1], q[2], q[2], 1, 1.12); g.color(0x6d4a30); g.quad(q[0], q[2], q[1], q[1], 0.8); g.color([0xb98c5a, 0x8d6844, 0xc9a26c][(row + 5) % 3]); } }; f([a, e, d, c, b]);
   }
   return (_hole = g.done().paint([]));
 }
-/** Fresh boards nailed over a breach. */
+/** Whatever lay about, nailed over a breach: three boards that never matched, an iron strap, and tar squeezing out below. */
 export function patchGeo() {
-  if (_patch) return _patch; const g = new Forge().seed(9), B: [number, number, number, number, number][] = [[0.17, 0.02, 0.12, 1.12, 0.045], [-0.01, -0.03, -0.05, 1.2, 0.075], [-0.2, 0.05, 0.07, 1.06, 0.045]]; // height, shift, tilt, length, distance
-  for (const [y, z, a, l, x] of B) { g.push(x, y, z, 0, a); g.color([0xe6bb7c, 0xd6a566, 0xdfb070][Math.round(Math.abs(y) * 10) % 3]).mat('wood').box(0, 0, 0, 0.05, 0.19, l, 0.014); g.color(IRON).mat('metal'); for (const e of [-1, 1]) for (const f of [-0.05, 0.05]) g.ball(0.027, f, e * (l / 2 - 0.09), 0.012, 0.02, 0.02, 6); g.pop(); }
+  if (_patch) return _patch; const g = new Forge().seed(9), B: [number, number, number, number, number, number, number][] = [[0.17, 0.02, 0.15, 1.12, 0.045, 0.2, 0xb99562], [-0.01, -0.05, -0.07, 1.24, 0.078, 0.17, 0x7d5e42], [-0.2, 0.07, 0.09, 1.0, 0.045, 0.22, 0xa98452]]; // height, shift, tilt, length, distance, width, wood
+  g.color(TAR).mat('plain').push(0.012, -0.02, 0, 0, 0.1).box(0, 0, 0, 0.03, 0.66, 0.86, 0.012).pop();
+  for (const [y, z, a, l, x, w, c] of B) { g.push(x, y, z, 0, a); g.color(c).mat('wood').box(0, 0, 0, 0.05, w, l, 0.014); g.color(IRON).mat('metal'); for (const e of [-1, 1]) for (const f of [-0.05, 0.05]) if (e + f !== 0.95 || y > 0) g.push(0.03, f, e * (l / 2 - 0.09), 0, f * 9).box(0, 0, 0, 0.02, 0.034, 0.034, 0).pop(); g.pop(); }
+  g.color(IRON).mat('metal').push(0.108, -0.01, 0.2, 0, 0, 0.02).box(0, 0, 0, 0.016, 0.72, 0.085, 0).pop();
   return (_patch = g.done().paint([]));
 }
 /** Water spraying in: curved ribbons through the hole. uv.x runs along, uv.y across. */
