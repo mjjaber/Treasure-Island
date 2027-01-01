@@ -27,6 +27,8 @@ export const TIERS: [number, number, number, number, number][] = [[11, 12, 0, 3,
 export const ROOM = { f0: -3.5, f1: 6.4, r: 4.2, y: 3, h: 3.25 };
 /** The drums, in the temple's own metres (right, forward), and their size. */
 export const DRUMS: [number, number, number][] = [[-3.4, 19.2, 1.3], [3.4, 19.2, 1.02], [0, 23.4, 0.78]];
+/** The painted stone in the cave: its foot, and the way it looks. */
+export const SLAB = { x: 9.9, z: 23.15, yaw: -0.625 };
 export const CAVE: [number, number, number][] = [[27, 25, 9.1], [16, 25, 9.4], [7, 18.5, 9.9]];
 export const STREAM: P3[] = [[40, 9, 29], [51, 7.9, 27.5], [62, 6.5, 26], [75, 4.6, 24], [88, 2.7, 22], [102, 0.7, 20], [113, 0, 18]];
 /** Trees one can live in: place, size, and how high the boards are. */
@@ -59,7 +61,7 @@ export const THORNBACK: Isle = {
     const c = smooth(1.2, 6.5, h), e = along(SPINE, x, z), n = noise2(x * 0.03 + 4, z * 0.03, 11), base = 6 + 5.5 * n + 1.1 * noise2(x * 0.11, z * 0.11, 5), w = e.side > 0 ? 30 : 21;
     let y = base; if (h < 1.2) y = h; else if (e.h > base) y = base + (e.h - base) * (1 - smooth(3.5, 3.5 + w * (0.82 + 0.3 * n), e.d)); y += 1.6 * (noise2(x * 0.09, z * 0.09, 21) - 0.5) * smooth(9, 16, y); y = lerp(h, y, c); if (x > 55) { y = road(x, z, y, WAY, 3.2, 9); y = road(x, z, y, DOWN, 2.4, 8); } else if (z < -74) y = road(x, z, y, NORTH, 2.2, 7);
     y = level(x, z, y, 34, -12, 15, 10, 7); y = level(x, z, y, 56, -12, 9, 10, 9); y = level(x, z, y, 9, 23, 14, 16, 5); y = level(x, z, y, 38, -66, 10, 6.6, 9); y = level(x, z, y, 47, 60, 7, 8.6, 7); y = level(x, z, y, 52, 46, 4, 8, 6); y = level(x, z, y, NEST[0], NEST[1], 6, 9.4, 9); y = level(x, z, y, 35, 27, 6.5, 9, 4);
-    y = carve(x, z, y, STREAM.map((p) => [p[0], p[2], Math.max(-0.6, p[1] - 0.7)]), 1.3, 3.4); y = carve(x, z, y, CAVE, 2.6, 2); return level(x, z, y, 35.5, 26.5, 4.2, 8.1, 2.4);
+    y = carve(x, z, y, STREAM.map((p) => [p[0], p[2], Math.max(-0.6, p[1] - 0.7)]), 1.3, 3.4); y = carve(x, z, y, CAVE, 2.6, 2); y = Math.min(y, lerp(9.6, 30, smooth(3, 5.5, Math.hypot(x - SLAB.x - 0.4, z - SLAB.z + 0.6)))); return level(x, z, y, 35.5, 26.5, 4.2, 8.1, 2.4);
   },
   build(i, t) {
     const X = i.x, Z = i.z, H = (x: number, z: number) => i.height(X + x, Z + z), w = (p: P3): P3 => [X + p[0], p[1], Z + p[2]], F = framed(X + TEMPLE.x, TEMPLE.y, Z + TEMPLE.z, TEMPLE.yaw), tb = (r: number, f: number, y0: number, y1: number, hr: number, hf: number) => { const q = F(r, 0, f); t.solid(box(q[0], q[2], TEMPLE.y + y0, TEMPLE.y + y1, hr, hf, TEMPLE.yaw)); };
@@ -86,7 +88,7 @@ export const THORNBACK: Isle = {
     put(i, t, 'pool', { x: X - 1, y: 16.1, z: Z + 26.5, edge: blob(4.2, 3.2, 3), depth: 0.9, splash: [X - 4, Z + 26.6, 1.5], rim: 0.85, tint: 0x3f9d92 }); put(i, t, 'stream', { path: [w([2.6, 16.1, 26.4]), w([9, 16.05, 27]), w([17, 15.95, 25.6]), w([27.6, 15.75, 25])], w: 2.2, speed: 1.6, depth: 0.4 });
     put(i, t, 'fall', { path: [w([27.4, 15.75, 25]), w([28.9, 15.3, 25]), w([30, 12.4, 25.1]), w([30.5, 8.95, 25.2])], w: 3.2, mist: 1.5, far: true }); put(i, t, 'pool', { x: X + 35.5, y: 8.95, z: Z + 26.6, edge: blob(6.2, 5.4, 9), depth: 1.1, splash: [X + 30.8, Z + 25.2, 2], rim: 1, tint: 0x3aa596 }); put(i, t, 'stream', { path: STREAM.map(w), w: 2.6, speed: 1.2, depth: 0.5 });
     put(i, t, 'life', { k: 'koi', x: X + 36.5, y: 8.95, z: Z + 27.6, r: 3.4, n: 4 }); put(i, t, 'life', { k: 'frog', x: X + 39, z: Z + 33, r: 2.4, n: 2 });
-    t.sight('curtain', 'Behind the Wet Curtain', 'Somebody painted in here, by lamplight, with the front door always running.', X + 15, Z + 24.5, 4.5, 9.4); t.spot({ x: X + 12.6, z: Z + 23.4, y: 9.6, r: 2.6, label: 'Look at the wall', icon: 'map', deed: 'thornread', n: 1 }); put(i, t, 'fire', { k: 'candles', x: X + 11.6, z: Z + 24.6, n: 4, r: 0.3 }); put(i, t, 'crystal', { x: X + 6.2, z: Z + 16.2, h: 1.1, n: 6, r: 0.7, col: 0x6fd9c0, glow: 0.7 }); 
+    t.sight('curtain', 'Behind the Wet Curtain', 'Somebody painted in here, by lamplight, with the front door always running.', X + 15, Z + 24.5, 4.5, 9.4); t.solid(box(X + SLAB.x + 0.3 * Math.sin(SLAB.yaw), Z + SLAB.z + 0.3 * Math.cos(SLAB.yaw), 9, 12, 1.75, 0.3, SLAB.yaw)); t.spot({ x: X + 11.3, z: Z + 22.1, y: 9.6, r: 2.5, label: 'Look at the wall', icon: 'map', deed: 'thornread', n: 1 }); put(i, t, 'fire', { k: 'candles', x: X + 11.9, z: Z + 23.8, n: 4, r: 0.3 }); put(i, t, 'crystal', { x: X + 6.2, z: Z + 16.2, h: 1.1, n: 6, r: 0.7, col: 0x6fd9c0, glow: 0.7 }); 
     put(i, t, 'vines', { a: w([26.6, 14.1, 21.2]), b: w([27, 13.6, 23]), len: 3.2, n: 7 }); put(i, t, 'vines', { a: w([27, 13.6, 27]), b: w([26.4, 14.2, 29.2]), len: 3.4, n: 7 });
     for (let k = 0; k < 7; k++) { const u = k / 6, x = lerp(47.5, 49.5, u) + (k % 2) * 0.25, z = lerp(25, 31.2, u), y = lerp(8.35, 8.1, u); t.solid(cyl(X + x, Z + z, y - 1.4, y + 0.12, 0.5)); }
     // ── the fallen thorn over the stream ──
