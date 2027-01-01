@@ -4,7 +4,7 @@ import { MAP_HALF } from '../world/world';
 import { MEAN, NW, SEA_GLSL as WAVES_GLSL } from '../world/waves';
 import { makeShoreTex, SHORE_GLSL, TIDE_GLSL } from './shore';
 import { makeWaterTex } from './watertex';
-import { SKY_U } from './sky';
+import { CLOUDY_SKY_GLSL, CLOUDY_SKY_U, SKY_U } from './sky';
 import { foam } from './foam';
 import { Rng } from '../core/rng';
 
@@ -161,7 +161,10 @@ void main(){
   vec3 n=normalize(vec3(-g.x,1.,-g.y)); float nv=clamp(dot(n,V),.0,1.); float rg=sqrt(slope2);
   float F=.02+.98*pow(1.-nv,5.*exp(-2.69*rg))/(1.+22.7*rg*sqrt(rg)); F*=mix(.55,1.,film);
   float lit=vC.x*shadeOn(vec3(p.x,vW.y+.05,p.y));
-  vec3 R=reflect(-V,n); R.y=abs(R.y)+rg*1.3+.03; vec3 sky=skyAt(normalize(R)); // of all the small facets, those leaning towards the eye show most
+  vec3 R=reflect(-V,n); R.y=abs(R.y)+rg*1.3+.03; R=normalize(R); vec3 sky=skyAt(R); // of all the small facets, those leaning towards the eye show most
+  #ifdef SOFT
+  sky=mix(sky,cloudySky(R),.9-.25*smoothstep(.06,.13,rg)); // the clouds lie on the water too
+  #endif
 
   // the water itself: the same colours that veil() gives to things seen through it, so the sea floor fades out evenly
   float path=max(dep,0.)/sqrt(1.-(1.-vy*vy)*.565); vec3 lw=uAmbSky*.6+uSunCol*.5*max(uSunDir.y,.15)*(.5+.5*lit);
@@ -240,9 +243,9 @@ export class Ocean {
   constructor(front = 84, rows = 62) {
     G.uRip.value = makeWaterTex();
     this.mat = rawMat({
-      uniforms: { uInk: { value: this.ink }, uShore: { value: makeShoreTex() }, uFoam: foam.tex, uFn: foam.near, uFf: foam.far, uOff: { value: this.off }, uPix: this.pix, uRain: SKY_U.uRain },
+      uniforms: { uInk: { value: this.ink }, uShore: { value: makeShoreTex() }, uFoam: foam.tex, uFn: foam.near, uFf: foam.far, uOff: { value: this.off }, uPix: this.pix, ...CLOUDY_SKY_U, uRain: SKY_U.uRain },
       transparent: true, depthWrite: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: LIGHT_GLSL + SEA_GLSL + HULL_GLSL + VERT, fragmentShader: `${LIGHT_GLSL}${SEA_GLSL}${HULL_GLSL}${FRAG_HEAD}\n#ifdef HI\n${FRAG_HI}\n#else\n${FRAG_LO}\n#endif\n`,
+      vertexShader: LIGHT_GLSL + SEA_GLSL + HULL_GLSL + VERT, fragmentShader: `${LIGHT_GLSL}${SEA_GLSL}${HULL_GLSL}${FRAG_HEAD}\n#ifdef HI\n#ifdef SOFT\n${CLOUDY_SKY_GLSL}\n#endif\n${FRAG_HI}\n#else\n${FRAG_LO}\n#endif\n`,
     });
     this.mesh = new THREE.Mesh(this.geo(front, rows), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.matrixAutoUpdate = false; this.mesh.add(this.shafts);
   }
