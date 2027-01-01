@@ -1,4 +1,5 @@
 /** Headless checks of the whole simulation. Runs in Node in a few seconds. */
+import { drawTests } from './draw';
 import * as THREE from 'three';
 import { buildWorld, ground, islands, nearestIsland } from '../src/world/world';
 import { DIVES, INKWELL, MAWS, WORLD_R } from '../src/world/layout';
@@ -19,7 +20,6 @@ import { soupTests } from './soup';
 import { taleTests } from './tales';
 import { guideTests } from './guide';
 import { qualityTests } from './quality';
-import { drawTests } from './draw';
 
 /** Milliseconds this thread has really worked: a busy machine doesn't count against the game. */
 const busy = () => { const P = (globalThis as unknown as { process?: { threadCpuUsage?: () => { user: number; system: number } } }).process, u = P?.threadCpuUsage?.(); return u ? (u.user + u.system) / 1000 : performance.now(); };
@@ -72,8 +72,8 @@ test('broadside to a storm is dangerous, bow to the waves is not', () => { const
 test('a friend sees the ship on the same wave', () => { const { s, m } = gale('cutter', Math.PI / 2); run(s, 5); const g = { ...m, y: 0, pitch: 0, roll: 0 }; const o = offsets(m); followShip(g, s.env.t, 1 / 30, ...o); ok(Math.abs(g.y - m.y) < 0.05 && Math.abs(g.pitch - m.pitch) < 0.01 && Math.abs(g.roll - m.roll) < 0.01, `${(g.y - m.y).toFixed(2)}`); setStorm({ storm: 0, sx: 0, sz: 0 }); });
 test('storms are born over open water and cross the map', () => { let sum = 0; for (let k = 0; k < 6; k++) { const { s } = mk(); (s as unknown as { stormT: number }).stormT = 0; s.step(1 / 30); let t = 0; while (s.env.storm > 0 && t++ < 9000) { s.step(0.1); } ok(hyp(s.env.sx, s.env.sz) < 1250, 'stays on the chart'); ok(t < 9000, 'ends'); } { const { s } = mk(); for (let k = 0; k < 120; k++) { (s as unknown as { brew(): void }).brew(); for (let a = 0; a < 8; a++) sum += openAt(s.env.sx + Math.cos(a) * 120, s.env.sz + Math.sin(a) * 120) / 960; } } ok(sum > 0.58, `open ${sum.toFixed(2)}`); setStorm({ storm: 0, sx: 0, sz: 0 }); });
 fishTests({ ok, test, mk, run, has, onDeck }); isleTests({ ok, test }); deepTests({ ok, test, mk, run }); folkTests({ ok, test, mk, run }); guideTests({ ok, test, mk, run }); taleTests({ ok, test, mk }); soupTests({ ok, test, mk }); qualityTests({ ok, test });
-drawTests({ ok, test, mk, run });
 test('loot slides about in a storm but never leaves the ship', () => { const { s } = mk('brig'); const m = s.mine!; Object.assign(m, { x: -510, z: 870, anchor: 0, anchorDown: false, sailT: 0.6 }); s.dev(['dev', 'storm']); const sp = spec(m), L = [s.spawnItem('chest2', 1, sp.deckY + 0.3, 2, m.id), s.spawnItem('crate', -1, sp.holdY + 0.3, 0, m.id), s.spawnItem('keg', 0, sp.qdY + 0.3, sp.L / 2 - 2, m.id)]; const from = L.map((i) => [i.x, i.z]), low = L.map((i) => i.y); let most = 0, bad = 0, drop = 0; run(s, 60, () => { m.sink = 0; m.water = 0; for (const [k, i] of L.entries()) { most = Math.max(most, Math.hypot(i.x - from[k][0], i.z - from[k][1])); if (Math.abs(i.x) > sp.B / 2 || Math.abs(i.z) > sp.L / 2) bad++; drop = Math.max(drop, low[k] - i.y); } return false; }); ok(!bad, 'inside the rails'); ok(most > 0.6, `slid ${most.toFixed(1)} m`); ok(L.every((i) => s.items.includes(i) && i.space === m.id), 'still aboard'); void drop; });
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
+drawTests({ ok, test, mk, run });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);
