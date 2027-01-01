@@ -7,7 +7,7 @@ import { makeMat } from '../materials';
 import type { V3 } from '../town/mesher';
 import { mixHex } from '../town/parts';
 import { free } from './flock';
-import { ease, loft, PART, Rig, turn } from './rig';
+import { ease, loft, near, PART, Rig, swing, turn } from './rig';
 import { crabs, hens, lizards } from './species';
 
 interface Crawler { x: number; y: number; z: number; yaw: number; on: boolean; /** 0 buried .. 1 outside */ out: number; ph: number; wk: number; cl: number; bend: number; go: number; dir: number; tm: number; sp: number; hide: boolean; size: number; col: [number, number, number]; }
@@ -22,11 +22,11 @@ class Crawlers {
       const a = this.A[n], d = hyp(a.x - cam.x, a.z - cam.z); if (!a.on) { if (n >= count || !any || (a.tm -= dt) > 0) continue; for (let k = 0; k < 4; k++) { const q = r.next() * TAU, D = 4 + r.next() * 17, x = cam.x + Math.cos(q) * D, z = cam.z + Math.sin(q) * D; if (!this.good(c, x, z)) continue; a.on = true; a.x = x; a.z = z; a.y = c.ground(x, z); a.yaw = r.next() * TAU; a.out = 0; a.hide = false; a.tm = 1 + r.next() * 2; a.wk = a.go = 0; break; } if (!a.on) { a.tm = 0.3 + r.next(); continue; } }
       a.tm -= dt; if (d > 27 || n >= count || !any) a.hide = true;
       if (!a.hide && d < (this.crab ? 2.6 : 2.2)) { // away from the feet, sideways for crabs, and then into the ground
-        const away = Math.atan2(cam.x - a.x, cam.z - a.z); if (a.go < 2) { a.go = 2; a.tm = 0.7 + r.next() * 0.6; a.dir = r.chance(0.5) ? 1 : -1; } a.yaw += turn(a.yaw, this.crab ? away + a.dir * 1.57 : away) * (1 - Math.exp(-9 * dt)); if (a.tm < 0 && d < 1.5) a.hide = true;
+        const away = Math.atan2(cam.x - a.x, cam.z - a.z); if (a.go < 2) { a.go = 2; a.tm = 0.7 + r.next() * 0.6; a.dir = r.chance(0.5) ? 1 : -1; } a.yaw = swing(a.yaw, a.yaw + turn(a.yaw, this.crab ? away + a.dir * 1.57 : away), 10, 9, dt); if (a.tm < 0 && d < 1.5) a.hide = true;
       } else if (a.tm < 0 && !a.hide) { if (a.go === 2) { a.hide = r.chance(0.5); a.go = 0; a.tm = 1; } else { a.go = a.go ? 0 : 1; a.dir = r.chance(0.5) ? 1 : -1; a.tm = a.go ? 0.35 + r.next() * (this.crab ? 1.1 : 0.6) : 0.8 + r.next() * 3.5; if (!this.crab && a.go) a.bend = (r.next() - 0.5) * 2; } }
       let sp = a.hide ? 0 : a.go === 2 ? 2.1 : a.go ? (this.crab ? 0.75 : 1.5) : 0; const s = Math.sin(a.yaw), k = Math.cos(a.yaw), vx = this.crab ? k * a.dir : -s, vz = this.crab ? -s * a.dir : -k; if (sp && !this.good(c, a.x + vx * 0.4, a.z + vz * 0.4)) { sp = 0; if (this.crab) a.dir = -a.dir; else a.yaw += 2.2 * dt * 3; }
       if (!this.crab && sp) a.yaw += a.bend * dt; a.sp = ease(a.sp, sp, 11, dt); a.x += vx * a.sp * dt; a.z += vz * a.sp * dt; a.ph += a.sp * dt * (this.crab ? 30 : 42) * a.dir * (this.crab ? 1 : a.dir); a.wk = ease(a.wk, sat(a.sp * 2.5), 12, dt);
-      a.out = clamp(a.out + (a.hide ? -dt * 2.4 : dt * 0.9), 0, 1); if (a.hide && a.out <= 0) { a.on = false; a.tm = 1 + r.next() * 5; continue; } a.cl = ease(a.cl, this.crab ? (d < 4.5 ? 1 : n % 3 === 0 && a.go === 0 ? 0.55 : 0.12) : a.go ? 0 : 1, 5, dt); a.y = ease(a.y, c.ground(a.x, a.z), 20, dt);
+      a.out = clamp(a.out + (a.hide ? -dt * 2 : dt * 0.9), 0, 1); if (a.hide && a.out <= 0) { a.on = false; a.tm = 1 + r.next() * 5; continue; } a.cl = ease(a.cl, this.crab ? (d < 4.5 ? 1 : n % 3 === 0 && a.go === 0 ? 0.55 : 0.12) : a.go ? 0 : 1, 5, dt); a.y = ease(a.y, c.ground(a.x, a.z), 20, dt);
       const e = a.out * a.out * (3 - 2 * a.out), g = 0.14, sx = (c.ground(a.x + g, a.z) - c.ground(a.x - g, a.z)) / (2 * g), sz = (c.ground(a.x, a.z + g) - c.ground(a.x, a.z - g)) / (2 * g);
       H.add(a.x, a.y - (1 - e) * (this.crab ? 0.13 : 0.05), a.z, a.yaw, Math.atan(-sx * s - sz * k), Math.atan(sx * k - sz * s), a.size * (this.crab ? 0.55 + 0.45 * e : e), [a.ph, a.wk, a.cl, a.bend * a.wk * 0.6], [n * 1.7, 0, 0, 0], a.col);
     }
@@ -45,7 +45,7 @@ class Hens {
     const m = Math.min(1, this.A.length - 1); if (m >= 0) for (let n = 0; n < 4; n++) hen(this.A[m].x + n * 0.2, this.A[m].z + 0.3, m, 0.36, [1, 0.82, 0.25]);
   }
   update(c: Ctx, count: number) {
-    const H = this.herd, r = this.r, i = c.isl, dt = Math.min(c.dt, 0.05); H.begin(); if (i.type !== 'haven' || hyp(i.plaza.x - c.cam.x, i.plaza.z - c.cam.z) > 75) { H.end(); return; } if (this.isl !== i) this.settle(i);
+    const H = this.herd, r = this.r, i = c.isl, dt = Math.min(c.dt, 0.05); H.begin(); if (i.type !== 'haven' || hyp(i.plaza.x - c.cam.x, i.plaza.z - c.cam.z) > 90) { H.end(); return; } if (this.isl !== i) this.settle(i);
     for (let n = 0; n < Math.min(count, this.A.length); n++) {
       const h = this.A[n], dx = h.x - c.cam.x, dz = h.z - c.cam.z, d = hyp(dx, dz); h.tm -= dt; let sp = 0, am = 0, fold = 1, hp = 0; const D = hyp(h.tx - h.x, h.tz - h.z), clear = (x: number, z: number) => free(i, x, z, 0.24, 3) && hyp(x - i.plaza.x, z - i.plaza.z) < 20;
       if (d < 1.9 && Math.abs(h.y - c.cam.y) < 3) { const a = Math.atan2(dx, dz); for (const q of [0, 0.7, -0.7, 1.4, -1.4]) { const x = h.x + Math.sin(a + q) * 1.3, z = h.z + Math.cos(a + q) * 1.3; if (clear(x, z)) { h.tx = x; h.tz = z; break; } } h.tm = 0.9; h.peck = 2; }
@@ -55,8 +55,8 @@ class Hens {
       else if (h.tm < 0) { const q = r.next(); h.tm = 0.8 + r.next() * 2; h.peck = q < 0.6 ? 1 : 0; h.look = (r.next() - 0.5) * 1.9; if (q > 0.55) { h.peck = 0; const a = r.next() * TAU, L = 0.7 + r.next() * 2.4; let ok = true; for (let k = 1; k <= 5 && ok; k++) ok = clear(h.x + (Math.sin(a) * L * k) / 5, h.z + (Math.cos(a) * L * k) / 5); if (ok) { h.tx = h.x + Math.sin(a) * L; h.tz = h.z + Math.cos(a) * L; h.tm = L / 0.5 + 1; } } }
       if (h.peck === 1 && !sp) hp = -(0.9 + 0.75 * sat(Math.sin(c.t * 7.5 + n * 2) * 1.5)); const roost = c.night > 0.65; if (roost) { sp = 0; hp = -0.5; h.look = 2.3; }
       if (sp) h.yaw += clamp(turn(h.yaw, Math.atan2(h.x - h.tx, h.z - h.tz)), -1, 1) * (1 - Math.exp(-7 * dt)); h.sp = ease(h.sp, sp, 9, dt); const nx = h.x - Math.sin(h.yaw) * h.sp * dt, nz = h.z - Math.cos(h.yaw) * h.sp * dt; if (clear(nx, nz) || h.mum >= 0) { h.x = nx; h.z = nz; } else { h.tx = h.x; h.tz = h.z; }
-      h.y = ease(h.y, c.ground(h.x, h.z), 15, dt); h.ph += dt * (am > 0.1 ? 26 : h.sp * (h.size < 0.5 ? 30 : 17)); h.am = ease(h.am, am, 8, dt); h.fold = ease(h.fold, fold, 9, dt); h.hp = ease(h.hp, hp, 13, dt); h.hy = ease(h.hy, hp < -0.6 ? 0 : h.look, 10, dt); h.wk = ease(h.wk, sat(h.sp * 2.4), 10, dt);
-      H.add(h.x, h.y + (0.23 - (roost ? 0.1 : 0)) * h.size, h.z, h.yaw, h.hp < -0.3 ? h.hp * 0.16 : 0, Math.sin(h.ph) * 0.05 * h.wk, h.size, [h.ph, h.am, h.fold, 1], [h.hy, h.hp, h.wk, h.wk * 0.12], h.col);
+      h.y = ease(h.y, c.ground(h.x, h.z), 15, dt); h.ph += dt * (am > 0.1 ? 26 : h.sp * (h.size < 0.5 ? 30 : 17)); h.am = ease(h.am, am, 8, dt); h.fold = ease(h.fold, fold, 9, dt); h.hp = ease(h.hp, hp, 13, dt); h.hy = swing(h.hy, hp < -0.6 ? 0 : h.look, 11, 10, dt); const S = h.size * near(d, 68, 16); h.wk = ease(h.wk, sat(h.sp * 2.4), 10, dt);
+      H.add(h.x, h.y + (0.23 - (roost ? 0.1 : 0)) * h.size, h.z, h.yaw, h.hp < -0.3 ? h.hp * 0.16 : 0, Math.sin(h.ph) * 0.05 * h.wk, S, [h.ph, h.am, h.fold, 1], [h.hy, h.hp, h.wk, h.wk * 0.12], h.col);
     }
     H.end();
   }
@@ -80,8 +80,8 @@ class Cat {
   }
   update(c: Ctx) {
     const i = c.isl, b = i.type === 'haven' ? i.decor.filter((d) => d.k === 'bench')[[0, 2, 1][i.id % 3]] : undefined, m = this.mesh; m.visible = !!b && hyp(b.x - c.cam.x, b.z - c.cam.z) < 45; if (!b || !m.visible) return; const k = Math.cos(b.yaw), s = Math.sin(b.yaw), o = i.id % 2 ? 0.42 : -0.42, dt = Math.min(c.dt, 0.05);
-    if (this.isl !== i) { this.isl = i; const C = [[0xd8863c, 0xa85420, 0xf8ecd8], [0x8c8a8c, 0x565458, 0xe8e4e0], [0x3a3436, 0x2a2628, 0xf4ecdc]][i.id % 3]; m.geometry.dispose(); m.geometry = this.shape(C[0], C[1], C[2]); m.position.set(b.x + o * k, b.y + 0.468, b.z - o * s); m.rotation.y = b.yaw + Math.PI + 0.5; m.scale.setScalar(1.12); }
-    const near = hyp(m.position.x - c.cam.x, m.position.z - c.cam.z) < 3.2; this.up = ease(this.up, near ? 1 : 0, near ? 2.4 : 0.8, dt); if ((this.tm -= dt) < 0) this.tm = 3 + Math.abs(Math.sin(c.t * 17)) * 5; this.fl = ease(this.fl, this.tm < 0.9 ? Math.max(0, Math.sin(this.tm * 10.5)) : 0, 9, dt); this.u.uCat.value.set(Math.sin(c.t * 1.9), this.fl, this.up, this.tm > 1.5 && this.tm < 1.75 ? 1 : 0);
+    if (this.isl !== i) { this.isl = i; const C = [[0xd8863c, 0xa85420, 0xf8ecd8], [0x8c8a8c, 0x565458, 0xe8e4e0], [0x3a3436, 0x2a2628, 0xf4ecdc]][i.id % 3]; m.geometry.dispose(); m.geometry = this.shape(C[0], C[1], C[2]); m.position.set(b.x + o * k, b.y + 0.468, b.z - o * s); m.rotation.y = b.yaw + Math.PI + 0.5; }
+    const d = hyp(m.position.x - c.cam.x, m.position.z - c.cam.z), awake = d < 3.2; m.scale.setScalar(1.12 * Math.max(0.01, near(d, 43, 10))); this.up = ease(this.up, awake ? 1 : 0, awake ? 2.4 : 0.8, dt); if ((this.tm -= dt) < 0) this.tm = 3 + Math.abs(Math.sin(c.t * 17)) * 5; this.fl = ease(this.fl, this.tm < 0.9 ? Math.max(0, Math.sin(this.tm * 10.5)) : 0, 9, dt); this.u.uCat.value.set(Math.sin(c.t * 1.9), this.fl, this.up, this.tm > 1.5 && this.tm < 1.75 ? 1 : 0);
   }
 }
 

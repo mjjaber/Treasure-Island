@@ -86,5 +86,9 @@ export class Herd {
 }
 /** Ease x towards y; k: how fast, per second. Independent of the frame rate. */
 export const ease = (x: number, y: number, k: number, dt: number) => y + (x - y) * Math.exp(-k * dt);
+/** Like ease, but never faster than `max` per second: heads and bodies turn, they do not snap round. */
+export const swing = (x: number, y: number, k: number, max: number, dt: number) => { const s = (y - x) * (1 - Math.exp(-k * dt)), m = max * dt; return x + (s > m ? m : s < -m ? -m : s); };
+/** Grow or shrink with distance: 1 up close, 0 at `far`, so that nothing appears or vanishes at once. */
+export const near = (d: number, far: number, band: number) => { const x = Math.min(1, Math.max(0, (far - d) / band)); return x * x * (3 - 2 * x); };
 /** Shortest way from angle a to angle b. */
 export const turn = (a: number, b: number) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
