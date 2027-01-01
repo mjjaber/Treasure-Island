@@ -30,6 +30,6 @@ const FRAG = /* glsl */ `
     float li=smoothstep(1.78,1.96,raw.y); if(li>0.&&kd<2.5||li>0.&&kd>2.5){ vec3 lc=mix(vec3(.35,1.,.86),uPal[int(vSl.w+.5)].rgb*1.6,kd<2.5&&uMat[int(vSl.w+.5)].z<-.5?.35:.1); alb=mix(alb,alb*.5+lc*.25,li); em+=lc*li*gk*1.5*(.8+.2*sin(uFlow.x*1.7+vW.y*5.)); }
   } }`;
 /** The simple look: no angles to play with, but the lights still burn. */
-const FLAT = /* glsl */ `if(raw.y>1.8&&vIn.y<2.5) alb=mix(alb,vec3(.4,.95,.85),.35+.5*uNight); if(vIn.y>2.5){ fa=.72; alb*=1.7; }`;
+const FLAT = /* glsl */ `if(raw.y>1.8&&vIn.y<2.5) alb=mix(alb,vec3(.4,.95,.85),.35+.5*uNight); if(vIn.y>2.5){ fa=.72; alb=min(alb*1.7,vec3(.45)); }`;
 const ext = (f: MerSkin): Ext => ({ uniforms: f as never, vhead: VHEAD, vert: VERT, fhead: FHEAD, frag: FRAG, flat: FLAT, alpha: 'fa', cut: '#ifdef SHADOW\n if(vIn.y>2.5) discard;\n #endif' });
 export const merMat = (bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin, f: MerSkin) => personMat(bones, tint, s, ext(f));
