@@ -18,7 +18,7 @@ interface Sheet { size?: [number, number]; cam?: number[]; at?: number[]; fov?: 
 
 const canvas = document.getElementById('c') as HTMLCanvasElement, r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setPixelRatio(1); r.info.autoReset = false; buildAtOnce(true);
 initTextures(); const pipe = new Pipeline(r); setLook({ hi: true, soft: true, detail: true, nl: 4 }); initMaterials(); G.uSurf.value = makeSurf(r, 512); setPages(r, 2);
-const scene = new THREE.Scene(), sky = new Sky(1), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 4800), Y = 20; /* high above the sea, out of the haze */ sky.clouds.visible = false; scene.add(sky.group, cam);
+const scene = new THREE.Scene(), sky = new Sky(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 4800), Y = 20; /* high above the sea, out of the haze */ scene.add(sky.group, cam);
 const sand = new GB(); sand.mat('sand').color(0xd8c090).box(0, -0.5, 0, 80, 1, 80); const floor = new THREE.Mesh(sand.build(), M.base); floor.position.y = Y; scene.add(floor); let crew: Character[] = [];
 
 (window as unknown as { studio: (s: Sheet) => Promise<unknown> }).studio = async (s) => {
