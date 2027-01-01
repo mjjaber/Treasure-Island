@@ -165,7 +165,7 @@ function breath(s: Stuff) {
 }
 
 export const MARROW_ART: IsleArt = {
-  far(k) { const s = new Stuff(k); for (const p of ribs(k.isl)) rib(s, p, true); for (const _ of skull(s, true)); hand(s, true); question(s, true); tap(s, true); { const g = new Sculpt(1), B = spine(k.isl); B.forEach((b, n) => { if (n % 2 === 0) vertebra(g, { ...b, s: b.s * 1.1 }, false); }); bone(s, g, 0.1); } for (const _ of s.all('far')); for (const _ of s.done()); },
+  far(k) { const s = new Stuff(k); for (const p of ribs(k.isl)) rib(s, p, true); for (const _ of skull(s, true)); hand(s, true); question(s, true); tap(s, true); { const g = new Sculpt(1), B = spine(k.isl); B.forEach((b, n) => { if (n % 3 === 0) vertebra(g, { ...b, s: b.s * 1.2 }, false); }); bone(s, g, 0.1); } for (const _ of s.all('far')); for (const _ of s.done()); },
   *near(k) {
     const s = new Stuff(k), i = k.isl; yield* s.all(); for (const [n, p] of ribs(i).entries()) { rib(s, p); if (n % 2) yield; } const B = spine(i); for (let a = 0; a < B.length; a += 12) { const g = new Sculpt(s.q); for (const b of B.slice(a, a + 12)) vertebra(g, b, s.tier > 1 ? b.n < 62 : false); bone(s, g, 0.22); yield; }
     yield* skull(s); yield* museum(s); heart(s); yield; hand(s); yield; tap(s); question(s); yield; leg(s); yield; little(s); yield; crabs(s); yield; for (let n = 0; n < BLEACHED.length; n++) { bleached(s, n); if (n % 3 === 2) yield; } weeping(s); yield; yield* gallery(s); breath(s); yield;
