@@ -34,7 +34,7 @@ export function spots(h: Island): Partial<Soul>[] {
   const logs = all('log'), bench = all('bench'), table = all('table')[0], rack = all('netrack')[0], end = all('pbench')[0], bed = all('hammock')[0], boat = all('boatwork')[0];
   // three by the fire: music, a story, somebody who has heard it before
   at(logs[1], -0.34, 0.02, 0, { seat: 0.43 }); at(logs[1], 0.44, 0.02, 0.15, { seat: 0.43 }); at(logs[0], 0.1, 0.02, 0, { seat: 0.43 }); chat([1, 2]);
-  at(bench[0], -0.38, 0, 0, { seat: 0.47 }); // the end without the potted palm
+  at(bench[h.id % 3 ? 0 : 2], -0.38, 0, 0, { seat: 0.47 }); // the end without the potted palm, and not the bench of the cat (life/ground.ts)
   const v = table?.v ?? 0; { const a = 3.6; at(table, Math.cos(a + v) * 0.98, Math.sin(a + v) * 0.98, Math.PI / 2 - a - v); } // standing at the tavern's table
   at(rack, 0.75, -1.25, 0.25, { seat: 0.42 }); if (rack) S[5].y = h.height(S[5].x!, S[5].z!);
   { const p = [A0 + 0.95, A0 + 1.75, A0 + 1.3].map((a, i) => ({ x: P.x + Math.cos(a) * (6.8 + i * 1.4), z: P.z + Math.sin(a) * (6.8 + i * 1.4) })); at({ x: p[0].x, y: table?.y ?? h.height(p[0].x, p[0].z), z: p[0].z, yaw: 0 }, 0, 0, houseAngle(A0, 1), { round: { p, i: 0, t: 14 } }); }
