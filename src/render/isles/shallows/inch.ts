@@ -9,7 +9,7 @@ import { mixHex, Sculpt, tone, type V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { brick, lively, Skin, Stuff, vary } from '../stuff';
 import { join } from '../stuff/mesh';
-import { Frame, Grain } from './hut';
+import { Frame, Grain, letters } from './hut';
 import { ON, slot } from './mats';
 import { fine, Halos, lantern, quads, show } from './parts';
 import { driftMat, PORT, viewMat } from './views';
@@ -44,11 +44,6 @@ function frame(s: Stuff, k: Kit, far: boolean) {
   // a stone step, worn in the middle; the mat
   for (let i = 0; i < 3; i++) { const p = f.p((i - 1) * 0.62, -0.045 - (i === 1 ? 0.012 : 0), -0.52); brick(st, r, p[0], p[1], p[2], 0.6, 0.16, 0.62, t.yaw + R.range(-0.02, 0.02), vary(0xb4ada0, r(), r()), { b: 0.03, j: 0.01, skip: 'b', fine: false }); } const m = new Frame(...f.p(0.02, 0.045, -0.55), t.yaw + 0.05); g.as('thatch', 2).beam(m, -0.44, 0, -0.2, 0.44, 0.03, 0.2, 0x9a7f54); letters(g, m, 'NOBODY', 0.66, 0.15, 0x3f342a, 0.032);
   s.stones(st, 0.18); s.geo('base', g.build()); s.put(d); for (let i = 0; i < 14; i++) { const [x, , z] = f.p((R.chance(0.5) ? 1 : -1) * R.range(W + 0.2, W + 1.5), 0, R.range(-0.4, 0.4)); s.tuft(x, s.ground(x, z), z, R.range(0.15, 0.4), R); }
-}
-/** Small block letters on a lying or standing thing: along x of the frame, lying if `h` (height) is given. */
-const FONT: Record<string, [number, number, number, number][]> = { N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], O: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]], B: [[0, 0, 0, 1], [0, 1, 0.8, 0.9], [0.8, 0.9, 0, 0.5], [0, 0.5, 1, 0.25], [1, 0.25, 0, 0]], D: [[0, 0, 0, 1], [0, 1, 1, 0.6], [1, 0.6, 1, 0.3], [1, 0.3, 0, 0]], Y: [[0, 1, 0.5, 0.5], [1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0]], E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.7, 0.5], [0, 0, 1, 0]], K: [[0, 0, 0, 1], [0, 0.45, 1, 1], [0.2, 0.55, 1, 0]], P: [[0, 0, 0, 1], [0, 1, 1, 0.9], [1, 0.9, 1, 0.55], [1, 0.55, 0, 0.5]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.7, 0.5]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.2, 0.4, 0.8, 0.4]], G: [[1, 0.9, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 1, 0.5], [1, 0.5, 0.5, 0.5]], R: [[0, 0, 0, 1], [0, 1, 1, 0.8], [1, 0.8, 0, 0.5], [0.3, 0.5, 1, 0]], S: [[1, 1, 0, 1], [0, 1, 0, 0.5], [0, 0.5, 1, 0.5], [1, 0.5, 1, 0], [1, 0, 0, 0]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]], L: [[0, 1, 0, 0], [0, 0, 1, 0]], I: [[0.5, 0, 0.5, 1]], U: [[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 1, 1]], C: [[1, 1, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0]], M: [[0, 0, 0, 1], [0, 1, 0.5, 0.4], [0.5, 0.4, 1, 1], [1, 1, 1, 0]], W: [[0, 1, 0.2, 0], [0.2, 0, 0.5, 0.6], [0.5, 0.6, 0.8, 0], [0.8, 0, 1, 1]], V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]], '½': [[0, 0.6, 0, 1], [0, 0, 1, 1]] };
-export function letters(g: Grain, f: Frame, text: string, w: number, h: number, hex: number, up?: number, z = 0, glow = 0) {
-  const n = text.length, s = w / n, a = s * 0.68; g.as('plain'); [...text].forEach((c, i) => { for (const [x0, y0, x1, y1] of FONT[c] ?? []) { const X = (x: number) => -w / 2 + i * s + x * a + s * 0.16, A: V3 = up !== undefined ? [X(x0), up, h / 2 - y0 * h] : [X(x0), y0 * h, z], B: V3 = up !== undefined ? [X(x1), up, h / 2 - y1 * h] : [X(x1), y1 * h, z], l = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1, t = Math.min(0.11 * h + 0.004, 0.02), nn: V3 = up !== undefined ? [0, 1, 0] : [0, 0, -1], dx = (B[0] - A[0]) / l, dy = (up !== undefined ? -(B[2] - A[2]) : B[1] - A[1]) / l, ox = -dy * t, oy = dx * t, P = (q: V3, k: number, e: number): V3 => up !== undefined ? [q[0] + ox * k + dx * t * e, q[1], q[2] - oy * k - dy * t * e] : [q[0] + ox * k + dx * t * e, q[1] + oy * k + dy * t * e, q[2]]; g.quad(f.p(...P(A, -1, -1)), f.p(...P(A, 1, -1)), f.p(...P(B, 1, 1)), f.p(...P(B, -1, 1)), f.n(nn), hex, hex, glow); } });
 }
 /** The door itself, built around its hinge. */
 function leaf(s: Stuff): THREE.BufferGeometry {

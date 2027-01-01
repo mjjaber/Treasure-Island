@@ -115,3 +115,33 @@ void main(){ float t=uFogP.w; vec2 u=vec2(vQ.x*.34,vQ.y*.13)+vS*vec2(7.3,3.1); f
 export const rings = once(() => rawMat({ ...ADD, vertexShader: LIGHT_GLSL + /* glsl */ `
 attribute vec4 iA,iB; varying vec2 vQ; varying float vU,vA,vR; void main(){ float t=uFogP.w/iB.x+iB.y*17.; vU=fract(t); float R=iA.w*(.25+.75*vU); vec3 p=iA.xyz+vec3(position.x*R,0.,position.y*R); vQ=position.xy; vR=R; float d=distance(p,uCam); vA=iB.z*(1.-vU)*(1.-fogAt(p).a)*smoothstep(46.,20.,d); gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
 varying vec2 vQ; varying float vU,vA,vR; void main(){ float r=length(vQ); if(r>1.) discard; float w=.05/vR,a=exp(-pow((r-.94)/w*.6,2.))+.6*exp(-pow((r-.94+2.6*w)/w*.6,2.)); float s=.55+.45*dot(vQ/max(r,.01),vec2(.6,-.8)); gl_FragColor=vec4(outc((uAmbSky*.5+uSunCol*.25)*a*s*vA),0.); }` }));
+
+/** Clear glass: only its edges and the sun in it can be seen. */
+export const glass = once(() => rawMat({ ...ADD, vertexShader: LIGHT_GLSL + 'varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: LIGHT_GLSL + /* glsl */ `
+varying vec3 vW,vN; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); float f=pow(1.-abs(dot(n,v)),2.4),s=pow(abs(dot(n,normalize(v+uSunDir))),160.)*3.,w=smoothstep(.02,0.,abs(fract(atan(n.x,n.z)*.955+.2)-.5)-.07)*smoothstep(.1,.5,n.y+.4)*.16; gl_FragColor=vec4(outc((uAmbSky*.95+uSunCol*.16)*(f*.95+.03+w)+uSunCol*s)*(1.-fogAt(vW).a),f*.22); }` }));
+
+/** The tea party: x = how many things have been done well, y = seconds since the last of them, z = seconds since a mistake, w = asleep 0..1. uGuest: how far the one with the borrowed hat has got. */
+export const TEA = { value: new THREE.Vector4(0, 999, 999, 0) }, GUEST = { value: 0 };
+/**
+ * Crabs with manners. Each is built around its own seat and looks to -z. cb = (seat, turn), cp = (joint, part + 8 * own number).
+ * Parts: 0 body, 1 left claw, 2 right claw (with a cup), 3 eyes, 4 hat, 5 cup, 6 legs.
+ */
+export const crabs = once(() => makeMat('base', {
+  uniforms: { uTea: TEA, uGuest: GUEST }, vhead: /* glsl */ `attribute vec4 cb,cp; uniform vec4 uTea; uniform float uGuest; void rX(inout vec3 v,float a){ float c=cos(a),s=sin(a); v.yz=vec2(v.y*c-v.z*s,v.y*s+v.z*c); } void rY(inout vec3 v,float a){ float c=cos(a),s=sin(a); v.xz=vec2(v.x*c+v.z*s,v.z*c-v.x*s); } void rZ(inout vec3 v,float a){ float c=cos(a),s=sin(a); v.xy=vec2(v.x*c-v.y*s,v.x*s+v.y*c); }`,
+  vert: /* glsl */ `{ float id=floor(cp.w/8.+.01),pt=cp.w-id*8.,s=fract(sin(id*12.9898+3.)*43758.5)*6.283,sl=uTea.w,bad=smoothstep(6.,4.6,uTea.z),tt=t*(.9+.16*sin(s)),calm=(1.-bad)*(1.-sl),clap=step(3.5,uTea.x)*smoothstep(9.,6.5,uTea.y)*smoothstep(.0,.3,uTea.y-.12*fract(s*3.)),e=sign(cp.x); vec3 q=p-cp.xyz,m=n,d=uCam-cb.xyz; float cy=cos(cb.w),sy=sin(cb.w); d=vec3(d.x*cy-d.z*sy,d.y-.5,d.x*sy+d.z*cy); float near=smoothstep(15.,10.,length(d)),want=max(near*max(smoothstep(.1,.35,sin(tt*.33+s*3.)),step(.5,uTea.x)*step(uTea.y,3.)),bad),look=clamp(mix(.7*sin(tt*.41+s)*sin(tt*.13+s*2.),atan(-d.x,-d.z),want),-1.3,1.3)*(1.-sl),up=clamp(atan(d.y,length(d.xz)),-.3,.6)*want*(1.-sl);
+    if(pt>2.5&&pt<3.5){ q.y*=1.-.62*sl-.08*smoothstep(.985,1.,sin(tt*1.3+s*5.)); rX(q,up*.55-.9*sl); rX(m,up*.55-.9*sl); rY(q,look*.9); rY(m,look*.9); }
+    if(pt<2.5&&pt>.5){ float u=fract(tt*.055+s*.37),sip=pt>1.5&&id<7.5?smoothstep(0.,.07,u)*smoothstep(.30,.2,u)*calm*(1.-clap):0.,wv=(.06*sin(tt*1.1+s+pt*2.)+.10*max(0.,sin(tt*.6+s*2.+pt))*sin(tt*3.1))*calm,c=clap*(.34+.38*sin(t*17.+s+id)); float a=.55*sip+wv+.45*clap-.25*sl+.3*bad,b=-e*(.62*sip+c); rX(q,a); rX(m,a); rY(q,-b); rY(m,-b); }
+    if(pt>4.5&&pt<5.5){ float u=fract(tt*.055+s*.37),sip=smoothstep(0.,.07,u)*smoothstep(.30,.2,u)*calm*(1.-clap),wv=(.06*sin(tt*1.1+s+4.)+.10*max(0.,sin(tt*.6+s*2.+2.))*sin(tt*3.1))*calm,a=.55*sip+wv-.25*sl+.3*bad; rX(q,a); rX(m,a); rY(q,e*.62*sip); rY(m,e*.62*sip); q=mix(q,vec3(0.,-.25,.1),step(.1,clap+sl)); if(clap+sl>.1) q*=.0; }
+    if(pt>3.5&&pt<4.5){ float k=step(.5,uTea.x)*step(uTea.x,1.5)*smoothstep(.1,.45,uTea.y-fract(s*7.)*.5)*smoothstep(2.1,1.5,uTea.y-fract(s*7.)*.5); k=max(k,.9*step(3.5,uTea.x)*max(0.,sin(t*3.+s))*smoothstep(12.,8.,uTea.y)); q.y+=k*.20; rZ(q,k*.35); rX(q,.22*sl); rX(m,.22*sl); if(id>7.5&&id<8.5) q*=smoothstep(0.,.08,uGuest); }
+    if(pt>5.5){ rX(q,.10*sin(tt*.8+s+cp.x*9.+cp.z*20.)*calm*step(id,7.5)); } q+=cp.xyz;
+    if(pt<5.5){ float by=look*.20,br=.008*sin(tt*(sl>.5?.9:1.8)+s)*(1.+2.*sl)-.035*sl+.07*exp(-uTea.z*5.); q.y+=br+.03*clap*abs(sin(t*8.5+s)); rY(q,by); rY(m,by); rZ(q,.03*sin(tt*.7+s)*calm+.10*sl*sin(s*3.)); q.z-=.02*bad; } if(id>7.5){ q.y+=.02*abs(sin(tt*5.+s))*step(.9,sin(tt*.5+s)); if(id<8.5) q.z-=uGuest*1.1+.02*sin(t*14.)*smoothstep(0.,.2,uGuest)*smoothstep(1.,.8,uGuest); }
+    n=vec3(m.x*cy+m.z*sy,m.y,m.z*cy-m.x*sy); p=vec3(q.x*cy+q.z*sy,q.y,q.z*cy-q.x*sy)+cb.xyz; }`,
+}));
+
+/** Letters in bottles on long strings. iA = (where it hangs, own number), iB = (colour of its glass, size); ak = 1 on the letter inside. At night they shine, and the wind runs through them as light. */
+export const bottles = once(() => rawMat({ ...ADD, side: THREE.FrontSide, vertexShader: LIGHT_GLSL + /* glsl */ `
+attribute vec4 iA,iB; attribute float ak; varying vec3 vW,vN,vC,vL; varying float vK,vG;
+void main(){ float t=uFogP.w,s=iA.w*6.283,g=sin(t*.8-iA.x*.35-iA.z*.3)*.55+sin(t*2.3+s)*.2,a=s+.7*sin(t*.6+s*3.),c=cos(a),d=sin(a); vec3 p=position*iB.w,n=normal; p.xz=vec2(p.x*c+p.z*d,p.z*c-p.x*d); n.xz=vec2(n.x*c+n.z*d,n.z*c-n.x*d); vec2 w=uWind.xz*(.25+.6*uWind.y)*(g+.35)+.12*vec2(sin(t*1.7+s*2.),cos(t*1.4+s*5.)); p.xz-=w*p.y; p+=iA.xyz+vec3(0.,.05*g,0.); vW=p; vN=n; vC=iB.rgb*iB.rgb; vL=lightAt(p,n); vK=ak; vG=uNight*(.45+.75*pow(.5+.5*sin(t*.7-iA.x*.33-iA.z*.27),3.)+.12*sin(t*3.1+s*7.)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
+varying vec3 vW,vN,vC,vL; varying float vK,vG; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); vec4 f=fogAt(vW); float e=pow(1.-clamp(dot(n,v),0.,1.),2.),s=pow(max(dot(n,normalize(v+uSunDir)),0.),90.); vec3 c; float a=1.;
+  if(vK>.5) c=(vK>1.5?vec3(.24,.13,.07):vec3(.82,.70,.48))*vL+vec3(1.25,.78,.30)*vG*(vK>1.5?.1:1.); else { a=.26+.5*e; c=vC*vL*(.35+.9*e)+uAmbSky*e*.35+uSunCol*s*1.6+(vC*.9+vec3(.25,.14,.04))*vG*(.35+.6*e); }
+  gl_FragColor=vec4(outc(mix(c,f.rgb*a,f.a)),a); }` }));
