@@ -124,7 +124,7 @@ export const INCH_ART: IsleArt = {
 };
 function living(k: Kit): (c: Ctx) => void {
   const m = leafMat.get(k)!, t = k.sites('door')[0], f = new Frame(t.x, t.y, t.z, t.yaw, 0.012), hinge = f.p(-W + 0.01, 0, -0.06), y0 = m.night.position.y; let v = -1, last = -1; m.leaf.position.set(...hinge); return (c) => {
-    const dt = c.t - (memo[K + 'at'] ?? -999), open = memo[K + 'open'] ?? 0; v = v < 0 ? open : damp(v, open, open ? 3.2 : 8, c.dt); if (v < 0.002) v = 0; const a = v * 1.95 + (open ? 0.03 * Math.sin(c.t * 1.3) * v : 0); if (a !== last) { m.leaf.rotation.set(0, t.yaw + a, 0.012, 'YXZ'); m.leaf.updateMatrix(); m.leaf.matrixWorldNeedsUpdate = true; last = a; }
+    const dt = c.t - (memo[K + 'at'] ?? -999); if (dt > DOOR.shut + 1) memo[K + 'open'] = 0; /* also for somebody who came aboard while it stood open */ const open = memo[K + 'open'] ?? 0; v = v < 0 ? open : damp(v, open, open ? 3.2 : 8, c.dt); if (v < 0.002) v = 0; const a = v * 1.95 + (open ? 0.03 * Math.sin(c.t * 1.3) * v : 0); if (a !== last) { m.leaf.rotation.set(0, t.yaw + a, 0.012, 'YXZ'); m.leaf.updateMatrix(); m.leaf.matrixWorldNeedsUpdate = true; last = a; }
     const view = memo[K + 'view'] ?? 0; PORT.uPort.value.set(view, v, Math.max(0, dt), 0); for (let q = 1; q < 8; q++) ON.value[slot('inch/v' + q)] = q === view ? clamp(v * 1.2 - 0.2, 0, 1) * (0.3 + 0.7 * c.night) * (0.94 + 0.06 * Math.sin(c.t * 5)) : 0;
     const n = smooth(0.45, 0.75, c.night); m.day.visible = n < 0.5; m.night.visible = n >= 0.5; if (m.night.visible) { m.night.position.y = y0 + 0.012 * Math.sin(c.t * 0.9); m.night.updateMatrix(); m.night.matrixWorldNeedsUpdate = true; }
   };

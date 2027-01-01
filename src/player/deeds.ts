@@ -16,8 +16,13 @@ import { STONE_DEEDS } from './deeds/stone';
 export type Deed = (g: Game, s: Spot, i: Island, mine: boolean) => void;
 /** Small memories of an island for this voyage: which bells were rung, what is lit. Everyone in the crew keeps the same ones, because everyone gets the same news. */
 export const memo: Record<string, number> = {};
-/** Seconds on the crew's clock. */
-export const now = (g: Game) => g.env.t;
+/** What the host knows, for somebody who comes aboard later. */
+export const recall = (s: string) => { const o = JSON.parse(s) as Record<string, unknown>; for (const k in memo) delete memo[k]; for (const k in o) if (Number.isFinite(o[k])) memo[k] = o[k] as number; };
+let stamp = -1;
+/** Do something at a moment the host has named, so that the whole crew agrees on what was in time and what was late. */
+export const at = (t: number, f: () => void) => { stamp = Number.isFinite(t) ? t : -1; try { f(); } finally { stamp = -1; } };
+/** Seconds on the crew's clock; within a deed, the moment it was done. */
+export const now = (g: Game) => (stamp < 0 ? g.env.t : stamp);
 /** A solved riddle: treasure number `n` of this island comes to light, at most once every half hour. Call it only when `mine`. */
 export const secret = (g: Game, i: Island, n: number) => g.act(['secret', i.id, n]);
 const BOOKS: Record<string, [string, string][]> = {};

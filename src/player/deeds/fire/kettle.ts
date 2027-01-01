@@ -50,7 +50,7 @@ export const KETTLE_DEEDS: Record<string, Deed> = {
   kettletags: (g, s, _i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); if (!mine) return; pages('kettletags', TAGS); page(g, 'kettletags', 0); },
   kettlepots: (g, s, _i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); say(g, mine, '“Stand ON it when it spits. Bend your knees. Think of something nice.”'); },
   /** The seat on the crag, with a view and somebody's savings under it. */
-  kettleperch: (g, _s, i, mine) => { if (!mine) return; g.player.emote = 'sit'; if (!get('perch')) { set('perch', 1); secret(g, i, 2); g.hud.toast('There is something taped under the seat.'); } },
+  kettleperch: (g, _s, i, mine) => { const was = get('perch'); set('perch', 1); if (!mine) return; g.player.emote = 'sit'; if (!was) { secret(g, i, 2); g.hud.toast('There is something taped under the seat.'); } },
 };
 /** Middle of a mould, seen from the chain that waters it. */
 const MOULD = (s: Spot, n: number): [number, number] => { const c = inForge(-6.4, 9.6), q = inForge(MOULDS[n][0], MOULDS[n][1]); return [s.x + q[0] - c[0], s.z + q[1] - c[1]]; };

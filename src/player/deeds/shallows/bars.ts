@@ -75,10 +75,10 @@ export const BARS_DEEDS: Record<string, Deed> = {
   crumb: (g, s, _i, mine) => { sound.play('clink2', s.x, s.y + 1, s.z); if (mine) g.hud.toast(memo[CRUMB + 'n'] === 4 ? 'They have lifted the lid for you. You touch it. It is a crumb.' : ['It is a crumb. You feel honoured, and a little hungry.', 'Raisin? No. One must not guess.'][turn(CRUMB + 'look', 2)]); },
   crabhat: (g, s, _i, mine) => { memo[CRUMB + 'hat'] = now(g); sound.play('crabclap', s.x, s.y, s.z, 0.5); if (mine) g.hud.toast(['You lend them your hat. Number 14 is so happy that he walks forwards.', 'Number 15 would like it with a feather.', 'Number 212 has brought a book.'][turn(CRUMB + 'queue', 3)]); },
 
-  biscuitread: (g, _s, _i, mine) => { sound.play('page'); if (!mine) return; pages('biscuit', LETTERS); const n = turn(BIS + 'page', LETTERS.length); memo[BIS + 'read'] = Math.max(memo[BIS + 'read'] ?? 0, n + 1); page(g, 'biscuit', n); },
+  biscuitread: (g, _s, _i, mine) => { sound.play('page'); const n = turn(BIS + 'page', LETTERS.length); memo[BIS + 'read'] = Math.max(memo[BIS + 'read'] ?? 0, n + 1); if (!mine) return; pages('biscuit', LETTERS); page(g, 'biscuit', n); },
   /** One of the letters goes on its way, and something comes back. */
   biscuitpost: (g, s, i, mine) => {
-    const t = now(g), k = BIS + 'post'; if (mine && (memo[BIS + 'read'] ?? 0) < 3) { g.hud.toast('You should know what you are posting. Read a few first, at the desk.'); return; } if (t - (memo[k] ?? -9999) < 600) { if (mine) g.hud.toast('One is enough for today. The others like it here.'); return; }
+    const t = now(g), k = BIS + 'post'; if ((memo[BIS + 'read'] ?? 0) < 3) { if (mine) g.hud.toast('You should know what you are posting. Read a few first, at the desk.'); return; } if (t - (memo[k] ?? -9999) < 600) { if (mine) g.hud.toast('One is enough for today. The others like it here.'); return; }
     memo[k] = t; sound.play('letterbox', s.x, s.y + 1, s.z); setTimeout(() => sound.play('splash', s.x + 9, 0, s.z + 11, 0.4), 2600); if (mine) { g.hud.toast('Off it goes. It bobs, it turns round once, and it knows the way.'); const q = i.secrets[s.n]; setTimeout(() => { sound.play('bottles', q.x, q.y, q.z, 2); g.hud.toast('Something clinks on the beach. That was quick.', 'gold'); secret(g, i, s.n); }, 15000); }
   },
   biscuitlook: (g, s, _i, mine) => { sound.play('clink2', s.x, s.y + 1, s.z); if (mine) g.hud.toast(['You salute. The biscuit says nothing, with great dignity.', 'It looks back. It has seen more than you have.'][turn(BIS + 'salute', 2)]); },
