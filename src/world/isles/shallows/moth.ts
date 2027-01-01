@@ -45,7 +45,7 @@ const shape = (x: number, z: number, h: number) => {
 
 export const MOTHWING: Isle = {
   line: 'By day it sleeps. Come back with the moon, and mind the big one.', shape,
-  pal: { sand: 0xf1e7df, sandWet: 0xc8b8b6, grass: 0x93b39c, grass2: 0x6a9488, rock: 0xb6b0c2, rock2: 0x827c96 },
+  pal: { sand: 0xe8d8cf, sandWet: 0xc8b8b6, grass: 0x93b39c, grass2: 0x6a9488, rock: 0xb6b0c2, rock2: 0x827c96 },
   woods: { palms: 20, trees: 9, kinds: [['palm', 2], ['palmB', 1], ['tree', 1]], lush: 0.9, tropic: 0.35 },
   mood: { haze: 1.12, fog: [0xddd6ec, 0.34], fogNight: [0x17264c, 0.5], sun: 0xfff0f2, sky: 0xe8e8ff, still: [62, 0.75], calls: [['drowse', 1.6], ['silk', 2.2], ['gull', 0.4]], callsNight: [['flutter', 6], ['silk', 3], ['moonhum', 1]] },
   build(i, t) {
