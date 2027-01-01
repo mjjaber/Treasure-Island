@@ -7,7 +7,7 @@ import { CHOIR, CUTS, EGG, EYE, FORK, gapAt, HEART, LIGHT, MIRRORS, NEEDLE, PIEC
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { lively, Skin, Stuff } from '../stuff';
-import { add, block, brick, cross, hexa, len, part, plain, put3, shard, sub, unit } from './bits';
+import { add, block, brick, cross, hexa, kit, len, part, put3, shard, sub, unit } from './bits';
 import { bolt, Rays } from './light';
 
 const K = 'Shatterglass/', VIOLET = 0x8f63e6, BRONZE = 0x9a7440, GREEN = 0x5f9a82;
@@ -92,8 +92,8 @@ const F = { ray: 0, flare: 5, end: 11, sing: 12, bolt: 20, strike: 18, n: 20 + 4
 /** Seconds between two strokes of lightning at night. */ const EVERY = 26;
 
 export const GLASS_ART: IsleArt = {
-  far(k) { plain(k.tier); const s = new Stuff(k); for (const _ of s.all('far')); tall(s, false); egg(s, false); for (const _ of s.done()); },
-  *near(k) { plain(k.tier); const s = new Stuff(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
+  far(k) { const s = kit(k); for (const _ of s.all('far')); tall(s, false); egg(s, false); for (const _ of s.done()); },
+  *near(k) { const s = kit(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
   live(k) {
     const go = lively(k), r = rays.get(k), i = k.isl, W = (p: [number, number], y = LIGHT): V3 => [i.x + p[0], y, i.z + p[1]], q = TALL[0], tip: V3 = [i.x + q.x + q.lx, i.height(i.x + q.x, i.z + q.z) + q.h, i.z + q.z + q.lz]; let state = '', strike = -1, lit = [0, 0, 0, 0, 0, 0], n = 0; const ease = new Float32Array(6);
     return (c) => {

@@ -8,7 +8,7 @@ import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import { S } from '../../surf';
 import type { IsleArt, Kit } from '../kit';
 import { lively, Skin, Stuff } from '../stuff';
-import { block, brick, bridge, part, plain, put3 } from './bits';
+import { block, brick, bridge, kit, part, put3 } from './bits';
 import { flocks, Perch } from './birds';
 import { Rays } from './light';
 import { crown, sheet, woman } from './woman';
@@ -30,8 +30,8 @@ function chapel(s: Stuff, q: 0 | 1 | 2): void {
   // stones of the wall, and the gable of driftwood with a ship's wheel in it
   if (q) { const rows = 4, hh = C.h / rows, wall = (r0: number, f0: number, r1: number, f1: number, h: number, hole?: (d: number, y: number) => boolean) => { const L = Math.hypot(r1 - r0, f1 - f0), yaw = C.yaw + Math.atan2(f1 - f0, r1 - r0); for (let y = 0; y < h - 0.1; y += hh) for (let d = y % (hh * 2) > 0.1 ? -0.5 : 0; d < L - 0.05;) { const l = R.range(0.95, 1.6), e = Math.min(L, d + l), m = (Math.max(0, d) + e) / 2; if (e - Math.max(0, d) > 0.2 && !hole?.(m, y + hh / 2)) { const p = W(lerp(r0, r1, m / L), y + hh / 2, lerp(f0, f1, m / L)); brick(g, () => R.next(), p[0], p[1] - (y ? 0 : 0.2), p[2], e - Math.max(0, d) - 0.03, hh - 0.025 + (y ? 0 : 0.4), 0.78 * R.range(0.94, 1.05), yaw, tone(mixHex(s.stone, 0xa8a090, R.range(0, 0.5)), R.range(0.85, 1.15)), { b: q > 1 ? 0.06 : 0, j: 0.03 }); } d += l; } }; for (const e of [-1, 1]) { wall(e * C.w, -C.l, e * C.w, C.l, C.h); wall(e * 1.25, C.l, e * (C.w - 0.35), C.l, C.h); } wall(-C.w + 0.35, -C.l, C.w - 0.35, -C.l, C.h + hh * 2, (d, y) => Math.hypot(d - C.w + 0.35, y - 2.65) < 0.98); }
   s.stones(g, 0.4); if (!q) return;
-  const w = new Sculpt(s.q), pt = (p: [number, number, number]): V3 => W(...p), beam = (P: V3[], r: number | [number, number], c = WOOD) => w.mat('wood').color(mixHex(c, GREY, R.range(0.1, 0.5))).tube(P, [r], 7, { e: 3.4, up: Math.abs(P[P.length - 1][1] - P[0][1]) > 3 * Math.hypot(P[P.length - 1][0] - P[0][0], P[P.length - 1][2] - P[0][2]) ? [-Math.sin(C.yaw), 0, -Math.cos(C.yaw)] : [0, 1, 0] }); w.mat('wood');
-  for (const k of q > 1 ? [-0.78, -0.56, -0.34, -0.12, 0.1, 0.32, 0.54, 0.74] : [-0.6, -0.2, 0.2, 0.6]) beam(Array.from({ length: 13 }, (_, i) => pt(hull(k, 0.01 + (i / 12) * 0.98, 0.95))), [0.1, 0.085], 0x6a5444);
+  const w = new Sculpt(s.q), pt = (p: [number, number, number]): V3 => W(...p), beam = (P: V3[], r: number | [number, number], c = WOOD) => w.mat('wood').color(mixHex(c, GREY, R.range(0.1, 0.5))).tube(P, [r], s.tier ? 7 : 4, { e: 3.4, up: Math.abs(P[P.length - 1][1] - P[0][1]) > 3 * Math.hypot(P[P.length - 1][0] - P[0][0], P[P.length - 1][2] - P[0][2]) ? [-Math.sin(C.yaw), 0, -Math.cos(C.yaw)] : [0, 1, 0] }); w.mat('wood');
+  for (const k of q > 1 ? [-0.78, -0.56, -0.34, -0.12, 0.1, 0.32, 0.54, 0.74] : [-0.6, -0.2, 0.2, 0.6]) beam(Array.from({ length: s.tier ? 13 : 8 }, (_, i) => pt(hull(k, 0.01 + (i / (s.tier ? 12 : 7)) * 0.98, 0.95))), [0.1, 0.085], 0x6a5444);
   { const P: V3[] = [-1, -0.995, -0.97, -0.8, -0.4, 0, 0.4, 0.75, 0.93, 0.985].map((a) => { const p = hull(a, 0.5, 1.02); return W(0, p[1] + 0.05, p[2]); }); P.unshift(W(0, 1.9, -8.15)); const n0 = P.length, curl = s.tier > 1 ? 15 : 7; P.push(W(0, 5.05, 9.62)); for (let i = 0; i <= curl; i++) { const u = i / curl, a = Math.PI * (1.0 + u * 2.25), r = lerp(0.92, 0.2, Math.pow(u, 0.8)); P.push(W(0, 4.72 + Math.sin(a) * r, 10.72 + Math.cos(a) * r)); } w.color(0x5d4c3e).tube(P, P.map((_, i): [number, number] => { const q = i < n0 ? 0 : (i - n0) / (P.length - n0); return [lerp(0.17, 0.075, q), lerp(0.2, 0.07, q)]; }), 7, { e: 3, up: [1, 0, 0] }); }
   for (let k = 0; k < 3; k++) { const A = W(-0.07, 5.3 - k * 0.1, -8.35 - k * 0.34), B = W(-0.07, 2.2 + k * 0.16, -8.3 - k * 0.34); beam([A, B], [0.07, 0.165], 0x6a5a4c); } for (const y of [3.0, 4.6]) w.mat('metal').color(0x4a403a).tube([W(0.1, y, -8.1), W(0.1, y, -9.1)], [0.03, 0.05], 5);
   // gable
@@ -71,8 +71,8 @@ function perches(s: Stuff): Perch[] { const { x: ix, z: iz } = s.k.isl, R = new 
 /** Rays: three flames, three glows, three looks out to sea, three small lights over the door, then three ships of light with six pieces each. */
 const N = { flame: 0, glow: 3, look: 6, door: 9, ship: 12, n: 12 + 18 };
 export const WIDOW_ART: IsleArt = {
-  far(k) { plain(k.tier); const s = new Stuff(k); for (const _ of s.all('far')); for (let w = 0; w < 3; w++) for (const _ of woman(s, w, 0, false)); chapel(s, 0); for (const _ of s.done()); },
-  *near(k) { plain(k.tier); const s = new Stuff(k), q = s.tier > 1 ? 2 : 1; yield* s.all(); for (let w = 0; w < 3; w++) { yield* woman(s, w, s.tier ? q : 0); yield; } for (let b = 0; b < 3; b++) { bridge(s, span(b), 501 + b); yield; } chapel(s, q); yield; small(s); mist(s); yield; yield* s.done(); made.set(k, { r: new Rays(k, N.n), f: flocks(k, perches(s)) }); },
+  far(k) { const s = kit(k); for (const _ of s.all('far')); for (let w = 0; w < 3; w++) for (const _ of woman(s, w, 0, false)); chapel(s, 0); for (const _ of s.done()); },
+  *near(k) { const s = kit(k), q = s.tier > 1 ? 2 : 1; yield* s.all(); for (let w = 0; w < 3; w++) { yield* woman(s, w, s.tier ? q : 0); yield; } for (let b = 0; b < 3; b++) { bridge(s, span(b), 501 + b); yield; } chapel(s, q); yield; small(s); mist(s); yield; yield* s.done(); made.set(k, { r: new Rays(k, N.n), f: flocks(k, perches(s)) }); },
   live(k) {
     const go = lively(k), m = made.get(k), i = k.isl; if (!m) return go; const { r, f } = m, L = WIDOWS.map((w): V3 => { const p = lampOf(w); return [i.x + p[0], p[2], i.z + p[1]]; }); L.forEach((p, j) => { const w = WIDOWS[j], c = Math.cos(w.front), e = Math.sin(w.front); r.set(N.flame + j, 3, [p[0], p[1] - 0.2, p[2]], p, 0.85, 0, 0xffa040); r.set(N.glow + j, 1, [p[0], p[1] + 0.7, p[2]], p, 9, 0, 0xffa858); r.set(N.look + j, 0, [p[0], p[1] + 0.6, p[2]], [p[0] + c * 150, p[1] - 14, p[2] + e * 150], 2.6, 0, 0xffd090); r.set(N.door + j, 1, [i.x + DOOR.x + (j - 1) * 1.7, DOOR.y + 4.62, i.z + DOOR.z + 1.2], p, 0.75, 0, 0xffb060); }); const on = [0, 0, 0], was = [false, false, false]; let tick = 0, fly = memo[K + 'fly'] ?? 0;
     return (c) => {

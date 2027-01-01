@@ -10,7 +10,7 @@ import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { burn, lively, sign, Skin, Stuff } from '../stuff';
 import { MAT } from '../stuff/mats';
-import { block, brick, bridge, chain, crack, hexa, hook, jag, link, melt, part, pipe, plain, put3, river, shard, slab, unit } from './bits';
+import { block, brick, bridge, chain, crack, hexa, hook, jag, kit, link, melt, part, pipe, put3, river, shard, slab, unit } from './bits';
 
 const K = 'Kettle Isle/', BASALT = 0x8c7e7c, IRON = 0x6a605e, RUST = 0x7a452c, HOT = 0xff7a1e;
 /** From the forge's own (right, height, forward) metres to the world. */
@@ -158,9 +158,9 @@ function* vault(s: Stuff): Generator<unknown, void> { const at = hall(s.k), B = 
   const G = new Skin(); for (let i = 0; i < 9; i++) { const q = at(13.6 + R.range(-2.2, 2.2), 0, VAULT.f + (i % 2 ? 1.75 : -1.75) + R.range(-0.2, 0.2)); shard(G, R, [q[0], q[1] - 0.2, q[2]], [q[0] + R.range(-0.3, 0.3), q[1] + R.range(0.4, 1.3), q[2] + R.range(-0.3, 0.3)], R.range(0.1, 0.22), 0xffa050, { glow: 0.5 }); } s.geo('glass', G.build()); }
 
 export const KETTLE_ART: IsleArt = {
-  far(k) { plain(k.tier); const s = new Stuff(k); for (const _ of s.all('far')); pot(s, false); for (const _ of basalt(s, false)); pull(s, false); cracks(s, false); for (const _ of s.done()); },
+  far(k) { const s = kit(k); for (const _ of s.all('far')); pot(s, false); for (const _ of basalt(s, false)); pull(s, false); cracks(s, false); for (const _ of s.done()); },
   *near(k) {
-    plain(k.tier); const s = new Stuff(k); yield* s.all(); yield* river(s, RIVER.map(([a, b, y], i) => [k.isl.x + a, y, k.isl.z + b, [5, 4.6, 4.4, 4.2, 3.8, 4.4, 4.8, 5.2, 5.4, 6, 6.6, 7.6, 9, 11][i]]), 0.8, 0.5); yield; pot(s, s.tier > 0); yield; yield* basalt(s, true); yield; pull(s, true); cracks(s, s.tier > 0); yield; yield* walls(s); yield; yield* face(s); yield; anvil(s); yield; works(s); yield; hammer(s); yield; glass(s); yield; inside(s); yield; lodger(s); yield; bridge(s, GANGWAY, 5); yield; for (let i = 0; i < TEA.length; i++) { tea(s, i); yield; } yield* vault(s);
+    const s = kit(k); yield* s.all(); yield* river(s, RIVER.map(([a, b, y], i) => [k.isl.x + a, y, k.isl.z + b, [5, 4.6, 4.4, 4.2, 3.8, 4.4, 4.8, 5.2, 5.4, 6, 6.6, 7.6, 9, 11][i]]), 0.8, 0.5); yield; pot(s, s.tier > 0); yield; yield* basalt(s, true); yield; pull(s, true); cracks(s, s.tier > 0); yield; yield* walls(s); yield; yield* face(s); yield; anvil(s); yield; works(s); yield; hammer(s); yield; glass(s); yield; inside(s); yield; lodger(s); yield; bridge(s, GANGWAY, 5); yield; for (let i = 0; i < TEA.length; i++) { tea(s, i); yield; } yield* vault(s);
     // five low pipes that answer
     const R = new Rng(91), { x, z } = k.isl; KEYS.forEach(([a, b], i) => { const g = new Skin(), y = k.isl.height(x + a, z + b); pipe(g, R, 0, -0.5, 0, 0.84, 0.84, tone(BASALT, 1.12), { cut: 0, foot: 0.3 }); const q = new Skin(); pipe(q, R, 0, 0.3, 0, 0.5, 0.05, 0xff9a3c, { cut: 0, foot: 0.02, glow: 1 }); let v = 0; const set = (M: THREE.Matrix4, t: Ctx) => { const on = memo[`${K}key`] === i ? sat(1 - (t.t - (memo[K + 'keyAt'] || -1e5)) / 1.1) : 0; v = damp(v, on, 12, t.dt); put3(M, x + a, y - v * 0.1, z + b); return 0.12 + 0.88 * v; }; part(s, `${K}pipe${i}`, g, set, true); part(s, `${K}pipe${i}b`, q, set, true); });
     yield* s.done();
