@@ -29,7 +29,7 @@ vec3 place(float t,float late){
 const SWIM = /* glsl */ `
   vec3 P=place(t,0.),B=place(t-.1,.1/${STEP.toFixed(2)}); vec3 f=P-B; f.y*=.75; float v=length(f); f=v>.0001?f/v:vec3(0.,0.,-1.);
   vec3 rt=normalize(vec3(-f.z,0.,f.x)+vec3(1e-4,0.,0.)); vec3 up=cross(rt,f); float ro=pow(max(0.,sin(t*.9+iB.z*40.+P.x*.25)),6.)*.9*(iB.y>.5?1.:-1.)+.12*sin(t*1.1+iB.x*30.); float cr=cos(ro),sr=sin(ro); vec3 r2=rt*cr+up*sr; up=up*cr-rt*sr; rt=r2;
-  float ph=t*(7.+3.*iB.x)*uF.w+iB.y*40.; float e=.16+.84*smoothstep(-.3,.52,p.z); float a=ph-p.z*6.6; p.x+=sin(a)*e*e*.075; n.z+=n.x*e*e*.45*cos(a); vK=vec4(uv,ani.yx);
+  float ph=t*(7.+3.*iB.x)*uF.w+iB.y*40.; float e=.16+.84*smoothstep(-.3,.52,p.z); float wv=ph-p.z*6.6; p.x+=sin(wv)*e*e*.075; n.z+=n.x*e*e*.45*cos(wv); vK=vec4(uv,ani.yx);
   float far=uS.w*(1.-smoothstep(.8,1.,length(P-uCam)/uP[0].w)); float s=uS.z*(.78+.44*iB.x)*far; p=P+(rt*p.x+up*p.y-f*p.z)*s; n=rt*n.x+up*n.y-f*n.z;
 `;
 const FLASH = 'uniform float uFl;', FLASHES = '{ vec3 H=normalize(normalize(uCam-vW)+uSunDir*vec3(1.,.55,1.)); float s=pow(max(dot(n,H),0.),22.); em+=(uSunCol*.8+uAmbSky*.3)*s*uFl*exp(min(vW.y,0.)*.06); }';
