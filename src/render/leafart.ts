@@ -31,11 +31,10 @@ type C2 = CanvasRenderingContext2D;
 /** One leaf from its stalk at (x, y) pointing along `a`: a dark half, a light half and a pale rib. */
 function leaf(c: C2, x: number, y: number, a: number, len: number, wid: number, b: number, hue = 0.5, belly = 0.45) {
   c.save(); c.translate(x, y); c.rotate(a);
-  const half = (s: number, w: number) => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(len * 0.12, s * w * 1.1, len * belly, s * w * 1.25, len * (belly + 0.2), s * w * 0.82); c.quadraticCurveTo(len * 0.9, s * w * 0.3, len, 0); c.closePath(); };
-  const up = Math.cos(a) > 0 ? -1 : 1;
-  c.fillStyle = ink(b * 0.82, 0, hue - 0.05); half(-up, wid); c.fill();
-  c.fillStyle = ink(b * 1.06, 0, hue + 0.03); half(up, wid); c.fill();
-  c.strokeStyle = ink(b * 1.28, 0, hue + 0.1); c.lineWidth = Math.max(0.7, len * 0.022); c.beginPath(); c.moveTo(len * 0.04, 0); c.lineTo(len * 0.9, 0); c.stroke();
+  const half = (s: number, w: number) => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(len * 0.06, s * w * 0.95, len * belly * 0.8, s * w * 1.22, len * (belly + 0.16), s * w * 0.98); c.bezierCurveTo(len * (belly + 0.32), s * w * 0.78, len * 0.9, s * w * 0.2, len, 0); c.closePath(); };
+  const up = Math.cos(a) > 0 ? -1 : 1, side = (s: number, k: number, hu: number) => { const g = c.createLinearGradient(0, 0, len, 0); g.addColorStop(0, ink(b * k * 0.74, 0, hue + hu - 0.05)); g.addColorStop(0.55, ink(b * k, 0, hue + hu)); g.addColorStop(1, ink(b * k * 1.14, 0, hue + hu + 0.08)); c.fillStyle = g; half(s, wid); c.fill(); };
+  side(-up, 0.9, -0.03); side(up, 1.05, 0.03);
+  c.strokeStyle = ink(b * 1.22, 0, hue + 0.1); c.lineWidth = Math.max(0.7, len * 0.022); c.beginPath(); c.moveTo(len * 0.04, 0); c.lineTo(len * 0.86, 0); c.stroke();
   c.restore();
 }
 /** A flower seen from the front, `n` petals. */
@@ -47,17 +46,15 @@ function flower(c: C2, x: number, y: number, r: number, n: number, rot: number, 
   }
   if (eye > 0) { c.fillStyle = ink(0.56, 1, 1); c.beginPath(); c.arc(x, y, r * eye, 0, TAU); c.fill(); }
 }
-/** A round tuft of leaves: big ones at the back, smaller brighter ones in front. */
-function tuft(c: C2, S: number, r: Rng, o: { rings: [number, number, number][]; wid: number; hue: number; belly?: number; light?: number }) {
-  const h = S / 2, n = o.rings.length;
-  o.rings.forEach(([count, from, len], k) => {
-    const q = n > 1 ? k / (n - 1) : 1, off = r.range(0, TAU);
-    for (let i = 0; i < count; i++) {
-      const a = off + ((i + r.range(-0.35, 0.35)) / count) * TAU, d = h * from * r.range(0.7, 1.15), x = h + Math.cos(a) * d, y = h + Math.sin(a) * d, L = h * len * r.range(0.82, 1.12), dir = a + r.range(-0.5, 0.5);
-      const room = (h * 0.97 - d) / L; // never touch the edge of the tile
-      leaf(c, x, y, dir, L * Math.min(1, room), h * o.wid * len * r.range(0.85, 1.15), 0.33 + 0.17 * q + r.range(-0.035, 0.05) - Math.sin(a) * 0.05 * (o.light ?? 1), o.hue + r.range(-0.07, 0.09) + q * 0.05, o.belly);
-    }
-  });
+/** A loose cloud of small leaves: dark ones behind, sunny ones in front, turned outwards only roughly so that no star shows. */
+function tuft(c: C2, S: number, r: Rng, o: { n: number; len: number; wid: number; hue: number; belly?: number; out?: number; fill?: number }) {
+  const h = S / 2;
+  for (let i = 0; i < o.n; i++) {
+    const q = i / o.n, a = i * 2.39996 + r.range(-0.3, 0.3), d = h * (o.fill ?? 0.76) * Math.pow(r.next(), 0.55) * (1 - q * 0.2), L = S * o.len * r.range(0.78, 1.2), dir = a + r.range(-1, 1) * (o.out ?? 1.15), x = h + Math.cos(a) * d - Math.cos(dir) * L * 0.5, y = h + Math.sin(a) * d - Math.sin(dir) * L * 0.5, X = x + Math.cos(dir) * L, Y = y + Math.sin(dir) * L;
+    if (Math.hypot(X - h, Y - h) > h * 0.97 || Math.hypot(x - h, y - h) > h * 0.95) continue; // never touch the edge of the tile
+    c.save(); c.globalAlpha = 0.5; c.globalCompositeOperation = 'source-atop'; leaf(c, x + L * 0.03, y + L * 0.1, dir, L * 1.04, L * o.wid * 1.1, 0.16, o.hue - 0.1, o.belly); c.restore(); // soft shadow on the leaves below
+    leaf(c, x, y, dir, L, L * o.wid, 0.3 + 0.2 * q + r.range(-0.05, 0.06) - Math.sin(a) * 0.05, o.hue + r.range(-0.1, 0.1) + q * 0.06, o.belly);
+  }
 }
 /** Leaflets on one side of a stalk that runs along the top edge. */
 function halfFrond(c: C2, W: number, H: number, r: Rng, o: { n: number; wid: number; prof: (t: number) => number; a0: number; a1: number; b: number; hue: number; gap?: number }) {
@@ -68,18 +65,11 @@ function halfFrond(c: C2, W: number, H: number, r: Rng, o: { n: number; wid: num
   c.fillStyle = ink(o.b * 1.35, 0, o.hue + 0.14); c.beginPath(); c.moveTo(0, 0); c.lineTo(W * 0.985, 0); c.lineTo(0, H * 0.055); c.fill();
 }
 const PAINT: Record<Tile, (c: C2, W: number, H: number, r: Rng) => void> = {
-  leafA: (c, S, _h, r) => tuft(c, S, r, { rings: [[15, 0.5, 0.5], [14, 0.34, 0.5], [11, 0.17, 0.48], [7, 0.05, 0.42]], wid: 0.34, hue: 0.5 }),
-  leafB: (c, S, _h, r) => tuft(c, S, r, { rings: [[19, 0.56, 0.42], [17, 0.42, 0.42], [14, 0.25, 0.42], [9, 0.08, 0.4]], wid: 0.27, hue: 0.47, belly: 0.4 }),
-  bush: (c, S, _h, r) => tuft(c, S, r, { rings: [[13, 0.5, 0.46], [12, 0.34, 0.47], [9, 0.18, 0.46], [6, 0.04, 0.42]], wid: 0.46, hue: 0.5, belly: 0.5 }),
+  leafA: (c, S, _h, r) => tuft(c, S, r, { n: 104, len: 0.17, wid: 0.34, hue: 0.5, fill: 0.84 }),
+  leafB: (c, S, _h, r) => tuft(c, S, r, { n: 120, len: 0.16, wid: 0.28, hue: 0.47, belly: 0.4, fill: 0.86 }),
+  bush: (c, S, _h, r) => tuft(c, S, r, { n: 96, len: 0.18, wid: 0.42, hue: 0.5, belly: 0.46, out: 0.95, fill: 0.84 }),
   dense: (c, S, _h, r) => { c.fillStyle = ink(0.3); c.fillRect(0, 0, S, S); for (let i = 0; i < 70; i++) leaf(c, r.range(-0.1, 1) * S, r.range(-0.1, 1) * S, r.range(0, TAU), S * 0.3, S * 0.09, 0.3 + (i / 70) * 0.16, 0.5); },
-  bloomA: (c, S, _h, r) => {
-    tuft(c, S, r, { rings: [[11, 0.55, 0.36]], wid: 0.3, hue: 0.5 });
-    for (let i = 0; i < 46; i++) { const q = i / 46, a = r.range(0, TAU), d = Math.sqrt(r.next()) * S * (0.42 - q * 0.1), R = S * r.range(0.055, 0.075); flower(c, S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, R, 5, r.range(0, TAU), 0.37 + q * 0.16 - Math.sin(a) * 0.03); }
-  },
-  bloomB: (c, S, _h, r) => {
-    tuft(c, S, r, { rings: [[7, 0.58, 0.34]], wid: 0.28, hue: 0.5 });
-    for (let i = 0; i < 70; i++) { const q = i / 70, a = r.range(0, TAU), d = Math.sqrt(r.next()) * S * (0.43 - q * 0.08), R = S * r.range(0.034, 0.056); flower(c, S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, R, 5, r.range(0, TAU), 0.36 + q * 0.18 - Math.sin(a) * 0.03, 0.66, 0.2); }
-  },
+  bloomA: (c, S, _h, r) => blossom(c, S, r, 92, 0.04, 0.056, 18), bloomB: (c, S, _h, r) => blossom(c, S, r, 130, 0.03, 0.045, 10),
   needle: (c, S, _h, r) => {
     const h = S / 2; c.lineCap = 'round';
     for (let k = 0; k < 15; k++) { const q = k / 15, a0 = r.range(0, TAU), d0 = h * (0.5 - q * 0.42), cx = h + Math.cos(a0) * d0, cy = h + Math.sin(a0) * d0; for (let i = 0; i < 30; i++) { const a = (i / 30) * TAU + r.range(-0.1, 0.1), L = h * r.range(0.3, 0.44); c.strokeStyle = ink(0.3 + q * 0.2 + r.range(-0.04, 0.07) - Math.sin(a) * 0.05, 0, 0.44 + r.range(0, 0.14)); c.lineWidth = S * 0.011; c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + Math.cos(a) * L * 0.6, cy + Math.sin(a) * L * 0.6, cx + Math.cos(a) * L, cy + Math.sin(a) * L + L * 0.08); c.stroke(); } }
@@ -109,6 +99,11 @@ const PAINT: Record<Tile, (c: C2, W: number, H: number, r: Rng) => void> = {
   petal: (c, S) => { c.fillStyle = ink(0.5, 1); c.beginPath(); c.moveTo(S * 0.1, S / 2); c.bezierCurveTo(S * 0.3, 0, S * 0.9, S * 0.1, S * 0.92, S / 2); c.bezierCurveTo(S * 0.9, S * 0.9, S * 0.3, S, S * 0.1, S / 2); c.fill(); c.strokeStyle = ink(0.42, 1); c.lineWidth = S * 0.03; c.beginPath(); c.moveTo(S * 0.14, S / 2); c.lineTo(S * 0.7, S / 2); c.stroke(); },
   clover: (c, W, H, r) => { for (let i = 0; i < 22; i++) { const x = W * r.range(0.08, 0.92), y = H * r.range(0.16, 0.84), R = H * r.range(0.09, 0.145), a0 = r.range(0, TAU), b = 0.36 + (i / 22) * 0.18; for (let k = 0; k < 3; k++) { const a = a0 + (k / 3) * TAU, X = x + Math.cos(a) * R * 0.75, Y = y + Math.sin(a) * R * 0.75; c.fillStyle = ink(b + k * 0.02, 0, 0.5); c.beginPath(); c.arc(X, Y, R * 0.72, 0, TAU); c.fill(); c.strokeStyle = ink(b * 1.3, 0, 0.56); c.lineWidth = 1.2; c.beginPath(); c.arc(x + Math.cos(a) * R * 0.3, y + Math.sin(a) * R * 0.3, R * 0.75, a - 0.7, a + 0.7); c.stroke(); } } },
 };
+/** A cloud of small flowers with a few leaves showing between them. */
+function blossom(c: C2, S: number, r: Rng, n: number, r0: number, r1: number, leaves: number) {
+  tuft(c, S, r, { n: leaves, len: 0.17, wid: 0.3, hue: 0.5, fill: 0.9 });
+  for (let i = 0; i < n; i++) { const q = i / n, a = r.range(0, TAU), d = Math.pow(r.next(), 0.6) * S * (0.44 - q * 0.06), R = S * r.range(r0, r1); flower(c, S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, R, 5, r.range(0, TAU), 0.34 + q * 0.2 - Math.sin(a) * 0.03 + r.range(-0.03, 0.03), 0.64, 0.17); }
+}
 /** A big heart-shaped leaf with its stalk at the left and its tip at the right; `split` cuts the slits of a monstera. */
 function heart(c: C2, S: number, r: Rng, split: boolean) {
   const P = (x: number, y: number): [number, number] => [x * S, y * S];

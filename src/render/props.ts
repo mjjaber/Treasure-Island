@@ -14,11 +14,11 @@ interface Spec {
   /** flat pictures for the far view, taken from this many sides */ far?: number; bend?: number; bias?: number; trans?: number; /** gives way to the player */ soft?: boolean; /** casts a shadow: with its simple or its full model */ cast?: 'lo' | 'hi';
 }
 const SPEC: Record<PropType, Spec> = {
-  palm: { near: 50, end: 150, far: 2, bend: 2.2, bias: 0.25, trans: 0.75, cast: 'hi' }, palmB: { near: 50, end: 150, far: 2, bend: 2.2, bias: 0.25, trans: 0.75, cast: 'hi' },
-  tree: { near: 46, end: 140, far: 2, bias: 0.7, cast: 'lo' }, treeB: { near: 56, end: 170, far: 2, bend: 0.55, bias: 0.9, cast: 'lo' }, bloom: { near: 46, end: 140, far: 2, bias: 0.6, trans: 0.75, cast: 'lo' }, pine: { near: 46, end: 140, far: 2, bias: 0.5, trans: 0.45, cast: 'lo' }, cypress: { near: 44, end: 140, far: 1, bend: 0.8, bias: 0.55, trans: 0.4, cast: 'lo' },
+  palm: { near: 42, end: 122, far: 2, bend: 2.2, bias: 0.25, trans: 0.75, cast: 'lo' }, palmB: { near: 42, end: 122, far: 2, bend: 2.2, bias: 0.25, trans: 0.75, cast: 'lo' },
+  tree: { near: 38, end: 122, far: 2, bias: 0.7, cast: 'lo' }, treeB: { near: 46, end: 122, far: 2, bend: 0.55, bias: 0.9, cast: 'lo' }, bloom: { near: 38, end: 122, far: 2, bias: 0.6, trans: 0.75, cast: 'lo' }, pine: { near: 38, end: 122, far: 2, bias: 0.5, trans: 0.45, cast: 'lo' }, cypress: { near: 38, end: 122, far: 1, bend: 0.8, bias: 0.55, trans: 0.4, cast: 'lo' },
   bush: { near: 24, end: 105, far: 1, bias: 0.28, soft: true, cast: 'lo' }, bushF: { near: 24, end: 105, far: 1, bias: 0.28, soft: true, cast: 'lo' }, fern: { near: 20, end: 64, bias: 0.12, trans: 0.8, soft: true, cast: 'lo' }, banana: { near: 30, end: 110, bias: 0.15, trans: 0.95, soft: true, cast: 'lo', bend: 2 }, monst: { near: 22, end: 74, bias: 0.12, trans: 0.7, soft: true, cast: 'lo' }, creeper: { near: 30, end: 150, bias: 0.25, soft: true },
   log: { near: 24, end: 95, cast: 'lo' }, drift: { near: 24, end: 95, cast: 'lo' }, mush: { near: 0, end: 30 }, shells: { near: 0, end: 30 }, stump: { near: 0, end: 80, cast: 'hi' }, crate: { near: 0, end: 130, cast: 'hi' }, barrel: { near: 0, end: 130, cast: 'hi' }, post: { near: 0, end: 130, cast: 'hi' },
-  rockS: { rock: true, near: 0, end: 75, cast: 'hi' }, rockM: { rock: true, near: 34, end: 260, cast: 'lo' }, rockL: { rock: true, near: 48, end: 620, cast: 'lo' }, pebble: { rock: true, near: 0, end: 34 },
+  rockS: { rock: true, near: 0, end: 75, cast: 'hi' }, rockM: { rock: true, near: 24, end: 260, cast: 'lo' }, rockL: { rock: true, near: 36, end: 620, cast: 'lo' }, pebble: { rock: true, near: 0, end: 34 },
 };
 const TYPES = Object.keys(SPEC) as PropType[];
 /** Tint of the greenery on each kind of island. */
@@ -68,7 +68,7 @@ export class PropsView {
       const s = SPEC[t], near = look.hi ? s.near * k : 0, end = Math.min(s.end * (look.hi ? Math.max(0.72, k) : 0.5), this.maxD * 1.2), set = (b: Batch, x: number, y: number, z: number, w: number) => { b.band.set(x, y, z, w); b.lo = Math.max(0, x); b.hi = w; };
       if (near) set(this.make(t, false, false), -2, -1, near * 0.84, near); set(this.make(t, !!s.near, false), near ? near * 0.84 : -2, near || -1, end * 0.86, end); if (s.cast && this.shR) set(this.make(t, s.cast === 'lo' && !!s.near, true), -2, -1, end * 0.86, end);
     }
-    const e = 140 * (look.hi ? Math.max(0.72, k) : 0.5), last = Math.max(700, this.maxD * 1.9); this.farBand.set(e * 0.86, e, last * 0.9, last); for (const m of this.far.values()) m.userData.reach = last; this.grass.setup(this.density, look.hi, k);
+    const e = 122 * (look.hi ? Math.max(0.72, k) : 0.5), last = Math.max(700, this.maxD * 1.9); this.farBand.set(e * 0.86, e, last * 0.9, last); for (const m of this.far.values()) m.userData.reach = last; this.grass.setup(this.density, look.hi, k);
   }
   private tints(p: Prop, isl: Island): [number, number] {
     const k = p.tint, h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233)) * 43758.5453 % 1, odd = isl.def.seed % 2, g = GREEN[isl.type === 'bloom' ? (odd ? 'bloomB' : 'bloomA') : isl.type], rock = SPEC[p.t].rock;
@@ -93,7 +93,7 @@ export class PropsView {
       const src = this.model(t, !look.hi), g = new THREE.InstancedBufferGeometry(); for (const k in src.attributes) if (k !== 'iA' && k !== 'iB') g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); const yaw = (v * TAU) / 4 + 0.4, w = pack(1, 1, 1); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array([yaw, 0, w, w]), 4)); g.instanceCount = 1;
       const P = src.attributes.position.array, O = src.attributes.off.array; let x0 = 9, x1 = -9, y1 = 0; for (let i = 0, j = 0; i < P.length; i += 3, j += 4) { const x = (P[i] + O[j]) * Math.cos(yaw) + (P[i + 2] + O[j + 2]) * Math.sin(yaw), y = P[i + 1] + O[j + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } const W = Math.max(x1 - x0, y1 + 0.3) * 1.02, cx = (x0 + x1) / 2;
       FU.uFarX.value[tile].set(W, -0.3, SPEC[t].bend ?? 1, cx); cam.left = -W / 2; cam.right = W / 2; cam.top = W / 2; cam.bottom = -W / 2; cam.position.set(cx, W / 2 - 0.3, 100); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; sc.add(m);
-      for (const k of [0, 1]) { const q = rt[k]; mat.uniforms.uBk.value = k; mat.uniformsNeedUpdate = true; q.viewport.set((tile % 4) * T, Math.floor(tile / 4) * T, T, T); q.scissor.copy(q.viewport); q.scissorTest = true; q.texture.generateMipmaps = t === list[list.length - 1] && v === SPEC[t].far! - 1; if (k) r.setClearColor(0x8080c0, 0); else r.setClearColor(t === 'bloom' ? 0xa0a0a0 : 0x54803c, 0); r.setRenderTarget(q); r.render(sc, cam); }
+      for (const k of [0, 1]) { const q = rt[k]; mat.uniforms.uBk.value = k; mat.uniformsNeedUpdate = true; q.viewport.set((tile % 4) * T, Math.floor(tile / 4) * T, T, T); q.scissor.copy(q.viewport); q.scissorTest = true; q.texture.generateMipmaps = t === list[list.length - 1] && v === SPEC[t].far! - 1; r.setClearColor(0, 0); r.setRenderTarget(q); r.render(sc, cam); }
       sc.remove(m);
     }
     FU.uFarA.value = rt[0].texture; FU.uFarN.value = rt[1].texture; r.autoClear = ac; r.setClearColor(cc, ca); r.setRenderTarget(old); mat.dispose();
@@ -103,14 +103,14 @@ export class PropsView {
     const key = `${look.hi}${this.lodD}${this.density}${this.maxD}`; if (key !== this.tier) { this.tier = key; this.setup(); this.lx = 1e9; }
     const t = G.uFogP.value.w, dt = Math.min(0.1, Math.max(0, t - this.lt)), wind = G.uWind.value, under = y < 0; this.lt = t; FU.uGust.value.x += wind.x * dt * 0.0042 * (4.5 + wind.y * 5); FU.uGust.value.y += wind.z * dt * 0.0042 * (4.5 + wind.y * 5);
     const asp = innerWidth / innerHeight, half = Math.atan(Math.tan(Math.min(2.6, fov / asp) / 2) * asp), zoom = Math.max(1, 0.7 / Math.tan(Math.min(1.5, fov / asp / 2))); FU.uZoom.value = 1 / zoom;
-    this.grass.update(x, z, yaw, half, under); this.air.update(x, z, dt, this.density);
+    this.grass.update(x, z, yaw, half, under); this.air.update(x, z, dt, this.density, under);
     for (const isl of islands) { const d = Math.hypot(isl.x - x, isl.z - z), on = !under && d < this.farBand.w + isl.half && d + isl.half > this.farBand.x; if (on) this.farOf(isl).visible = true; else { const m = this.far.get(isl); if (m) m.visible = false; } }
     let dy = Math.abs(yaw - this.lyaw) % TAU; if (dy > Math.PI) dy = TAU - dy; if (Math.hypot(x - this.lx, z - this.lz) < 2.5 && dy < 0.1 && Math.abs(half - this.lfov) < 0.05) return; this.lx = x; this.lz = z; this.lyaw = yaw; this.lfov = half;
     // a cone a little wider than the view, its point pulled back so that big things at its edge are kept
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(Math.min(3.1, half + 0.14)), back = 9 / Math.max(0.35, Math.sin(Math.min(1.57, half))), sx = x + fx * this.shR * 0.55, sz = z + fz * this.shR * 0.55, sr = this.shR * 1.5 + 6; for (const b of this.batches) b.n = 0;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(Math.min(3.1, half + 0.14)), back = 9 / Math.max(0.35, Math.sin(Math.min(1.57, half))), sx = x + fx * this.shR * 0.55, sz = z + fz * this.shR * 0.55, S = G.uSunDir.value, sl = Math.hypot(S.x, S.z) || 1, rx = S.z / sl, rz = -S.x / sl, sh = this.shR, sy = Math.max(0.15, S.y); for (const b of this.batches) b.n = 0;
     for (const isl of islands) {
       if (Math.max(Math.abs(isl.x - x), Math.abs(isl.z - z)) > isl.half + (under ? 90 : this.maxD * 1.2) * zoom) continue;
-      for (const [type, p] of this.patch(isl)) for (const b of this.by.get(type)!) { const lo = b.lo * zoom - 4, hi = (under ? Math.min(90, b.hi) : b.hi) * zoom + 4; for (let i = 0; i < p.n; i++) { const px = p.a[i * 4] - x, pz = p.a[i * 4 + 2] - z, d = Math.sqrt(px * px + pz * pz); if (d > hi || d < lo) continue; if (b.shadow) { const u = p.a[i * 4] - sx, v = p.a[i * 4 + 2] - sz; if (u * u + v * v > sr * sr) continue; } else if (d > 12) { const u = px + fx * back, v = pz + fz * back; if (u * fx + v * fz < Math.sqrt(u * u + v * v) * cone) continue; } if (!under && p.a[i * 4 + 1] < -4 && d > 60) continue; b.add(p, i); } }
+      for (const [type, p] of this.patch(isl)) for (const b of this.by.get(type)!) { const lo = b.lo * zoom - 4, hi = (under ? Math.min(90, b.hi) : b.hi) * zoom + 4; for (let i = 0; i < p.n; i++) { const px = p.a[i * 4] - x, pz = p.a[i * 4 + 2] - z, d = Math.sqrt(px * px + pz * pz); if (d > hi || d < lo) continue; if (b.shadow) { const u = p.a[i * 4] - sx, v = p.a[i * 4 + 2] - sz; if (Math.abs(u * rx + v * rz) > sh + 5 || Math.abs(u * rz - v * rx) * sy > sh + 9) continue; } else if (d > 12) { const u = px + fx * back, v = pz + fz * back; if (u * fx + v * fz < Math.sqrt(u * u + v * v) * cone) continue; } if (!under && p.a[i * 4 + 1] < -4 && d > 60) continue; b.add(p, i); } }
     }
     for (const b of this.batches) b.flush();
   }

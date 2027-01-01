@@ -287,19 +287,19 @@ const TERRAIN_FRAG = /* glsl */ `
   vec3 micro=vec3(nf.b-.5,0.,nf.a-.5);
   { // sand: rippled in places, smooth in others
     vec4 s=surfTex(1.,xz,dx,dy); float rip=smoothstep(.44,.6,mac+(mid-.5)*.35); vec2 q=mat2(.8,.6,-.6,.8)*xz; float grain=texture2D(uNoise,q*1.9).g;
-    alb=vLow.rgb*(mix(1.,s.r*2.15,.25+.6*rip))*(.87+.26*grain)*(.92+.16*mac); g=(s.ba-.5)*2.*(.2+.65*rip); h=mix(grain,s.g,rip); ao=.86+.16*h;
+    alb=vLow.rgb*mix(1.,.25+s.r*1.7,.35+.65*rip)*(.8+.4*grain)*(.8+.4*mac)*mix(vec3(.94,.96,1.04),vec3(1.05,1.,.9),mid); alb*=1.-.35*step(.66,texture2D(uNoise,q*3.7).g); g=(s.ba-.5)*2.*(.3+.9*rip)+(vec2(grain,fin)-.5)*.35; h=mix(grain,s.g,rip); ao=.72+.34*h;
     // a broken line of shell grit and dry weed where the last high tide stopped
     float ty=vW.y-.82-(mid-.5)*.5; float tide=smoothstep(.16,.0,abs(ty))*land; if(tide>.01&&wg<.9){ vec4 k=texture2D(uTurf,xz*.71); alb=mix(alb,mix(vec3(.16,.1,.05),vec3(.75,.6,.45),step(.62,k.b)),tide*step(.45,k.b)*step(.52,fin)*.75); } }
   if(wd>.01){ vec4 s=surfTex(5.,xz,dx,dy); vec3 c=vLow.rgb*vec3(.66,.5,.37)*(.5+s.r*1.25)*(.85+.3*mid); alb=mix(alb,c,wd); g=mix(g,(s.ba-.5)*2.,wd); ao=mix(ao,.72+.32*s.g,wd); h=mix(h,s.g,wd); }
   if(wg>.01){
     vec4 T=texture2D(uTurf,xz*.36),T2=texture2D(uTurf,(mat2(.6,.8,-.8,.6)*xz)*.13); float near=smoothstep(34.,5.,away);
     // short grass: two sizes of the same picture so that it never repeats, drier and mossier patches
-    float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.24,1.07,.62),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
+    float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.14,1.03,.74),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
     c=mix(c,vC.rgb*vec3(.8,.98,.55)*(.35+1.35*T.a),smoothstep(.56,.68,mid*.6+mac*.45)*.7); c*=1.-.2*near;
     if(wl>.01){ // leaves (or petals) on dark soil
-      float id=T.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.2,.15,.11)+vC.rgb*.16,lc=mix(vec3(.2,.09,.03),vec3(.5,.27,.07),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
+      vec4 F=texture2D(uTurf,xz*.53+.2); float id=F.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.34,.26,.19)+vC.rgb*.2,lc=mix(vec3(.24,.12,.05),vec3(.5,.3,.1),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
       if(vLow.a>.02) lc=mix(lc,mix(vec3(.95,.34,.08),vec3(.92,.42,.62),vRock.a)*(.75+.5*id),clamp(vLow.a*1.4,0.,1.)*step(.42,id));
-      vec3 l=mix(soil*(.6+.9*T2.r),lc*(.4+1.35*T.g),leaf*mix(.6,.95,near)); c=mix(c,l,wl*.86*smoothstep(.22,.4,.25+wl*.5+(T2.g-.4)*.8)); }
+      vec3 l=mix(soil*(.6+.9*T2.r),lc*(.4+1.35*F.g),leaf*mix(.5,.86,near)); c=mix(c,l,wl*.86*smoothstep(.22,.4,.25+wl*.5+(T2.g-.4)*.8)); }
     float k=smoothstep(.0,.5,wg*1.4-.4+(tb-.35)*.6+wg*.5); alb=mix(alb,c,k); g*=1.-k; ao=mix(ao,.74+.5*tb*.9,k); h=mix(h,tb,k); }
   n=normalize(gn+vec3(g.x,0.,g.y)*.5+micro*(.5*wg+.18));
   if(wr>.02){
@@ -313,7 +313,8 @@ const TERRAIN_FRAG = /* glsl */ `
     c*=1.-.3*side*smoothstep(.5,.68,texture2D(uNoise,vec2((xz.x+xz.y)*.11,vW.y*.011)).g); // rain streaks
     c*=(.22+s.r*1.75)*(.84+.32*fin); vec3 rn=normalize(gn+pn*.85+vec3(0.,(b1-b0)*5.*side,0.)+micro*.35); float rao=(.68+.38*s.g)*mix(1.,.8+.4*b2,side);
     // moss and small plants wherever a ledge looks up
-    float m=smoothstep(.34,.66,rn.y*.72+(mid-.5)*1.1+(fin-.5)*.8+.12*(s.g-.5))*smoothstep(1.2,2.8,vW.y)*(1.-vC.a); c=mix(c,vC.rgb*vec3(.82,.95,.66)*(.4+1.15*texture2D(uTurf,xz*.33+vW.y*.21).a),m*.85); rn=normalize(mix(rn,gn+micro*1.3,m*.7));
+    vec2 mu=(q.x>q.z?vW.zy:vW.xy)*(1.-step(.5,q.y))+xz*step(.5,q.y); { float cl=smoothstep(16.,4.,away); if(cl>.01){ vec4 d=surfTex(3.,mu*2.6+.3,dFdx(mu)*2.6,dFdy(mu)*2.6); c*=mix(1.,.45+d.r*1.15,cl*.75); rn=normalize(rn+(d.b-.5)*cl*vec3(.5,0.,.5)+vec3(0.,(d.a-.5)*cl*.7,0.)); } }
+    float m=smoothstep(.34,.66,rn.y*.72+(mid-.5)*1.1+(fin-.5)*.8+.12*(s.g-.5))*smoothstep(1.2,2.8,vW.y)*(1.-vC.a); c=mix(c,vC.rgb*vec3(.82,.95,.66)*(.4+1.15*texture2D(uTurf,mu*.42).a),m*.85); rn=normalize(mix(rn,gn+micro*1.3,m*.7));
     float k=smoothstep(.3,.66,wr+(s.g-.5)*.36+nz*.35*(1.-wr)); alb=mix(alb,c,k); n=normalize(mix(n,rn,k)); ao=mix(ao,rao,k); h=mix(h,s.g,k); gloss=.04*k*(1.-m); }
   if(vC.a>.004){ // lava under a dark moving crust
     vec2 q=xz*.045; float f=texture2D(uNoise,q+vec2(t*.004,t*.0025)).r,f2=texture2D(uNoise,q*2.3-vec2(t*.006,-t*.003)).r,b=texture2D(uNoise,q*.7-t*.002).g; float hot=max(f,f2*.7)*.9+smoothstep(.5,.72,b)*.9; alb*=1.-.8*vC.a; em=mix(vec3(.16,.012,.002),vec3(5.,1.5,.2),clamp(hot,0.,1.))*vC.a*vC.a*(.8+.3*uNight); }

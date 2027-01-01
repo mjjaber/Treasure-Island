@@ -22,7 +22,7 @@ vec2 bendAt(vec2 o,float h,float g,float k){ float t=uFogP.w,ph=o.x*.21+o.y*.27;
 `;
 const HEAD = /* glsl */ `
 attribute vec4 iA,iB,off,nrm,color; uniform vec4 uBand,uSp; uniform float uShrink;
-varying vec3 vW,vN,vTint; varying vec4 vC,vU;
+varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 #ifndef HI
 varying vec4 vF;
 #endif
@@ -51,7 +51,7 @@ void main(){
     // small plants make way for the player
     if(uSp.w>.5){ vec2 q=o.xz+p.xz-uCam.xz; float q1=length(q); p.xz+=q/max(q1,.05)*smoothstep(1.,.15,q1)*.35*min(1.,max(p.y,0.)*1.6)*smoothstep(3.,1.8,uCam.y-o.y); } }
   #endif
-  vTint=unpk(iB.w); vC=vec4(color.rgb*color.rgb*mix(unpk(iB.z),vec3(1.),plain),color.a); vW=o+p; vN=n; vU=vec4(uv,kd,p.y/max(s,.01));
+  vTint=unpk(iB.w); vC=vec4(color.rgb*color.rgb*mix(unpk(iB.z),vec3(1.),plain),color.a); vW=o+p; vE=(o-uCam)+p; vN=n; vU=vec4(uv,kd,p.y/max(s,.01));
   if(kn<0.) gl_Position=vec4(2.,2.,2.,1.); else gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
   #if !defined(HI) && !defined(SHADOW) && !defined(BAKE)
   vec3 l=lightAt(vW,normalize(n*vec3(1.,.9,1.))); if(leafy) l+=uSunCol*.12; vF=fogAt(vW); vF.rgb=sqrt(vF.rgb); vN=l;
@@ -64,23 +64,23 @@ vec3 leafLit(vec3 wp,vec3 n,vec3 alb,float bias,float trans){
   vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.78+.22,0.,1.); w*=.55+.45*w; vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.86;
   float back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.); vec3 l=amb+sun*w+vec3(uFlash)+lampsAt(wp,n);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.3;
-  return alb*l+alb*vec3(1.2,1.25,.5)*sun*trans*(back*.95+.2*clamp(.25-nl,0.,1.)); }
+  return alb*l+alb*vec3(1.12,1.1,.55)*sun*trans*(back*.95+.2*clamp(.25-nl,0.,1.)); }
 `;
 const PLANT_FRAG = LIGHT_GLSL + SHADE_GLSL + LEAFLIGHT + /* glsl */ `
 uniform sampler2D uLeaf; uniform float uLeafN; uniform vec4 uSp; uniform float uBk;
-varying vec3 vW,vN,vTint; varying vec4 vC,vU;
+varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 #ifndef HI
 varying vec4 vF;
 #endif
 void main(){
-  float kd=floor(vU.z+.5),a=1.,flo=0.; vec3 alb=vC.rgb; bool leafy=kd>15.5&&kd<17.5; vec3 X=dFdx(vW),Y=dFdy(vW);
+  float kd=floor(vU.z+.5),a=1.,flo=0.; vec3 alb=vC.rgb; bool leafy=kd>15.5&&kd<17.5; vec3 X=dFdx(vE),Y=dFdy(vE);
   if(leafy){
     vec4 s=texture2D(uLeaf,vU.xy); a=s.a;
     #ifndef BAKE
     // keep leaves from thinning out in the small mip levels, and hide cards that are seen edge-on
     vec2 q=vU.xy*uLeafN,dx=dFdx(q),dy=dFdy(q); a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.24;
     #ifndef SHADOW
-    vec3 cn=cross(X,Y); a*=smoothstep(.04,.3,abs(dot(cn,uCam-vW))/max(length(cn)*distance(uCam,vW),1e-7)+.06);
+    if(kd<16.5){ vec3 cn=cross(X,Y); a*=smoothstep(.02,.2,abs(dot(cn,vE))/max(length(cn)*length(vE),1e-9)); }
     #endif
     #endif
     #if defined(SOFT) && !defined(SHADOW) && !defined(BAKE)
@@ -110,7 +110,7 @@ void main(){
   #endif
 }`;
 const ROCK_FRAG = LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
-varying vec3 vW,vN,vTint; varying vec4 vC,vU;
+varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 #ifndef HI
 varying vec4 vF;
 #endif
@@ -169,7 +169,8 @@ void main(){ vec4 s=texture2D(uFarA,vU); float a=s.a; vec2 q=vU*1024.,dx=dFdx(q)
   #else
   if(a<.42) discard; a=1.;
   #endif
-  vec4 b=texture2D(uFarN,vU); vec3 alb=s.rgb*s.rgb*mix(vTint,vFlo,b.a); b.xyz=b.xyz*2.-1.;
+  vec4 b=texture2D(uFarN,vU); float k=1./max(s.a,.04); s.rgb*=k; b*=k; // empty texels are black: undo their share
+  vec3 alb=s.rgb*s.rgb*mix(vTint,vFlo,clamp(b.a,0.,1.)); b.xyz=b.xyz*2.-1.;
   #ifdef HI
   vec3 n=normalize(vR*b.x+vec3(0.,b.y,0.)+vZ*b.z); vec3 c=leafLit(vW,n,alb,6.,.5); gl_FragColor=vec4(outc(veil(c,vW)),a);
   #else
@@ -207,14 +208,14 @@ void main(){
   p.xz+=sd*blade.x*(.0125+.011*H)*(1.-h*h*.72)*(1.+d*.032)*step(.001,live); vW=b+p;
   vec3 n=normalize(gn*1.25+vec3(e.x,0.,e.y)*(.5*h)+vec3(sd.x,0.,sd.y)*blade.x*.22);
   // the same dry and lush patches as the ground shader
-  float mac=textureLod(uNoise,b.xz*.0131,0.).g,mid=textureLod(uNoise,b.xz*.083+.3,0.).g; vec3 base=unpk(iB.y); base*=mix(vec3(1.),vec3(1.24,1.07,.62),smoothstep(.46,.64,mac)*.55); base=mix(base,base*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.4);
-  vec3 tip=mix(base*vec3(1.5,1.42,1.05),base*vec3(1.95,1.6,.7),r*r); vec3 col=mix(base*.5,mix(base*1.02,tip,smoothstep(.35,1.,h)),smoothstep(-.05,.62,h)); col*=1.+.22*g*h+(r-.5)*.24; float ao=.5+.5*h;
+  float mac=textureLod(uNoise,b.xz*.0131,0.).g,mid=textureLod(uNoise,b.xz*.083+.3,0.).g; vec3 base=unpk(iB.y); base*=mix(vec3(1.),vec3(1.14,1.03,.74),smoothstep(.46,.64,mac)*.55); base=mix(base,base*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.4);
+  vec3 tip=mix(base*vec3(1.45,1.36,1.12),base*vec3(1.75,1.5,.95),r*r); vec3 col=mix(base*.5,mix(base*1.02,tip,smoothstep(.35,1.,h)),smoothstep(-.05,.62,h)); col*=1.+.22*g*h+(r-.5)*.24; float ao=.5+.5*h;
   #ifndef HI
   vec3 L=lightAt(vW,n); vA=sqrt(tone(col*L*(.7+.3*ao))); vS=vec3(0.); vF=fogAt(vW); vF.rgb=sqrt(vF.rgb);
   #else
   float sh=1.; if(uShP.y>.5){ vec3 s=(uShM*vec4(b+vec3(0.,.12,0.)+uSunDir*.12,1.)).xyz; vec2 j=abs(s.xy-.5)*2.; float f=smoothstep(1.,.82,max(j.x,j.y)); if(f>0.&&s.z<.999){ s.xy+=vec2(cos(r*40.),sin(r*40.))*uShP.z*1.8*r; sh=mix(1.,texture(uShadow,vec3(s.xy,s.z-.0012)),f); } }
   vec3 V=normalize(uCam-vW); float nl=dot(n,uSunDir),back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.);
-  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.32*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.2,1.25,.5)*back*h*.85+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
+  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.32*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
   #endif
   gl_Position=live<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,

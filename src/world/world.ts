@@ -22,16 +22,16 @@ export interface Building { kind: 'hut' | 'tavern' | 'dock' | 'stall' | 'fort' |
 
 export interface Palette { sand: number; sandWet: number; grass: number; grass2: number; rock: number; rock2: number; }
 const PAL: Record<string, Palette> = {
-  haven: { sand: 0xf0d6a0, sandWet: 0xc9a673, grass: 0x8fb84e, grass2: 0x5f9a4a, rock: 0x9a8a80, rock2: 0x6f6468 },
-  jungle: { sand: 0xf5deac, sandWet: 0xcfae7c, grass: 0x6fae48, grass2: 0x3a8448, rock: 0x8d8078, rock2: 0x5f585e },
-  atoll: { sand: 0xfbe6c4, sandWet: 0xdcbc90, grass: 0xa6c65a, grass2: 0x74a84e, rock: 0xb8a596, rock2: 0x8c7a78 },
-  spires: { sand: 0xd9c2a4, sandWet: 0xa98d74, grass: 0x8c9f5a, grass2: 0x66804e, rock: 0x77708a, rock2: 0x4c4862 },
-  mesa: { sand: 0xf2c992, sandWet: 0xc4966a, grass: 0xc0b050, grass2: 0x8f9a48, rock: 0xcd7a52, rock2: 0x94483e },
-  volcano: { sand: 0x6a6068, sandWet: 0x443e48, grass: 0x6c8c48, grass2: 0x476a42, rock: 0x554a54, rock2: 0x342e3a },
+  haven: { sand: 0xe2c48f, sandWet: 0xb99668, grass: 0x8fae56, grass2: 0x629350, rock: 0x9a8a80, rock2: 0x6f6468 },
+  jungle: { sand: 0xe6cb98, sandWet: 0xbd9c6e, grass: 0x78a552, grass2: 0x46804e, rock: 0x8d8078, rock2: 0x5f585e },
+  atoll: { sand: 0xeed9b6, sandWet: 0xcbab82, grass: 0xa1b962, grass2: 0x74a056, rock: 0xb8a596, rock2: 0x8c7a78 },
+  spires: { sand: 0xd9c2a4, sandWet: 0xa98d74, grass: 0x879a5e, grass2: 0x5f7c54, rock: 0x77708a, rock2: 0x4c4862 },
+  mesa: { sand: 0xe3b884, sandWet: 0xc4966a, grass: 0xb3ab5c, grass2: 0x86924e, rock: 0xbf8a6a, rock2: 0x8e5c50 },
+  volcano: { sand: 0x736870, sandWet: 0x443e48, grass: 0x6c8c48, grass2: 0x476a42, rock: 0x554a54, rock2: 0x342e3a },
   fort: { sand: 0xd6c09c, sandWet: 0xa58a6a, grass: 0x7d9a52, grass2: 0x5a7c48, rock: 0x7f7c80, rock2: 0x56545e },
-  bar: { sand: 0xfbe6bc, sandWet: 0xd8b98a, grass: 0x9cc25a, grass2: 0x78aa50, rock: 0xa89a8c, rock2: 0x7c7070 },
-  bloomA: { sand: 0xf7dcc4, sandWet: 0xcfa48e, grass: 0x7aa86a, grass2: 0x4f8468, rock: 0x8c7c92, rock2: 0x5f5470 },
-  bloomB: { sand: 0xf3d79c, sandWet: 0xc8a068, grass: 0xd7a840, grass2: 0xb0803a, rock: 0x94806e, rock2: 0x665650 },
+  bar: { sand: 0xeed7ac, sandWet: 0xc8a97c, grass: 0x9ab662, grass2: 0x78aa50, rock: 0xa89a8c, rock2: 0x7c7070 },
+  bloomA: { sand: 0xe9ccb4, sandWet: 0xbf9682, grass: 0x7aa86a, grass2: 0x4f8468, rock: 0x8c7c92, rock2: 0x5f5470 },
+  bloomB: { sand: 0xe5c68e, sandWet: 0xba945f, grass: 0xd7a840, grass2: 0xb0803a, rock: 0x94806e, rock2: 0x665650 },
 };
 
 const TREES = new Set<PropType>(['tree', 'treeB', 'bloom', 'pine', 'cypress', 'palm', 'palmB']);
@@ -145,6 +145,9 @@ export class Island {
         h = lerp(h, lerp(9, 1.6, smooth(24, r * 0.78, d0)), ramp * smooth(r * 0.9, r * 0.7, d0));
       }
     }
+    // ledges: hillsides step up in beds of rock here and there, with plain slopes between them to walk up
+    const ledge = { jungle: 0.75, mesa: 0.8, bloom: 0.6, haven: 0.6, volcano: 0.35, atoll: 0, bar: 0, spires: 0, fort: 0 }[def.type];
+    if (ledge && h > 3.5) { const st = 5.5, q = (h + (N(0.03, 2, 33) - 0.5) * 5) / st, f = q - Math.floor(q); h += (smooth(0.3, 0.8, f) - f) * st * ledge * smooth(0.44, 0.58, N(0.019, 2, 21)) * smooth(3.5, 7, h); }
     h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h);
     const k = smooth(this.half - 2, this.half - 26, d0);
     return lerp(bed, Math.max(h, bed), k);

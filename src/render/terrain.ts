@@ -61,7 +61,7 @@ export class TerrainView {
     const di = Math.max(Math.abs(this.isl.x - cx), Math.abs(this.isl.z - cz)) - this.isl.half, isFar = di > near * 2.7; G.uTerr.value = near;
     if (di < near * 2.7 + 190) { if (!this.todo) this.plan(cx, cz); if (this.todo!.length) this.buildOne(); if (!isFar) while (this.todo!.length) this.buildOne(); }
     this.far.visible = isFar && !under; this.near.visible = !isFar; if (isFar) return;
-    for (const c of this.chunks) { const d = Math.hypot(Math.max(c.x0 - cx, 0, cx - c.x0 - SIZE), Math.max(c.z0 - cz, 0, cz - c.z0 - SIZE)), l = d < near * STEP[0] ? 0 : d < near * STEP[1] ? 1 : 2; if (l !== c.lod) { c.lod = l; c.mesh.geometry = c.lods[l]; } c.mesh.visible = under ? d < 190 : c.max > -7.5; c.mesh.castShadow = d < 80; }
+    for (const c of this.chunks) { const d = Math.hypot(Math.max(c.x0 - cx, 0, cx - c.x0 - SIZE), Math.max(c.z0 - cz, 0, cz - c.z0 - SIZE)), l = d < near * STEP[0] ? 0 : d < near * STEP[1] ? 1 : 2; if (l !== c.lod) { c.lod = l; c.mesh.geometry = c.lods[l]; } c.mesh.visible = under ? d < 190 : c.max > -7.5; if (!(c.mesh.castShadow = d < 80)) c.mesh.layers.disable(1); } // layer 1 is what the shadow pass draws
   }
   dispose() { for (const c of this.chunks) for (const l of c.lods) l.dispose(); }
 }
