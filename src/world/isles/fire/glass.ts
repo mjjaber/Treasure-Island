@@ -27,7 +27,7 @@ export const TALL: { x: number; z: number; h: number; w: number; lx: number; lz:
   { x: -50, z: 27, h: 25, w: 3.2, lx: -7, lz: 5, c: 0x5cc8d0, c2: 0xd8fbff }, { x: 30, z: 66, h: 20, w: 2.7, lx: 5, lz: 6, c: 0x9a78e4, c2: 0xecdcff }, { x: -4, z: -58, h: 22, w: 2.9, lx: -2, lz: -6, c: 0x62d2b4, c2: 0xdafff0 }, { x: -12, z: 66, h: 13, w: 2.0, lx: -3, lz: 4, c: 0x6ab8e8, c2: 0xdcf4ff },
 ];
 /** The fallen needle: from its broken foot up to the shoulder of the egg, with steps cut into it [x, z, height]. */
-export const NEEDLE: [P3, P3] = [[33, 12, 4.6], [9.5, -7.5, 24.2]]; export const CUTS = 56;
+export const NEEDLE: [P3, P3] = [[33, 12, 4.6], [9.5, -7.5, 24.2]]; export const CUTS = 56; /** Steps before and after the needle proper: from the grass, and over the gap to the rim. */ export const MORE = [3, 2];
 /** Trees of frozen lightning [x, z, height]. */
 export const WOOD: P3[] = [[-55, -8, 12.5], [-48, -14, 9], [-60, -16, 8], [-51, 0, 6.8], [-63, -3, 9.8], [-43, -5, 5.4], [-56, -23, 6.2], [-66, -12, 5], [-46, -23, 4.2]];
 /** The choir: crystals that sing, from the smallest to the tallest [x, z, height]. They do not stand in order. */
@@ -77,7 +77,7 @@ function build(i: Island, t: Tools) {
   // the heart: a door of crystal in the back wall, and what it keeps
   { const [x, z] = W(HEART[0], HEART[1] + 1.2); t.secret('moonpearl', x, z, EGG.floor); t.keep(x, z, 2); }
   // ── the fallen needle and the rim ──
-  for (let k = 0; k < CUTS; k++) { const u = (k + 0.5) / CUTS, [a, b] = NEEDLE, [x, z] = W(mix(a[0], b[0], u), mix(a[1], b[1], u)), y = mix(a[2], b[2], (k + 1) / CUTS); t.solid(box(x, z, y - 1.6, y, 1.5, 0.34, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])))); } for (let k = 0; k < 7; k++) t.keep(i.x + mix(NEEDLE[0][0], NEEDLE[1][0], k / 6), i.z + mix(NEEDLE[0][1], NEEDLE[1][1], k / 6), 3.4);
+  for (let k = -MORE[0]; k < CUTS + MORE[1]; k++) { const u = (k + 0.5) / CUTS, [a, b] = NEEDLE, [x, z] = W(mix(a[0], b[0], u), mix(a[1], b[1], u)), y = Math.min(b[2] + 0.3, mix(a[2], b[2], (k + 1) / CUTS)); t.solid(box(x, z, y - 1.6, y, 1.5, 0.34, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])))); } for (let k = 0; k < 7; k++) t.keep(i.x + mix(NEEDLE[0][0], NEEDLE[1][0], k / 6), i.z + mix(NEEDLE[0][1], NEEDLE[1][1], k / 6), 3.4);
   { const [x, z] = W(EGG.x + 6.4, EGG.z + 4.4); t.sight('rim', 'The Rim of the Egg', 'From up here one sees the whole quarrel between sand and sky. Then one jumps in.', x, z, 4.5, 24.5); t.trail([40, 22], [36, 16], [34, 13]); }
 
   // ── the old eye and its mirrors ──

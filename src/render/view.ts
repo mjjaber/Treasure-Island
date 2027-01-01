@@ -1,6 +1,6 @@
 import { Isles } from './isles';
 import { DeepsView } from './deeps';
-import { Merfolk } from './merfolk';
+import { Merfolk, merStranger } from './merfolk';
 import { SoupView } from './soup';
 import { TaleView } from './tale';
 import { Spray } from './spray';
@@ -30,7 +30,7 @@ import { luckOf } from './ship/luck';
 import { EMBLEMS, GHOST, HULLS, Paint, PROWS, SAILS, ShipModel } from './shipModel';
 import { shipLook } from '../sim/door';
 import { Wrecks } from './people/wreck';
-import { Character } from './character';
+import { Character, strangers } from './character';
 import { Townsfolk } from './folk';
 import { crabMesh, krakenMesh, sharkGeo, swimmer, Tentacle } from './creatures';
 import { itemGeo, LOOT } from './items';
@@ -61,7 +61,7 @@ export class View {
   async init(canvas: HTMLCanvasElement, tier: number, progress: (p: number, s: string) => void, max = tier) {
     const wait = () => new Promise((r) => setTimeout(r, 0)); progress(0.05, 'Charting the sea'); await wait(); this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.info.autoReset = true; this.r.setClearColor(0x1b3550);
     await wait(); buildWorld(); progress(0.35, 'Painting islands'); await wait(); initTextures(); if (!Pipeline.ok(this.r)) tier = 0; this.pipe = new Pipeline(this.r); setLook(lookOf(tier)); initMaterials(); const T = TIERS[tier]; this.ocean = new Ocean(T.front, T.rows); this.sky = new Sky(); this.props = new PropsView(); this.weather = new Weather(); this.reef = new Reef(); this.sealife = new SeaLife(); this.life = new Life(); this.isles = new Isles(); this.scenery = [this.reef, this.sealife, this.life, new Town(tier), new Spots(this.tackle), this.tackle, this.pals, this.isles, (this.deeps = new DeepsView()), (this.tale = new TaleView()), (this.soup = new SoupView()), new Spray(), (this.folk = new Townsfolk())]; for (let k = 0; k < islands.length; k++) { const i = islands[k], t = new TerrainView(i); this.terr.push(t); this.scene.add(t.group); if (k % 3 === 0) { progress(0.35 + (k / islands.length) * 0.5, 'Painting islands'); await wait(); } } this.dives = diveSites(); this.dives.forEach((m) => this.scene.add(m));
-    this.scene.add(this.ocean.mesh, this.sky.group, this.props.group, this.weather.group, ...this.scenery.map((q) => q.group), this.parts.mesh, this.glows.mesh, this.cam); this.makeBits(); this.gov = new Governor(tier, (t) => this.applyTier(t), () => { this.sized = false; }, max, (t) => this.ready(t)); this.ahead = new Ahead(this.r, this.scene, this.cam); this.rest = new Ahead(this.r, this.scene, this.cam); this.spare(); this.applyTier(tier); this.resize(); addEventListener('resize', () => this.resize()); progress(0.87, 'Sinking treasure'); await wait(); DeepsView.warm(tier); progress(0.9, 'Lighting lanterns'); await wait();
+    this.scene.add(this.ocean.mesh, this.sky.group, this.props.group, this.weather.group, ...this.scenery.map((q) => q.group), this.parts.mesh, this.glows.mesh, this.cam); this.makeBits(); strangers(); merStranger(); this.gov = new Governor(tier, (t) => this.applyTier(t), () => { this.sized = false; }, max, (t) => this.ready(t)); this.ahead = new Ahead(this.r, this.scene, this.cam); this.rest = new Ahead(this.r, this.scene, this.cam); this.spare(); this.applyTier(tier); this.resize(); addEventListener('resize', () => this.resize()); progress(0.87, 'Sinking treasure'); await wait(); DeepsView.warm(tier); progress(0.9, 'Lighting lanterns'); await wait();
   }
   private surfN = 0; /** a new sharpness empties the canvas, so it waits until just before something is drawn */ private sized = true; /** the next quality level, and what is built after the start */ private ahead!: Ahead; private rest!: Ahead; private caught = false;
   /** A raider that never sails: it keeps the shaders and the cloth of all raiders, breaches and floods from being thrown away with the last one and made again with the next. */

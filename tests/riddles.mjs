@@ -31,7 +31,7 @@ export const RIDDLES = {
     // three breaths, the moon pours a key, and it has to drink
     ['the key of the smiths', 1, steps(async (w) => { for (const n of [0, 1, 2]) await w.use('kettletablet', n); for (const n of [0, 1, 0]) await w.use('kettlebellows', n); await w.use('kettlesluice', 1); await w.wait(5); await w.use('kettlequench'); })]],
   Shatterglass: [
-    ['four mirrors', 0, steps(async (w, until) => { await w.use('glassread', 0); for (const [n, re] of [[0, /second mirror/], [1, /to the third/], [2, /last mirror catches/], [3, /heart opens/]]) { await w.use('glassturn', n); await until(w, 'glassturn', n, re); } })],
+    ['four mirrors', 0, steps(async (w, until) => { for (const k of ['open', 'm0', 'm1', 'm2', 'm3']) w.forget('Shatterglass/' + k); await w.use('glassread', 0); for (const [n, re] of [[0, /second mirror/], [1, /to the third/], [2, /last mirror catches/], [3, /heart opens/]]) { await w.use('glassturn', n); await until(w, 'glassturn', n, re); } })],
     // small ones first
     ['the glass choir', 1, steps(async (w) => { await w.use('glassread', 1); for (const n of [1, 3, 0, 5, 2, 4]) await w.use('glasssing', n); w.forget('Shatterglass/choir'); })]],
   'The Three Widows': [

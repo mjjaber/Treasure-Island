@@ -2,7 +2,7 @@
 
 Home of **Saltlight**, a co-op pirate adventure that runs in a browser, on phones first.
 
-Crew a ship with up to three friends, sail between islands, ride out storms with waves as tall as houses, dig up treasure, dive on wrecks and coral gardens, hold on to a dolphin's fin, fight sharks, raiders and the kraken, go fishing, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names, art and music are original; every model, texture and sound is made by the code when the game starts, so the whole download is about 400 KB.
+Crew a ship with up to three friends, sail between islands, ride out storms with waves as tall as houses, dig up treasure, dive on wrecks and coral gardens, hold on to a dolphin's fin, fight sharks, raiders and the kraken, go fishing, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names, art and music are original; nothing is a bought or downloaded asset: the sea, islands, ships, textures and sounds are made by the code when the game starts, and the people are sculpted by code in `tools/sculpt` and baked beforehand. The game starts after about 1.3 MB; the people follow while you play, about 6.5 MB in all, and after the first visit everything is kept on the device.
 
 ## Put it online
 

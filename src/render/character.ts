@@ -52,6 +52,10 @@ const sheet = (n: string) => { const p = baked(n); if (!p) return null; const U 
 let born = 0;
 const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), MX = new THREE.Matrix4(), MY = new THREE.Matrix4();
 
+/** The looks of strangers, worn by nobody: kept so that their shaders are made in the quiet start and not thrown away, or whoever turns up first would cost a stutter. */
+const lot = () => ({ value: new THREE.Color(1, 1, 1) }), mats4 = () => Array.from({ length: NB }, () => new THREE.Matrix4());
+export const strangers = () => [figureMat(mats4(), lot()), personMat(mats4(), lot(), newSkin()), personMat(mats4(), lot(), newSkin(), drowned({ uHeart: lot(), uWreck: { value: new THREE.Vector3() }, uPc: { value: PIECE } }))];
+
 export class Character {
   root = new THREE.Group(); mesh: THREE.Mesh; held: THREE.Mesh | null = null; readonly uTint = { value: new THREE.Color(1, 1, 1) };
   private fig: Figure; private key: string; private ghoul: boolean; private boss: boolean; private bones: THREE.Matrix4[]; private k: Solver; private heldK = ''; private trader: boolean; private sway = 1; private size = 1;

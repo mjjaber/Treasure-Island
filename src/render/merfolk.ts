@@ -8,6 +8,7 @@ import { MPose, MerRig } from './mer/rig';
 import * as V from './mer/moves';
 import { merJoints, recipeOf, Who, WHO } from './mer/people';
 import { merMat, newFlow } from './mer/surface';
+import { NMB } from './mer/bones';
 import { MB } from './mer/bones';
 import { drift } from './motion';
 import { clamp, damp, hyp, lerp, smooth, wrapPi } from '../core/math';
@@ -20,6 +21,9 @@ const ACTS: Record<MerAnim, { f: V.Move; /** seconds to get into it */ in: numbe
 // Bodies are put together once and shared (there is normally only one of each).
 const made = [0, 1, 2].map(() => new Map<string, THREE.BufferGeometry>()); let rest = 0;
 const A = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+
+/** As `strangers` in character.ts: the skin of the merfolk, worn by nobody. */
+export const merStranger = () => merMat(Array.from({ length: NMB }, () => new THREE.Matrix4()), { value: new THREE.Color(1, 1, 1) }, newSkin(), newFlow());
 
 /**
  * One of the Reefborn. The root is where the hips are (the middle of the body), nose towards -z, upright when it hovers.
