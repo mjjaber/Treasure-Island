@@ -128,7 +128,7 @@ void main(){
 
 /** Sky, clouds, sun, moon and stars, and the light they give to everything else. */
 export class Sky {
-  group = new THREE.Group(); dome: THREE.Mesh; stars: THREE.Points; aurora: THREE.Mesh; comet: THREE.Mesh; whale: THREE.Points; map = new CloudMap(); night = 0; sunUp = 1;
+  group = new THREE.Group(); dome: THREE.Mesh; stars: THREE.Points; aurora: THREE.Mesh; comet: THREE.Mesh; whale: THREE.Points; map = new CloudMap(); night = 0; sunUp = 1; /** how much northern light there is here, 0..1 */ lights = 0;
   private tier = 2; private last = { t: -1, day: 0, storm: 0, x: 0, z: 0 }; private drift = { x: 0, z: 0 }; private high = { x: 0, z: 0 }; private wet = 0;
   private mood = { cover: 1, lid: 0, light: G.uSunDir.value }; private at = { x: 0, z: 0, t: 0, dt: 0 };
   constructor() {
@@ -211,7 +211,7 @@ export class Sky {
     E4.makeRotationAxis(POLE, day * TAU); S.uSpin.value.setFromMatrix4(E4);
     const P = W0.rain > 0.35 ? 1.7 : 26, k = Math.floor(t / P), r = new Rng(k * 7919 + 13), born = P < 9 ? 0.05 : r.range(2, P - 3), life = r.range(0.7, 1.3), u = (t - k * P - born) / life; S.uMetA.value.w = 0;
     if (n > 0.6 && storm < 0.3 && u > 0 && u < 1 && r.chance(0.75)) { const a = r.range(0, TAU), e = r.range(0.35, 0.95); V.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); const s = r.chance(0.5) ? 1 : -1; W.set(-Math.sin(a) * s, -r.range(0.35, 0.8), Math.cos(a) * s).normalize(); V.addScaledVector(W, u * r.range(0.35, 0.6)).normalize(); W.addScaledVector(V, -W.dot(V)).normalize(); S.uMetA.value.set(V.x, V.y, V.z, Math.sin(u * Math.PI) * (n - 0.6) * 2.5); S.uMetB.value.set(W.x, W.y, W.z, 0.16 + 0.1 * u); }
-    const dark = smooth(0.82, 1, n) * (1 - storm), un = (o: THREE.Mesh | THREE.Points) => (o.material as THREE.ShaderMaterial).uniforms, a = W0.lights * dark * (0.72 + 0.28 * Math.sin(t * 0.021)); this.aurora.visible = a > 0.01 && !under; un(this.aurora).uAur.value = a; this.aurora.geometry.setDrawRange(0, this.aurora.geometry.index!.count * (this.tier === 0 ? 1 / 3 : a > 0.42 ? 1 : 0.5));
+    const dark = smooth(0.82, 1, n) * (1 - storm), un = (o: THREE.Mesh | THREE.Points) => (o.material as THREE.ShaderMaterial).uniforms, a = (this.lights = W0.lights * dark) * (0.72 + 0.28 * Math.sin(t * 0.021)); this.aurora.visible = a > 0.01 && !under; un(this.aurora).uAur.value = a; this.aurora.geometry.setDrawRange(0, this.aurora.geometry.index!.count * (this.tier === 0 ? 1 / 3 : a > 0.42 ? 1 : 0.5));
     S.uAurA.value.set(W0.a[0], W0.a[1], W0.a[2], 0); S.uAurB.value.set(W0.b[0], W0.b[1], W0.b[2], under ? 0 : a); if (a > 0.01) { G.uAmbSky.value.r += W0.a[0] * a * 0.05; G.uAmbSky.value.g += W0.a[1] * a * 0.05; G.uAmbSky.value.b += W0.a[2] * a * 0.05; }
     // a comet stands in the west for a whole night
     const cm = W0.comet * dark; this.comet.visible = cm > 0.01 && !under; const ca = 2.5 + (nightNo % 3) * 0.5 + day * 0.4; un(this.comet).uCom.value.set(Math.cos(ca) * 0.84, 0.44 + 0.08 * Math.sin(nightNo), Math.sin(ca) * 0.84, cm);

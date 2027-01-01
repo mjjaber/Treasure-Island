@@ -12,11 +12,12 @@ import { Input } from './core/input';
 import { Hud } from './ui/hud';
 import { View, Scene3 } from './render/view';
 import { sound } from './core/audio';
+import type { Mood } from './core/music';
 import { adrift, holdText, loose, paces } from './player/guide';
 import { save, store } from './core/save';
 import { clash, freshen, turned } from './core/fresh';
 import { clamp, damp, dampAngle, fx, fz, hyp, r2, r3, wrapPi, yawTo } from './core/math';
-import { ground, islandAt, islands, Npc } from './world/world';
+import { ground, Island, islandAt, islands, Npc } from './world/world';
 import { showerAt } from './render/sky';
 import { setStorm, stormAt, waveHeight } from './world/waves';
 import { followShip, offsets } from './sim/buoy';
@@ -122,7 +123,7 @@ export class Game implements Scene3 {
   carryOn(s: Sim) { this.sim = s; this.crest(); s.players.clear(); this.meId = 1; this.nextPid = 2; s.join(this.mkPlayer(1, save.name, 0, 0, 0, 0)); this.adopt(); this.begin(); setStorm(this.env); syncDoors(this.env); }
   shipName() { return `${save.name.split(' ')[0]}'s Lantern`; }
   steps = new Steps(this); undersea = new Undersea(this); explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this); tale = new Tale(this); private beasts = new Beasts(); log = new Logbook(this);
-  private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = !!save.set.third; this.powers.reset(); p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'calm'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); this.tale.begin(); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
+  private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = !!save.set.third; this.powers.reset(); p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'day'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); this.tale.begin(); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
   /** The voyage stays in the logbook, unless there is nothing left to go back to. */
   quit(msg = '', over = false) { if (over) this.log.clear(true); else this.log.write(); this.net.stop(); this.roster.clear(); this.audio.forEach((a) => a.remove()); this.audio.clear(); this.rejoin = 0; this.away = false; clearTimeout(this.joinT); this.stopTimer(); this.player.pal.letGo(); this.player.unstation(); this.player.angler.stop(); this.view.tackle.feed(new Map(), 0, null, false); this.showTitle(); this.menus.title(msg); if (!msg) void this.freshen(); }
   /** A game that has stayed open for days may be an old one. The quiet title is the place to fetch the new one. */
@@ -188,7 +189,7 @@ export class Game implements Scene3 {
     if (k === 'ram') { h.toast('It is coming straight at us. Hold on!'); sound.play('whalecall', m?.x, 0, m?.z, 1.4); } else if (k === 'dive') h.toast('It has gone down. Watch for the shadow.');
     else if (k === 'leap') { v.hunt.crash(x, z, t, v.parts, 0.8); sound.play('splash', x, 0, z, 2); sound.play('whalecall', x, 0, z, 1.6); boom(120, 0.6); this.hint('aloft'); } else if (k === 'fall') { v.hunt.crash(x, z, t, v.parts, 1.6); sound.play('whalefall', x, 0, z, 2); boom(160, 1.6); } else if (k === 'slap') { v.hunt.crash(x, z, t, v.parts, 1); sound.play('whalefall', x, 0, z, 1.3); boom(110, 1); }
     else if (k === 'yield') { h.banner('It lies still', 'A great gold eye looks up at the rail. It is for you to say.'); this.hint('mercy'); sound.play('whalecall', m?.x, 0, m?.z, 0.5); }
-    else if (k === 'dead') { h.banner('Hollowback is dead', 'The sea is very quiet. Gather what it carried.'); }
+    else if (k === 'dead') { sound.sting(); h.banner('Hollowback is dead', 'The sea is very quiet. Gather what it carried.'); }
     else if (k === 'free') { const first = !save.stats.mercy, gold = first ? 1500 : 500; save.stats.mercy = (save.stats.mercy ?? 0) + 1; save.gold += gold; save.stats.earned = (save.stats.earned ?? 0) + gold; store(); h.banner('You let it go', first ? 'It coughs up what it has swallowed, and it will know your sails again' : 'It knew you would'); h.toast(`The Tidekeepers heard of it: ${gold} gold`, 'gold'); sound.play('legend'); sound.play('whalecall', m?.x, 0, m?.z, 1.2); }
   }
   /** What to do next, worked out from the state of the world so it can never get stuck. */
@@ -205,10 +206,24 @@ export class Game implements Scene3 {
   }
   /** The voices of an island by day and by night. */
   private calls(name: string) { const m = ISLES[name]?.mood; return this.view.sky.night > 0.5 ? m?.callsNight ?? m?.calls : m?.calls; }
+  /** Which music fits what is going on. The biggest thing wins. */
+  private moment(c: { x: number; y: number; z: number }, me: ShipS | undefined, st: number, isl: Island | null): Mood {
+    const S = this.view.sky, near = (m: Mob, d: number) => hyp(m.x - c.x, m.z - c.z) < d;
+    if (this.finale > this.env.t) return 'finale';
+    for (const m of this.mobs) if (m.type === 'v' && FOES[m.v]?.boss && m.st !== 'sleep' && near(m, 120)) return m.v === 5 ? 'ghost' : 'boss';
+    if (this.mobs.some((m) => m.type === 'k' || m.type === 'm')) return 'boss';
+    if (this.mobs.some((m) => m.type === 'w' && m.st !== 'friend' && m.st !== 'bye' && m.st !== 'dead')) return 'whale';
+    const fight = this.mobs.some((m) => m.type === 't' || (m.type === 'd' && !m.space && near(m, 22)) || (m.type === 's' && m.st === 'rush') || (m.type === 'v' && m.st !== 'sleep' && near(m, 30))) || (!!me && this.ships.some((q) => q.team === 1 && !q.sink && hyp(q.x - me.x, q.z - me.z) < 190)); if (fight) return 'fight';
+    if (this.view.under) return 'below'; if (st > 0.55) return 'storm';
+    const d = this.env.day, land = isl && !this.player.space && hyp(c.x - isl.x, c.z - isl.z) < isl.r * 1.05;
+    if (S.night > 0.8 && S.lights > 0.45) return 'north'; if (land && isl.type === 'haven' && S.night > 0.35) return 'tavern'; if (S.night > 0.6) return 'night'; if (d > 0.19 && d < 0.31) return 'dawn'; if (d > 0.7 && d < 0.82) return 'dusk';
+    if (land) return isl.type === 'haven' ? 'haven' : 'isle'; return me && this.player.space === me.id && me.v > 4.5 ? 'sail' : 'day';
+  }
+  /** until when the last music of the story plays */ finale = -1;
   private soundStep(dt: number) {
     const c = this.view.cam.position; sound.listener(c.x, c.y, c.z, this.lookYaw); const s = this.ships.find((q) => q.id === this.player.space); const st = stormAt(c.x, c.z), isl = islandAt(c.x, c.z, 40); sound.update(dt, { under: this.view.under, speed: this.mode === 'title' ? 3 : s?.v ?? 0, wind: this.env.windF, storm: st, rain: showerAt(this.env.t), roof: this.view.inHold, aboard: !!s, shore: isl ? 1 - clamp(Math.abs(hyp(c.x - isl.x, c.z - isl.z) - isl.r * 0.85) / 55, 0, 1) : 0, night: this.view.sky.night, land: isl && !s && !this.view.under && hyp(c.x - isl.x, c.z - isl.z) < isl.r * 1.05 ? isl.type : '', depth: -c.y, whale: !!this.view.whale(), calls: isl && !this.view.under ? this.calls(isl.name) : undefined });
     this.undersea.update(dt); this.steps.update(); sound.beds(dt, this.view.under ? this.undersea.noises : isl?.noises ?? [], this.view.under, this.view.sky.night);
-    if (this.mode === 'title') { sound.mood = 'title'; return; } const me = this.myShip(); const fight = this.mobs.some((m) => m.type === 'k' || m.type === 't' || m.type === 'm' || (m.type === 'w' && m.st !== 'friend' && m.st !== 'bye' && m.st !== 'dead') || (m.type === 'd' && !m.space && hyp(m.x - c.x, m.z - c.z) < 22) || (m.type === 's' && m.st === 'rush') || (m.type === 'v' && m.st !== 'sleep' && hyp(m.x - c.x, m.z - c.z) < (FOES[m.v]?.boss ? 120 : 30))) || (!!me && this.ships.some((q) => q.team === 1 && !q.sink && hyp(q.x - me.x, q.z - me.z) < 190)); sound.mood = fight ? 'fight' : 'calm'; const band = [...this.players.values()].filter((q) => q.st[0] === 'j').sort((a, b) => a.id - b.id); band.forEach((q, i) => { this.view.at(q, this, V); sound.shanty(q.id, +band[0].st[1], this.env.t, V.x, V.y + 1, V.z, i); });
+    if (this.mode === 'title') { sound.mood = 'title'; return; } const me = this.myShip(); sound.mood = this.moment(c, me, st, isl); const band = [...this.players.values()].filter((q) => q.st[0] === 'j').sort((a, b) => a.id - b.id); band.forEach((q, i) => { this.view.at(q, this, V); sound.shanty(q.id, +band[0].st[1], this.env.t, V.x, V.y + 1, V.z, i); });
   }
 
   // ───────────── things that happen ─────────────
@@ -231,7 +246,7 @@ export class Game implements Scene3 {
       case 'folk': this.friends.on(e, mine); break; case 'tale': this.tale.on(e, mine); break; case 'deed': this.explore.deed(e); break; case 'memo': recall(String(e[1])); break; case 'deep': this.salvage.took(n(2), mine); break; case 'deepguard': this.salvage.guarded(n(1)); break;
       case 'secret': { const q = islands[n(2)]?.secrets[n(3)]; if (!q) break; v.startle(q.x, q.z, 20); P.spark(q.x, q.y + 0.6, q.z, 30, 1, 0.8, 0.4); v.flashAt(q.x, q.y + 1, q.z, 1, 0.75, 0.35, 1); sound.play('win'); h.toast('Something hidden has come to light', 'gold'); save.stats.secrets = (save.stats.secrets ?? 0) + (mine ? 1 : 0); store(); break; }
       case 'toast': if (!e[1] || mine) h.toast(String(e[2])); break;
-      case 'banner': h.banner(String(e[1]), String(e[2])); if (/complete|slain|beaten|open/.test(String(e[1]))) sound.play('win'); break;
+      case 'banner': h.banner(String(e[1]), String(e[2])); if (/slain|beaten/.test(String(e[1]))) sound.sting(); else if (/complete|open/.test(String(e[1]))) sound.play('win'); break;
       case 'sfx': sound.play(String(e[1]), n(2), n(3), n(4)); if (e[1] === 'hammer' && !this.sim) { /* heard by all */ } break;
       case 'give': if (mine) { this.player.carry = n(2); this.player.carryK = String(e[3]); if (n(2)) { sound.play('clack'); this.hint('loot'); } } break;
       case 'loot': if (mine) h.toast(`Found ${e[2]} cannonballs, ${e[3]} planks, ${e[4]} fruit`); break;

@@ -30,7 +30,7 @@ export class Pets {
   voice() { const n = this.n; this.g.player.wpos(W); sound.play(n === 8 ? 'tickbird' : n === 9 ? 'ghostbird' : n >= FIREBIRD ? 'firebird' : 'squawk', W.x, W.y + 1.5, W.z, 0.7); }
   say(t: string, wait = 30) { const p = this.on; if (!p) return; this.g.hud.chat(p.name, t); this.voice(); this.g.view.pets.chatter(this.g.meId); this.talk = wait + Math.random() * wait; }
   gain(n: number) {
-    if (save.pets.includes(n) || !PETS[n]) return; const p = PETS[n], g = this.g; save.pets.push(n); save.stats.pets = save.pets.length; this.call(n); g.player.wpos(W); g.view.parts.spark(W.x, W.y + 1.5, W.z, 40, ...p.c); g.view.flashAt(W.x, W.y + 1.5, W.z, ...p.c, p.legend ? 3 : 1.2); sound.play(p.legend ? 'legend' : 'win'); g.hud.banner(p.name, p.what); g.hud.toast(p.does, 'gold'); g.hint('bird'); this.talk = 7;
+    if (save.pets.includes(n) || !PETS[n]) return; const p = PETS[n], g = this.g; save.pets.push(n); save.stats.pets = save.pets.length; this.call(n); g.player.wpos(W); g.view.parts.spark(W.x, W.y + 1.5, W.z, 40, ...p.c); g.view.flashAt(W.x, W.y + 1.5, W.z, ...p.c, p.legend ? 3 : 1.2); if (p.legend) sound.sting('wonder'); sound.play(p.legend ? 'legend' : 'win'); g.hud.banner(p.name, p.what); g.hud.toast(p.does, 'gold'); g.hint('bird'); this.talk = 7;
   }
   uses(x: number, y: number, z: number, add: (x: number, z: number, r: number, u: Use) => void) {
     for (const q of perches()) {
