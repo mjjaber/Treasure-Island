@@ -4,6 +4,7 @@ import { CLOUD_READ_GLSL, CLOUD_U, CloudMap } from './clouds';
 import type { Tier } from './quality';
 import { clamp, lerp, sat, smooth, TAU } from '../core/math';
 import { Rng } from '../core/rng';
+import { AURORA_FRAG, AURORA_VERT, auroraGeo, COMET_FRAG, COMET_VERT, STARWHALE_VERT, starWhaleGeo, wonders } from './wonders';
 
 /** Authored light for one moment of the day. Colours are written the way they should look on screen (hex). */
 interface Key {
@@ -54,14 +55,14 @@ export const SKY_U = {
   /** how much the light has a side: 0 while the sun hands over to the moon */ uSide: { value: 1 }, /** rain at the camera, 0..1 (set by weather.ts) */ uRain: { value: 0 },
   /** drift of the high clouds (0..1 of their tile) */ uHigh: { value: new THREE.Vector2() },
   /** turns the stars around the pole */ uSpin: { value: new THREE.Matrix3() },
-  /** shooting star: head direction and brightness, travel direction and tail length */ uMetA: { value: new THREE.Vector4(0, 1, 0, 0) }, uMetB: { value: new THREE.Vector4(1, 0, 0, 0.1) },
+  /** shooting star: head direction and brightness, travel direction and tail length. Northern lights: the two colours (b.w: how strong they are) */ uAurA: { value: new THREE.Vector4(0.1, 0.95, 0.52, 0) }, uAurB: { value: new THREE.Vector4(0.42, 0.26, 0.95, 0) }, /** ring around the sun */ uHalo: { value: 0 }, uMetA: { value: new THREE.Vector4(0, 1, 0, 0) }, uMetB: { value: new THREE.Vector4(1, 0, 0, 0.1) },
 };
 const U = { ...CLOUD_U, ...SKY_U };
 /** Add these uniforms and CLOUDY_SKY_GLSL (after LIGHT_GLSL) to any shader that mirrors the sky. */
 export const CLOUDY_SKY_U = U;
 /** `cloudySky(direction)`: the sky with its clouds, in two texture reads. Meant for reflections; the dome below draws much more. */
 export const CLOUDY_SKY_GLSL = CLOUD_READ_GLSL + /* glsl */ `
-uniform vec3 uLit,uShade,uBand; uniform vec4 uBolt,uSkyP; uniform float uSide;
+uniform vec3 uLit,uShade,uBand; uniform vec4 uBolt,uSkyP,uAurA,uAurB; uniform float uSide;
 /** Colour of the clouds k seen in direction v. sp: how close v is to the light, band: weight of the coloured band. */
 vec3 cloudTint(vec4 k,vec3 v,float sp,float band){
   vec3 q=k.rgb/max(k.a,.004); float sun=q.r*q.r, sky=q.g*q.g, far=q.b*10.;
@@ -69,12 +70,12 @@ vec3 cloudTint(vec4 k,vec3 v,float sp,float band){
   c+=vec3(.62,.72,1.)*uBolt.w*(.1+1.5*pow(max(dot(v,uBolt.xyz),0.),14.))*(.25+sky);
   vec3 hz=mix(skyAt(vec3(v.x,.05,v.z)),uBand,.25*band); return mix(c,hz,1.-exp(-pow(far*(.17+uSkyP.y*.4),1.6))); }
 float bandAt(float up){ return smoothstep(0.,.16,up)*smoothstep(.56,.16,up); }
-vec3 cloudySky(vec3 v){ float sp=max(dot(v,uSunDir),0.)*uSide, b=bandAt(v.y); vec3 c=mix(skyAt(v),uBand,b*.78*(1.-.5*sp*sp*sp)); vec4 k=cloudsAt(v); return mix(c,cloudTint(k,v,sp,b),smoothstep(.02,.88,k.a)); }
+vec3 cloudySky(vec3 v){ float sp=max(dot(v,uSunDir),0.)*uSide, b=bandAt(v.y); vec3 c=mix(skyAt(v),uBand,b*.78*(1.-.5*sp*sp*sp)); if(uAurB.w>.01){ float s=sin(v.x*7.+v.z*3.+uFogP.w*.11)*sin(v.z*9.-v.x*2.-uFogP.w*.07); c+=mix(uAurA.rgb,uAurB.rgb,smoothstep(.25,.75,v.y))*uAurB.w*smoothstep(.08,.35,v.y)*smoothstep(1.,.45,v.y)*(.12+.3*s*s); } vec4 k=cloudsAt(v); return mix(c,cloudTint(k,v,sp,b),smoothstep(.02,.88,k.a)); }
 `;
 
 const MOON_R = 0.062;
 const DOME_FRAG = LIGHT_GLSL + CLOUDY_SKY_GLSL + /* glsl */ `
-uniform sampler2D uLayout; uniform vec3 uSunT,uMoonT; uniform vec4 uMetA,uMetB; uniform vec2 uHigh; uniform mat3 uSpin; varying vec3 vD;
+uniform sampler2D uLayout; uniform vec3 uSunT,uMoonT; uniform vec4 uMetA,uMetB; uniform vec2 uHigh; uniform mat3 uSpin; uniform float uHalo; varying vec3 vD;
 float crater(vec2 q,vec2 c,float r){ float d=length(q-c)/r; return smoothstep(1.,.82,d)*-.24+smoothstep(.25,0.,abs(d-1.05))*.14; }
 /** The moon's face: q runs -1..1 over the disc. */
 vec3 moonFace(vec2 q,float r2){
@@ -106,6 +107,7 @@ void main(){
     k=max(k,texture2D(uLayout,vec2(u.x+u.y,u.y-u.x)*vec2(.5,.9)+uHigh*2.+.3).g*.8);
     #endif
     k*=smoothstep(.02,.2,up)*uSkyP.w; c=mix(c,uLit*(.62+.9*sp*sp*sp*sp)+uShade*.3,clamp(k*.55,0.,.7)); }
+  if(uHalo>.01&&st>.8){ float an=acos(min(st,1.))*57.2958, r=an-22.; vec3 h=exp(-pow((vec3(r)+vec3(.55,0.,-.6))/.8,vec3(2.)))+.1*exp(-max(r,0.)*.25)*step(0.,r); vec3 sd=normalize(cross(vec3(0.,1.,0.),uSunT)); float dog=pow(max(1.-abs(v.y-uSunT.y)*9.,0.),3.)*abs(dot(v-uSunT*st,sd))*2.6; c+=h*(.5+5.*dog)*vec3(1.,.93,.84)*uHalo*.32; }
   // shooting star
   if(uMetA.w>.001){ vec3 d=v-uMetA.xyz; float a=dot(d,uMetB.xyz); vec3 o=d-a*uMetB.xyz; float w=.0016*(1.+smoothstep(0.,-uMetB.w,a)*-.7); c+=vec3(.8,.92,1.)*uMetA.w*exp(-dot(o,o)/(w*w))*smoothstep(-uMetB.w,0.,a)*smoothstep(.003,0.,a)*5.; }
   #endif
@@ -126,7 +128,7 @@ void main(){
 
 /** Sky, clouds, sun, moon and stars, and the light they give to everything else. */
 export class Sky {
-  group = new THREE.Group(); dome: THREE.Mesh; stars: THREE.Points; aurora: THREE.Mesh; map = new CloudMap(); night = 0; sunUp = 1;
+  group = new THREE.Group(); dome: THREE.Mesh; stars: THREE.Points; aurora: THREE.Mesh; comet: THREE.Mesh; whale: THREE.Points; map = new CloudMap(); night = 0; sunUp = 1;
   private tier = 2; private last = { t: -1, day: 0, storm: 0, x: 0, z: 0 }; private drift = { x: 0, z: 0 }; private high = { x: 0, z: 0 }; private wet = 0;
   private mood = { cover: 1, lid: 0, light: G.uSunDir.value }; private at = { x: 0, z: 0, t: 0, dt: 0 };
   constructor() {
@@ -136,9 +138,12 @@ export class Sky {
     this.dome.frustumCulled = false; this.dome.renderOrder = 90;
     this.stars = new THREE.Points(starGeo(1500), rawMat({ uniforms: { ...U, uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: STAR_VERT, fragmentShader: 'varying vec4 vA; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); float k=exp(-d*5.)*(1.-d*.3); gl_FragColor=vec4(vA.rgb*max(k,0.)*vA.a,1.); }' }));
     this.stars.frustumCulled = false; this.stars.renderOrder = -9;
-    this.aurora = new THREE.Mesh(auroraGeo(), rawMat({ uniforms: { ...U, uAur: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG }));
+    this.aurora = new THREE.Mesh(auroraGeo(), rawMat({ uniforms: { ...U, uAur: { value: 0 } } as never, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: LIGHT_GLSL + CLOUD_READ_GLSL + AURORA_VERT, fragmentShader: LIGHT_GLSL + AURORA_FRAG }));
     this.aurora.frustumCulled = false; this.aurora.renderOrder = -8; this.aurora.visible = false;
-    this.group.add(this.dome, this.stars, this.aurora);
+    this.comet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rawMat({ uniforms: { ...U, uCom: { value: new THREE.Vector4(0, 1, 0, 0) } } as never, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: LIGHT_GLSL + CLOUD_READ_GLSL + COMET_VERT, fragmentShader: LIGHT_GLSL + COMET_FRAG }));
+    this.whale = new THREE.Points(starWhaleGeo(), rawMat({ uniforms: { ...U, uPx: { value: 1 }, uSwim: { value: new THREE.Vector4(0, 0, 0, 0) } } as never, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LIGHT_GLSL + CLOUD_READ_GLSL + STARWHALE_VERT, fragmentShader: 'varying vec4 vA; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); gl_FragColor=vec4(vA.rgb*exp(-d*4.)*(1.-d*.3)*vA.a,1.); }' }));
+    for (const o of [this.comet, this.whale]) { o.frustumCulled = false; o.renderOrder = -8; o.visible = false; }
+    this.group.add(this.dome, this.stars, this.aurora, this.comet, this.whale);
   }
   setTier(tier: number, _T: Tier, r: THREE.WebGLRenderer) { this.tier = tier; this.map.setTier(tier, r); this.stars.geometry.setDrawRange(0, [420, 800, 1200, 1500][tier]); }
   /** Paint this frame's share of the clouds. Call before the scene is drawn. */
@@ -158,8 +163,8 @@ export class Sky {
     const P = SKY_U.uSkyP.value; P.x = sat(this.wet * 1.3) * (1 - storm) * smooth(0.05, 0.16, up) * smooth(0.68, 0.52, up) * 0.34; P.y = Math.max(fog * 0.5, storm * 0.12); P.w = (1 - storm) * (0.55 + 0.45 * Math.sin(t * 0.0031 + 1.2));
     // each night has its own moon, from crescent to full; it is never quite dark
     const nightNo = Math.floor(t / DAY_LENGTH - ((day + 0.5) % 1) + 1), ph = [0.55, 0.2, -0.35, -0.85, -1.35, -1.9, 1.95, 1.45, 0.95]; P.z = ph[((nightNo % 9) + 9) % 9];
-    this.nightSky(t, day, nightNo, storm, under);
-    this.mood.cover = 1.02 + 0.16 * Math.sin(t * 0.0047 + 0.6) + shower * 0.5; this.mood.lid = clamp(storm + shower * 0.35, 0, 1);
+    this.nightSky(t, day, nightNo, storm, under, cam);
+    this.mood.cover = (1.02 + 0.16 * Math.sin(t * 0.0047 + 0.6)) * (1 - 0.3 * smooth(0.5, 1, this.night)) /* clear nights: there is something to see */ + shower * 0.5; this.mood.lid = clamp(storm + shower * 0.35, 0, 1);
     Object.assign(this.at, { x: cam.x - this.drift.x, z: cam.z - this.drift.z, t, dt });
     this.group.position.copy(cam);
   }
@@ -200,14 +205,19 @@ export class Sky {
     G.uFogCol.value.setRGB((0.015 * l) ** 2, ((0.085 + 0.215 * k) * l) ** 2, ((0.21 + 0.33 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.03 + 0.26 * k) * l) ** 2, ((0.2 + 0.58 * k) * l) ** 2, ((0.36 + 0.5 * k) * l) ** 2);
   }
   /** Stars, shooting stars and northern lights. */
-  private nightSky(t: number, day: number, nightNo: number, storm: number, under: boolean) {
-    const n = this.night, S = SKY_U; this.stars.visible = n > 0.25 && storm < 0.95 && !under; (this.stars.material as THREE.ShaderMaterial).uniforms.uPx.value = Math.max(this.px, 1);
+  private nightSky(t: number, day: number, nightNo: number, storm: number, under: boolean, cam: THREE.Vector3) {
+    const n = this.night, W0 = wonders(cam.x, cam.z, nightNo), S = SKY_U; this.stars.visible = n > 0.25 && storm < 0.95 && !under; (this.stars.material as THREE.ShaderMaterial).uniforms.uPx.value = Math.max(this.px, 1);
     // the sky turns once a day around a pole low in the north
     E4.makeRotationAxis(POLE, day * TAU); S.uSpin.value.setFromMatrix4(E4);
-    const P = 26, k = Math.floor(t / P), r = new Rng(k * 7919 + 13), born = r.range(2, P - 3), life = r.range(0.7, 1.3), u = (t - k * P - born) / life; S.uMetA.value.w = 0;
+    const P = W0.rain > 0.35 ? 1.7 : 26, k = Math.floor(t / P), r = new Rng(k * 7919 + 13), born = P < 9 ? 0.05 : r.range(2, P - 3), life = r.range(0.7, 1.3), u = (t - k * P - born) / life; S.uMetA.value.w = 0;
     if (n > 0.6 && storm < 0.3 && u > 0 && u < 1 && r.chance(0.75)) { const a = r.range(0, TAU), e = r.range(0.35, 0.95); V.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); const s = r.chance(0.5) ? 1 : -1; W.set(-Math.sin(a) * s, -r.range(0.35, 0.8), Math.cos(a) * s).normalize(); V.addScaledVector(W, u * r.range(0.35, 0.6)).normalize(); W.addScaledVector(V, -W.dot(V)).normalize(); S.uMetA.value.set(V.x, V.y, V.z, Math.sin(u * Math.PI) * (n - 0.6) * 2.5); S.uMetB.value.set(W.x, W.y, W.z, 0.16 + 0.1 * u); }
-    // two nights in five
-    const on = [1, 3].includes(((nightNo % 5) + 5) % 5) ? 1 : 0, A2 = on * smooth(0.9, 1, n) * (1 - storm) * (0.65 + 0.35 * Math.sin(t * 0.021)); this.aurora.visible = A2 > 0.01 && !under && this.tier > 0; (this.aurora.material as THREE.ShaderMaterial).uniforms.uAur.value = A2;
+    const dark = smooth(0.82, 1, n) * (1 - storm), un = (o: THREE.Mesh | THREE.Points) => (o.material as THREE.ShaderMaterial).uniforms, a = W0.lights * dark * (0.72 + 0.28 * Math.sin(t * 0.021)); this.aurora.visible = a > 0.01 && !under; un(this.aurora).uAur.value = a; this.aurora.geometry.setDrawRange(0, this.aurora.geometry.index!.count * (this.tier === 0 ? 1 / 3 : a > 0.42 ? 1 : 0.5));
+    S.uAurA.value.set(W0.a[0], W0.a[1], W0.a[2], 0); S.uAurB.value.set(W0.b[0], W0.b[1], W0.b[2], under ? 0 : a); if (a > 0.01) { G.uAmbSky.value.r += W0.a[0] * a * 0.05; G.uAmbSky.value.g += W0.a[1] * a * 0.05; G.uAmbSky.value.b += W0.a[2] * a * 0.05; }
+    // a comet stands in the west for a whole night
+    const cm = W0.comet * dark; this.comet.visible = cm > 0.01 && !under; const ca = 2.5 + (nightNo % 3) * 0.5 + day * 0.4; un(this.comet).uCom.value.set(Math.cos(ca) * 0.84, 0.44 + 0.08 * Math.sin(nightNo), Math.sin(ca) * 0.84, cm);
+    // and some nights the oldest whale of all comes up to breathe
+    const wh = W0.whale * dark; this.whale.visible = wh > 0.01 && !under; un(this.whale).uSwim.value.set((t * 0.0042 + nightNo * 1.3) % TAU, 0.62 + 0.13 * Math.sin(t * 0.017), t % 3600, wh); un(this.whale).uPx.value = Math.max(this.px, 1);
+    S.uHalo.value = under || this.tier < 1 ? 0 : W0.halo * (1 - n) * (1 - storm) * smooth(0.12, 0.4, this.sunUp);
   }
   /** Device pixels per CSS pixel, set by the view. */
   px = 1;
@@ -234,19 +244,3 @@ function starGeo(n: number) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('look', new THREE.Float32BufferAttribute(look, 4)); g.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 3)); return g;
 }
-
-/** Curtains of light in the north. position: along 0..1, height 0..1, which curtain. */
-function auroraGeo() {
-  const p: number[] = [], ix: number[] = [], N = 72, C = 3; for (let c = 0; c < C; c++) for (let i = 0; i <= N; i++) for (let j = 0; j < 2; j++) p.push(i / N, j, c); for (let c = 0; c < C; c++) for (let i = 0; i < N; i++) { const a = (c * (N + 1) + i) * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
-}
-const AURORA_VERT = LIGHT_GLSL + CLOUD_READ_GLSL + /* glsl */ `
-varying vec3 vP; varying float vK;
-void main(){ float c=position.z, x=position.x, w=6.2831853/3600.*uFogP.w; vP=position;
-  float a=(x-.5)*(1.7+c*.3)-1.5708+c*.35-.2; float r=1.+c*.22+.16*sin(x*9.+c*2.+w*36.)+.08*sin(x*23.-w*61.+c)+.035*sin(x*51.+w*90.); float y=.2+c*.07+.05*sin(x*7.+w*29.+c*3.)+position.y*(.34+.1*sin(x*13.+c*5.-w*44.));
-  vec3 d=normalize(vec3(cos(a)*r,y,sin(a)*r)); vK=1.-texture2D(uKeyB,footToMap(cloudFoot(d)+uKeyO.zw)).a; gl_Position=(projectionMatrix*viewMatrix*modelMatrix*vec4(d*2100.,1.)).xyww; }`;
-const AURORA_FRAG = LIGHT_GLSL + /* glsl */ `
-uniform sampler2D uLayout; uniform float uAur; varying vec3 vP; varying float vK;
-void main(){ float w=uFogP.w/3600.; float ray=texture2D(uLayout,vec2(vP.x*.9+vP.z*.37+w*3.,vP.z*.3+.1+w*2.)).a, broad=texture2D(uLayout,vec2(vP.x*.22-w*4.,vP.z*.41+.6)).b;
-  float h=vP.y, k=smoothstep(0.,.07,h)*exp(-h*(2.2+2.5*ray))*smoothstep(1.,.7,h); k*=.25+1.5*smoothstep(.34,.72,ray); k*=smoothstep(.28,.66,broad)*smoothstep(0.,.14,vP.x)*smoothstep(1.,.86,vP.x);
-  vec3 c=mix(vec3(.10,.95,.52),vec3(.42,.26,.95),smoothstep(.1,.62,h)); c=mix(c,vec3(.95,.3,.6),smoothstep(.09,.0,h)*.35); gl_FragColor=vec4(c*k*uAur*vK*(.62-.12*vP.z),1.); }`;
