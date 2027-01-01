@@ -4,7 +4,10 @@ import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
 import { deeps } from '../src/world/deep';
 import * as THREE from 'three';
+import { damp } from '../src/core/math';
 import { room } from '../src/player/chase';
+import { Body, stepBody } from '../src/player/physics';
+import { SeaLegs } from '../src/player/sealegs';
 import { toWorld } from '../src/sim/shipmath';
 import { spec } from '../src/sim/types';
 import { clearWay, FOLK, folkHomes } from '../src/world/folk';
@@ -28,4 +31,6 @@ export function folkTests({ ok, test, mk, run }: Kit) {
   test('the third-person camera stays out of walls, masts and decks', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q), m = sp.masts[0], at = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => { const o = toWorld(q, x, y, z), e = toWorld(q, x + dx, y + dy, z + dz).sub(o).normalize(); return room(o, e, 3.6, q); };
     ok(at(0, sp.deckY + 1.6, m.z + 1.5, 0, 0, -1) < 1.3, `${kind}: mast`); ok(at(1.2, sp.deckY + 1.6, sp.capZ, 0, -0.9, 0.3) < 1.8, `${kind}: deck`); ok(at(0.8, sp.holdY + 1.5, 0, 1, 0, 0) + 0.8 < (sp.B / 2) * 0.85, `${kind}: hold`); ok(at(1.1, sp.deckY + 1.9, sp.capZ + 0.5, 1, 0.15, 0) === 3.6, `${kind}: over the rail`); }
     const i = islands.find((k) => k.type === 'jungle')!; let low = 9; for (let a = 0; a < 6.28; a += 0.5) for (const r of [0.3, 0.6]) { const x = i.x + Math.cos(a) * i.r * r, z = i.z + Math.sin(a) * i.r * r, o = new THREE.Vector3(x, ground(x, z) + 1.6, z), d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize(), k = room(o, d, 3.6, null); low = Math.min(low, o.y + d.y * k - ground(o.x + d.x * k, o.z + d.z * k)); } ok(low > 0.2, `over the ground by ${low.toFixed(2)} m`); });
+  test('a storm slides people about, but not down the hatch and not overboard', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q); let far = 0; for (let n = 0; n < 24; n++) { const L = new SeaLegs(), z = -sp.L * 0.32 + (n / 23) * sp.L * 0.5, b = { x: (n % 2 ? 1 : -1) * 1.9, y: sp.deckY, z, vx: 0, vy: 0, vz: 0, ground: true, water: false } as unknown as Body, x0 = b.x; if (Math.abs(z - sp.hatch.z0) > 90) continue;
+      for (let k = 0; k < 900; k++) { q.roll = 0.42 * Math.sin(k * 0.021 + n); q.pitch = 0.3 * Math.sin(k * 0.017 + n * 2); L.update(q, b, 1 / 30, false, 1.6); b.vx = damp(b.vx, L.vx, 13, 1 / 30); b.vz = damp(b.vz, L.vz, 13, 1 / 30); stepBody(b, 1 / 30, sp); far = Math.max(far, Math.abs(b.x - x0)); } ok(b.y > sp.deckY - 0.4, `${kind} ${n}: fell to ${b.y.toFixed(1)} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`); ok(Math.abs(b.x) < sp.B / 2, `${kind} ${n}: still aboard`); } ok(far > 0.5, 'they do slide'); } });
 }

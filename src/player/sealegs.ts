@@ -21,6 +21,8 @@ export class SeaLegs {
     let sx = 0, sz = 0; if (!brace && b.ground && tilt > 0.001) { const v = clamp((tilt - 0.075) * 6.5, 0, 2); sx = (-r / tilt) * v; sz = (p / tilt) * v; }
     const sp = spec(s), lim = inner(sp, clamp(b.z, -sp.L / 2 + 0.5, sp.L / 2 - 0.6), b.y); if (Math.abs(b.x) > lim - 0.15 && sx * b.x > 0) sx = 0; // never through the boarding gate
     this.vx = damp(this.vx, sx, 2.6, dt); this.vz = damp(this.vz, sz, 2.6, dt);
+    // nor down the open hatch: that is for walking into
+    if (b.y > sp.deckY - 0.3) { const H = sp.hatch, dx = b.x - clamp(b.x, -H.x, H.x), dz = b.z - clamp(b.z, H.z0, H.z1), d = Math.hypot(dx, dz); if (d > 0.01 && d < 0.9) { const in_ = -(this.vx * dx + this.vz * dz) / d; if (in_ > 0) { this.vx += (dx / d) * in_; this.vz += (dz / d) * in_; } } }
     const h = tall * (brace ? 0.35 : 0.72), K = 26, C = 5.4;
     const spring = (x: number, u: number, to: number) => u + (K * (to - x) - C * u) * dt;
     this.ux = spring(this.hx, this.ux, clamp(r, -0.4, 0.4) * h); this.uz = spring(this.hz, this.uz, -clamp(p, -0.4, 0.4) * h); this.uy = spring(this.hy, this.uy, 0);

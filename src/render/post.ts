@@ -63,7 +63,7 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
   }
   /** Prepare every shader before play starts, so that nothing stutters the first time it comes into view. */
   async warm(scene: THREE.Scene, cam: THREE.Camera, step: (k: number) => void = () => {}) {
-    const r = this.r, wait = async (s: THREE.Scene, c: THREE.Camera) => { await Promise.race([r.compileAsync(s, c), new Promise((q) => setTimeout(q, 12000))]); };
+    const r = this.r, wait = async (s: THREE.Scene, c: THREE.Camera) => { if (!r.extensions.has('KHR_parallel_shader_compile')) { r.compile(s, c); await new Promise((q) => setTimeout(q, 0)); return; } await Promise.race([r.compileAsync(s, c), new Promise((q) => setTimeout(q, 12000))]); };
     if (this.main) r.setRenderTarget(this.main); await wait(scene, cam); step(0.6); if (!this.on) return;
     if (this.shadow) { const W: [THREE.Mesh, THREE.Material][] = []; scene.traverse((o) => { const m = o as THREE.Mesh, d = m.castShadow && m.isMesh ? ((m.material as THREE.Material).userData.depth as THREE.Material | undefined) : undefined; if (d) { W.push([m, m.material as THREE.Material]); m.material = d; } }); r.setRenderTarget(this.shadow); const p = wait(scene, this.sc); for (const [m, q] of W) m.material = q; await p; } step(0.9);
     for (const m of [this.mBright, this.mDown, this.mUp, this.mOut, ...(this.rays ? [this.mRays] : [])]) { this.quad.material = m; r.compile(this.scene, this.cam); } r.setRenderTarget(null); step(1);
