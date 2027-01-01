@@ -1,10 +1,10 @@
 /** Picks a starting tier from the hardware, then keeps adjusting resolution (and, if needed, the tier) to hold the display's frame rate. */
-export interface Tier { name: string; cap: number; front: number; rows: number; hq: boolean; detail: boolean; clouds: number; density: number; lodD: number; maxD: number; near: number; parts: number; min: number; }
+export interface Tier { name: string; cap: number; front: number; rows: number; hq: boolean; detail: boolean; clouds: number; density: number; lodD: number; maxD: number; near: number; parts: number; min: number; structD: number; lights: number; }
 export const TIERS: Tier[] = [
-  { name: 'Lowest', cap: 0.8, front: 40, rows: 36, hq: false, detail: false, clouds: 10, density: 0.25, lodD: 26, maxD: 330, near: 30, parts: 0.45, min: 0.34 },
-  { name: 'Low', cap: 1, front: 54, rows: 44, hq: false, detail: true, clouds: 16, density: 0.5, lodD: 38, maxD: 430, near: 42, parts: 0.7, min: 0.5 },
-  { name: 'Medium', cap: 1.5, front: 72, rows: 54, hq: true, detail: true, clouds: 24, density: 0.8, lodD: 58, maxD: 560, near: 54, parts: 1, min: 0.6 },
-  { name: 'High', cap: 2, front: 96, rows: 66, hq: true, detail: true, clouds: 34, density: 1, lodD: 90, maxD: 800, near: 80, parts: 1, min: 0.75 },
+  { name: 'Lowest', cap: 0.8, front: 40, rows: 36, hq: false, detail: false, clouds: 10, density: 0.25, lodD: 26, maxD: 330, near: 30, parts: 0.45, min: 0.34, structD: 300, lights: 2 },
+  { name: 'Low', cap: 1, front: 54, rows: 44, hq: false, detail: true, clouds: 16, density: 0.5, lodD: 38, maxD: 430, near: 42, parts: 0.7, min: 0.5, structD: 440, lights: 3 },
+  { name: 'Medium', cap: 1.5, front: 72, rows: 54, hq: true, detail: true, clouds: 24, density: 0.8, lodD: 58, maxD: 560, near: 54, parts: 1, min: 0.6, structD: 620, lights: 4 },
+  { name: 'High', cap: 2, front: 96, rows: 66, hq: true, detail: true, clouds: 34, density: 1, lodD: 90, maxD: 800, near: 80, parts: 1, min: 0.75, structD: 800, lights: 4 },
 ];
 export function detect(): { tier: number; gpu: string } {
   let gpu = ''; try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (g) { const e = g.getExtension('WEBGL_debug_renderer_info'); gpu = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } } catch { /* keep defaults */ }

@@ -305,7 +305,7 @@ export function buildWorld(progress?: (p: number) => void) {
   };
   for (const s of islands) fill(s.x - s.half, s.x + s.half, s.z - s.half, s.z + s.half, (x, z) => s.height(x, z));
   for (const d of DIVES) fill(d.x - 92, d.x + 92, d.z - 92, d.z + 92, seabed);
-  setDepthFn(mapDepth);
+  setDepthFn(mapDepth); indexGround();
 }
 /** Water depth from the map (bilinear), positive below sea level. */
 export function mapDepth(x: number, z: number) {
@@ -316,19 +316,21 @@ export function mapDepth(x: number, z: number) {
   return 24 - (h / 255) * 32;
 }
 let last: Island | null = null;
+/** The island a point belongs to. Terrain tiles may overlap at sea, so the closest shore wins. */
 export function islandAt(x: number, z: number, m = 0): Island | null {
-  if (last && last.inside(x, z, m)) return last;
-  for (const s of islands) if (s.inside(x, z, m)) return (last = s);
-  return null;
+  if (last && last.inside(x, z, m) && hyp(x - last.x, z - last.z) < last.r) return last;
+  let b: Island | null = null, bd = 1e9; for (const s of islands) if (s.inside(x, z, m)) { const d = hyp(x - s.x, z - s.z) - s.r; if (d < bd) { bd = d; b = s; } } if (b) last = b; return b;
 }
-export function ground(x: number, z: number) { const s = islandAt(x, z); return s ? s.height(x, z) : seabed(x, z); }
+const GC = 80, GN = 34; let grid: Island[][] = []; const indexGround = () => { grid = Array.from({ length: GN * GN }, () => []); for (const s of islands) for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = (i - GN / 2) * GC, z = (j - GN / 2) * GC; if (x < s.x + s.half && x + GC > s.x - s.half && z < s.z + s.half && z + GC > s.z - s.half) grid[j * GN + i].push(s); } };
+/** Height of the land or the sea floor. Where tiles overlap the higher one is what you stand on. */
+export function ground(x: number, z: number) { const i = Math.floor(x / GC + GN / 2), j = Math.floor(z / GC + GN / 2), L = i >= 0 && j >= 0 && i < GN && j < GN ? grid[j * GN + i] : undefined; let y = -1e9; if (L) for (const s of L) if (s.inside(x, z)) { const h = s.height(x, z); if (h > y) y = h; } return y > -1e8 ? y : seabed(x, z); }
 export function nearestIsland(x: number, z: number, f: (i: Island) => boolean = () => true) {
   let b: Island = islands[0], bd = 1e18; for (const s of islands) { if (!f(s)) continue; const d = d2s(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } } return b;
 }
 /** Solids around a point (static world). */
 const NONE: Solid[] = [];
 export const extraSolids: Solid[] = [];
-export function solidsNear(x: number, z: number): Solid[] { const s = islandAt(x, z); if (!s) return wreckSolids.length ? wreckSolids : NONE; return s.grid.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) ?? NONE; }
+export function solidsNear(x: number, z: number): Solid[] { for (const d of DIVES) if (Math.abs(x - d.x) < 24 && Math.abs(z - d.z) < 24) return wreckSolids; const s = islandAt(x, z); if (!s) return NONE; return s.grid.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) ?? NONE; }
 export const wreckSolids: Solid[] = [];
 for (const d of DIVES) {
   const put = (lx: number, lz: number, hw: number, hd: number, y0: number, y1: number) => { const c = Math.cos(d.yaw), s = Math.sin(d.yaw); wreckSolids.push(box(d.x + lx * c + lz * s, d.z - lx * s + lz * c, d.floor + y0, d.floor + y1, hw, hd, d.yaw)); };

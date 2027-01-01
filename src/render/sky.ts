@@ -22,6 +22,7 @@ const mixHex = (out: THREE.Color, a: number, b: number, t: number, k = 1, lin = 
 const STORM = { top: new THREE.Color(0.13, 0.17, 0.22), hor: new THREE.Color(0.33, 0.39, 0.43) };
 
 export class Sky {
+  private cg: THREE.BufferGeometry[] = []; setLow(lo: boolean) { this.clouds.geometry = this.cg[lo ? 1 : 0]; }
   group = new THREE.Group(); dome: THREE.Mesh; clouds: THREE.InstancedMesh; stars: THREE.Points; night = 0; sunUp = 1;
   private cd: { a: number; d: number; y: number; s: number; r: number; sp: number }[] = []; private dummy = new THREE.Object3D();
   constructor(cloudN = 34) {
@@ -44,7 +45,7 @@ export class Sky {
     const sp: number[] = []; for (let i = 0; i < 520; i++) { const a = r.range(0, TAU), y = r.range(0.06, 1), q = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * q * 2200, y * 2200, Math.sin(a) * q * 2200); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     this.stars = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: { ...G, uPx: { value: 1 } } as never, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: `uniform float uPx,uNight; uniform vec4 uFogP; varying float vA; void main(){ float h=fract(sin(dot(position.xz,vec2(12.9,78.2)))*437.5); vA=uNight*uNight*(.35+.65*h)*(.7+.3*sin(uFogP.w*(1.+h*2.)+h*60.))*(1.-step(.5,uFogP.z)); gl_Position=(projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.)).xyww; gl_PointSize=uPx*(1.+h*h*1.8); }`, fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(vec3(.85,.92,1.)*vA,1.); }' })); this.stars.frustumCulled = false; this.stars.renderOrder = -9;
-    this.group.add(this.dome, this.stars, this.clouds);
+    this.cg = [this.clouds.geometry, cloudGeo(true)]; this.group.add(this.dome, this.stars, this.clouds);
   }
   private k = 0;
   update(cam: THREE.Vector3, day: number, t: number, storm: number, fog: number, under: boolean, depth: number) {
@@ -61,9 +62,10 @@ export class Sky {
     if (this.k++ % 30 === 0) { const d = this.dummy; this.cd.forEach((c, n) => { const ang = c.a + t * 0.0006 * c.sp; d.position.set(cam.x * 0.85 + Math.cos(ang) * c.d, c.y, cam.z * 0.85 + Math.sin(ang) * c.d); d.rotation.y = c.r; d.scale.set(c.s, c.s * (0.55 + 0.2 * sat(c.s - 1)), c.s * 0.8); d.updateMatrix(); this.clouds.setMatrixAt(n, d.matrix); }); this.clouds.instanceMatrix.needsUpdate = true; }
   }
 }
-function cloudGeo() {
+/** `lo` keeps the big puffs round and makes the small ones coarse. */
+function cloudGeo(lo = false) {
   const r = new Rng(5), pos: number[] = [], nor: number[] = []; const P = new THREE.Vector3();
   const blobs = [[0, 0, 0, 62], [58, -8, 12, 46], [-62, -10, -8, 44], [24, 26, -14, 40], [-28, 22, 12, 38], [104, -18, 4, 30], [-106, -18, 6, 28], [6, -6, 44, 36], [-16, -8, -44, 34]];
-  for (const [x, y, z, s] of blobs) { const g = new THREE.IcosahedronGeometry(s, 1), p = g.getAttribute('position'); const o = r.range(0, 9); for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p as THREE.BufferAttribute, i); const n = P.clone().normalize(); const l = 1 + 0.12 * Math.sin(n.x * 4 + o) * Math.cos(n.z * 5 + o); pos.push(x + P.x * l, Math.max(-22, y + P.y * l), z + P.z * l); const m = new THREE.Vector3(x + P.x, (y + P.y) * 1.2, z + P.z).normalize().multiplyScalar(0.5).add(n).normalize(); nor.push(m.x, m.y, m.z); } }
+  for (const [x, y, z, s] of lo ? blobs.slice(0, 7) : blobs) { const g = new THREE.IcosahedronGeometry(s, lo && s < 60 ? 0 : 1), p = g.getAttribute('position'); const o = r.range(0, 9); for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p as THREE.BufferAttribute, i); const n = P.clone().normalize(); const l = 1 + 0.12 * Math.sin(n.x * 4 + o) * Math.cos(n.z * 5 + o); pos.push(x + P.x * l, Math.max(-22, y + P.y * l), z + P.z * l); const m = new THREE.Vector3(x + P.x, (y + P.y) * 1.2, z + P.z).normalize().multiplyScalar(0.5).add(n).normalize(); nor.push(m.x, m.y, m.z); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
 }

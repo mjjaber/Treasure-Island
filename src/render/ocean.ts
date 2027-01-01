@@ -36,7 +36,7 @@ void main(){
   #ifdef HQ
   vec4 b=texture2D(uNoise,vW.xz*.13-vec2(t*.021,-t*.013)); vec2 dn=(a.ba-.5)*.55+(b.ba-.5)*.42; float foamT=a.r*.62+b.r*.5; float dep=24.-texture2D(uMap,vW.xz*${(0.5 / MAP_HALF).toFixed(9)}+.5).r*32.;
   #else
-  vec2 dn=(a.ba-.5)*.8; float foamT=a.r; float dep=vQ.y;
+  vec2 dn=(a.ba-.5)*.8; float foamT=a.r*smoothstep(.34,.72,a.g); float dep=vQ.y;
   #endif
   vec3 n=normalize(vN+vec3(dn.x,0.,dn.y)*(.75/(1.+L*.006)));
   float sh=exp(-max(dep,0.)*.22); vec3 body=mix(uDeep,uShallow,sh);

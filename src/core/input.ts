@@ -21,7 +21,9 @@ export class Input {
   private hush = false; /** Free the cursor without opening the pause menu. */
   unlockQuiet() { if (document.pointerLockElement) { this.hush = true; document.exitPointerLock(); } }
   /** Turn a DOM element into a game button; dragging from it also looks around, so you can aim while firing. */
-  bind(el: HTMLElement, b: Btn) { let id = -1, x = 0, y = 0; el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; x = e.clientX; y = e.clientY; try { el.setPointerCapture(id); } catch { /* synthetic */ } this.press(b, true); el.classList.add('on'); }); el.addEventListener('pointermove', (e) => { if (e.pointerId === id) { this.drag(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; } }); const end = (e: PointerEvent) => { if (e.pointerId === id) { id = -1; this.press(b, false); el.classList.remove('on'); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
+  bind(el: HTMLElement, b: Btn) { let id = -1, x = 0, y = 0; el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; x = e.clientX; y = e.clientY; try { el.setPointerCapture(id); } catch { /* synthetic */ } this.press(b, true); el.classList.add('on'); }); el.addEventListener('pointermove', (e) => { if (e.pointerId === id) { this.drag(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; } }); const end = (e: PointerEvent) => { if (e.pointerId === id) { id = -1; this.press(b, false); el.classList.remove('on'); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    // without this, the tap's delayed click lands on whatever panel the press has just opened
+    for (const t of ['touchstart', 'touchend'] as const) el.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
   press(b: Btn, on: boolean) { if (on && !this.held[b]) this.hit[b] = true; this.held[b] = on; }
   /** True once per press. */
   take(b: Btn) { const v = this.hit[b]; this.hit[b] = false; return v && this.enabled; }

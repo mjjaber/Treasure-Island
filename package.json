@@ -8,7 +8,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "test:sim": "node tests/run.mjs sim"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.2",
@@ -21,6 +22,7 @@
     "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "ws": "^8.23.4"
   }
 }

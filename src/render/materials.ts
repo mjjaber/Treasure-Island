@@ -56,7 +56,11 @@ vec3 lightAt(vec3 wp,vec3 n){
   float nl=dot(n,uSunDir); float w=clamp(nl*.85+.15,0.,1.);
   vec3 l=mix(uAmbGnd,uAmbSky,n.y*.5+.5)+uSunCol*w+vec3(uFlash);
   if(wp.y<0.){ vec3 a=exp(max(wp.y,-26.)*vec3(.13,.045,.035)); l=l*a*vec3(.75,1.,1.02)+vec3(.0,.02,.03); }
-  for(int i=0;i<4;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d); float r=uLp[i].w; float at=clamp(1.-q/(r*r),0.,1.); if(at>0.) l+=uLc[i]*at*at*(.45+.55*max(dot(n,d)/sqrt(q+.01),0.)); }
+  
+#ifndef NL
+#define NL 4
+#endif
+  for(int i=0;i<NL;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d); float r=uLp[i].w; float at=clamp(1.-q/(r*r),0.,1.); if(at>0.) l+=uLc[i]*at*at*(.45+.55*max(dot(n,d)/sqrt(q+.01),0.)); }
   return l; }
 `;
 export type Kind = 'base' | 'sway' | 'rig' | 'sail' | 'fish' | 'tentacle' | 'terrain';
@@ -73,7 +77,7 @@ export interface MatOpt { side?: THREE.Side; uniforms?: Record<string, { value: 
 export function makeMat(kind: Kind, o: MatOpt = {}) {
   const defines: Record<string, string> = { ...(o.defs ?? {}) };
   if (kind === 'rig') defines.NB = String(o.bones ?? 13);
-  if (detail.on) defines.DETAIL = '1';
+  if (detail.on) defines.DETAIL = '1'; if (nl !== 4) defines.NL = String(nl);
   const head = { base: '', terrain: '', sway: '', rig: 'uniform mat4 uB[NB]; attribute float bone;', sail: 'attribute vec2 suv; uniform vec4 uSail; uniform vec4 uSailC; varying vec2 vS;', fish: 'uniform float uRate,uAmp,uPhase,uBend,uTail;', tentacle: 'uniform vec3 uP[4]; uniform float uRad,uHurt; ' }[kind];
   const m = new THREE.ShaderMaterial({
     uniforms: { ...G, ...(o.uniforms ?? {}) } as never, defines, side: o.side ?? THREE.FrontSide, vertexColors: false, transparent: o.transparent ?? false,
@@ -138,6 +142,8 @@ void main(){ vec3 c=vC;
   if (kind === 'terrain') m.defines.GLOWS = '1.6';
   mats.push(m); return m;
 }
+let nl = 4; /** How many lanterns light each vertex. */
+export function setLights(n: number) { if (n === nl) return; nl = n; for (const m of mats) { m.defines.NL = String(n); m.needsUpdate = true; } }
 export function setDetail(on: boolean) { if (detail.on === on) return; detail.on = on; for (const m of mats) { if (on) m.defines.DETAIL = '1'; else delete m.defines.DETAIL; m.needsUpdate = true; } }
 /** The workhorse materials. */
 export const M = { base: null as never as THREE.ShaderMaterial, two: null as never as THREE.ShaderMaterial, sway: null as never as THREE.ShaderMaterial, terrain: null as never as THREE.ShaderMaterial };
