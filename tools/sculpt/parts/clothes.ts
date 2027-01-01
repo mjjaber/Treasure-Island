@@ -14,10 +14,13 @@ export function weathered(o: Paint, x: number, y: number, z: number, hem: number
 /** Round and round in cm: how far along a row of stitches or threads. */
 export const dash = (t: number, pitch: number, on = 0.3) => smooth(on + 0.16, on, Math.abs((((t / pitch) % 1) + 1) % 1 - 0.5));
 
+/** Seams on folded cloth: the line can only be laid once the folds are known. */
+export const lateSeam = (make: () => V3[][], o?: Parameters<typeof seam>[1]) => { let s: ReturnType<typeof seam> | null = null; const g = () => (s ??= seam(make(), o)); return { cut: ((x, y, z) => g().cut(x, y, z)) as Sdf, thread: ((x, y, z) => g().thread(x, y, z)) as Sdf }; };
+
 // ───────── trunk ─────────
 /** The body the clothes are cut for: chest up, back straight, shoulders broad and level. */
 export const trunkRows = (k: number): number[][] => [[80, 15.4 + k, 10.9 + k, 0, 0.9, 2.3], [88, 16.4 + k, 11.5 + k, 0, 1.0, 2.3], [95, 15.8 + k, 10.7 + k, 0, 0.8, 2.3], [103, 14.5 + k, 10.0 + k, 0, 0.3, 2.25], [110, 14.9 + k, 10.5 + k, 0, 0.0, 2.25], [118, 16.6 + k, 11.5 + k, 0, -0.2, 2.3], [126, 18.1 + k, 12.2 + k, 0, -0.1, 2.35], [132, 18.6 + k, 12.0 + k, 0, 0.3, 2.4], [137, 17.6 + k, 11.0 + k, 0, 0.9, 2.3], [142, 14.6 + k, 9.1 + k, 0, 1.6, 2.2], [146.5, 9.9 + k, 7.6 + k, 0, 2.0, 2.05], [151, 6.9 + k, 6.9 + k, 0, 1.9, 2]];
-export const trunk = (k: number): Sdf => { const c = column(trunkRows(k)), sh = both(rod([8, 143.8, 1.9], [S[0] - 1.1, 141.0, 1.3], 4.3 + k, 5.0 + k)), pec = both(egg([7.0, 131.5, -4.8], [9.5 + k, 8 + k, 6.0 + k])), blade = both(egg([8.2, 132.5, 6.6], [8.5 + k, 9 + k, 5.6 + k])); return (x, y, z) => smin(smin(smin(c(x, y, z), sh(x, y, z), 3.5), pec(x, y, z), 4), blade(x, y, z), 4); };
+export const trunk = (k: number): Sdf => { const c = column(trunkRows(k)), sh = both(rod([8, 143.8, 1.9], [S[0] - 1.1, 141.0, 1.3], 4.3 + k * 0.85, 5.0 + k * 0.65)), pec = both(egg([7.0, 131.5, -4.8], [9.5 + k, 8 + k, 6.0 + k])), blade = both(egg([8.2, 132.5, 6.6], [8.5 + k, 9 + k, 5.6 + k])); return (x, y, z) => smin(smin(smin(c(x, y, z), sh(x, y, z), 3.5), pec(x, y, z), 4), blade(x, y, z), 4); };
 const body = trunk(0);
 const mid = (y: number): [number, number] => [0, 0.4 + 0.0 * y];
 
@@ -33,7 +36,7 @@ export const shirtOuter: Sdf = (x, y, z) => smin(body(x, y, z), neckSkin(x, y, z
 const shirtFolds = later(() => ({ on: body, c: mid, y0: 99, y1: 143, grid: [1.15, 0.42], seed: 7, fine: 0.35, sag: 0.006, rounds: 300,
   more: (o, a, y) => { o[0] = 0.02 + 0.03 * smooth(126, 138, y) + 0.03 * smooth(116, 104, y); o[1] = 0.1 * bell(y - 105, 4); for (const s of [1, -1]) { const w = s < 0 ? TAU : 0; rays(o, a, y, [s * 1.3 + w, 131], 17, 30, 0.2); rays(o, a, y, [s * 1.9 + w, 131], 17, 26, 0.16); rays(o, a, y, [s * 0.9 + w, 101], 15, 22, 0.12); } rays(o, a, y, [0, 127], 15, 20, 0.16); rays(o, a, y, [PI, 102], 15, 20, 0.14); line(o, a, y, [0.35, 142], [0.2, 106], 15, 5, 0.09); line(o, a, y, [TAU - 0.4, 142], [TAU - 0.3, 106], 15, 5, 0.09); },
   free: (a, y) => 1.5 * smooth(99, 103, y) * smooth(144, 139, y) * smooth(0.03, 0.16, Math.abs(turnTo(a, 0)) + (y < 127 ? 0.06 : 0)) }));
-const shirtSeams = (() => { const f = body; return seam([onto(f, 'front', [[1.9, 127], [1.8, 117], [1.7, 104]], 24), onto(f, 'front', [[-2.0, 127], [-1.9, 117], [-1.7, 104]], 24), onto(f, 'back', [[-16, 140.5], [0, 138.6], [16, 140.5]], 26), [...onto(f, 'front', [[2.3, 128], [3.2, 133], [4.4, 139]], 12)], [...onto(f, 'front', [[-2.7, 128], [-3.6, 133], [-4.8, 139]], 12)]], { deep: 0.08 }); })();
+const shirtSeams = lateSeam(() => { const f: Sdf = (x, y, z) => body(x, y, z) - smooth(146, 140, y) * shirtFolds.at(x, y, z); return [onto(f, 'front', [[1.9, 127], [1.8, 117], [1.7, 104]], 24), onto(f, 'front', [[-2.0, 127], [-1.9, 117], [-1.7, 104]], 24), onto(f, 'back', [[-16, 140.5], [0, 138.6], [16, 140.5]], 26), [...onto(f, 'front', [[2.3, 128], [3.2, 133], [4.4, 139]], 12)], [...onto(f, 'front', [[-2.7, 128], [-3.6, 133], [-4.8, 139]], 12)]]; }, { deep: 0.08 });
 /** With folds, but without openings or an inside. */
 const shirtCloth: Sdf = (x, y, z) => { const d = shirtOuter(x, y, z); if (d > 3 || d < -3) return d; const k = smooth(146, 140, y); return d - k * shirtFolds.at(x, y, z) - (z > 2 && y < 139 ? gatherBack(x, y, z) : 0) + shirtSeams.cut(x, y, z) + 0.12 * bump(throat(x, y, z) - 0.9, 0.35) * (z < 0 ? 1 : 0); };
 /** Pleats under the yoke of the back. */
@@ -69,10 +72,10 @@ const vestFolds = later(() => ({ on: vestBody, c: mid, y0: 88, y1: 143, grid: [1
   free: (a, y, [x, , z]) => 0.95 * smooth(-0.3, -3.5, vestCut(x, y, z)) * (Math.abs(turnTo(a, 0.13)) < 0.08 ? 0.3 : 1) }));
 const at = (x: number, y: number) => onto(vestBody, 'front', [[x, y], [x, y]], 1)[0];
 const BUTTONS = BUTTONS_Y.map((y) => at(2.35, y)).map(([x, y, z]): V3 => [x, y, z - 0.35]);
-const vestSeams = seam([
-  onto(vestBody, 'front', [[3.9, 120], [3.7, 112], [3.7, 104]], 20), onto(vestBody, 'front', [[9.2, 144], [9.9, 134], [9.4, 120], [9.0, 106]], 40), onto(vestBody, 'front', [[-8.4, 144], [-9.1, 134], [-8.6, 120], [-8.4, 106]], 40),
-  onto(vestBody, 'back', [[0, 146.4], [0, 118], [0, 93.5]], 50), onto(vestBody, 'side', [[1.5, 126], [1.5, 110], [1.7, 92]], 30), onto(vestBody, 'side', [[1.5, 126], [1.5, 110], [1.7, 92]], 30).map(([x, y, z]): V3 => [-x, y, z]),
-]);
+const vestSeams = lateSeam(() => { const f: Sdf = (x, y, z) => vestBody(x, y, z) - vestFolds.at(x, y, z), g: Sdf = (x, y, z) => f(-x, y, z); return [
+  onto(f, 'front', [[3.9, 120], [3.7, 112], [3.7, 104]], 20), onto(f, 'front', [[9.2, 144], [9.9, 134], [9.4, 120], [9.0, 106]], 40), onto(f, 'front', [[-8.4, 144], [-9.1, 134], [-8.6, 120], [-8.4, 106]], 40),
+  onto(f, 'back', [[0, 146.4], [0, 118], [0, 93.5]], 50), onto(f, 'side', [[1.5, 126], [1.5, 110], [1.7, 92]], 30), onto(g, 'side', [[1.5, 126], [1.5, 110], [1.7, 92]], 30).map(([x, y, z]): V3 => [-x, y, z]),
+]; });
 /** Flap of a pocket: a slab that follows the cloth under it. */
 const flap = (sx: number, cy: number, w: number, h: number) => (x: number, y: number, z: number) => { if (z > 0) return 9; const u = Math.abs(x - sx) - w, t = y - cy - 0.1 * Math.abs(x - sx) * Math.sign(sx), v = Math.abs(t) - h + 0.45 * bell(u + w, 1.6) * (t < 0 ? -1 : 0); return smax(Math.abs(vestBody(x, y, z) - vestFolds.calm(x, y, z) - 0.25) - 0.3, Math.max(u, v), 0.25); };
 const flaps = [flap(9.6, 112, 3.7, 1.75), flap(-9.0, 112, 3.7, 1.75), flap(-8.6, 127.6, 2.7, 0.75)];

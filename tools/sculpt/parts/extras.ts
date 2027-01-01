@@ -1,4 +1,4 @@
-import { add, bell, bump, crease, curve, egg, folds, mix, onto, pull, ramp, rod, sat, Sdf, smax, smin, smooth, unit, V3 } from '../kit';
+import { add, bell, bump, crease, curve, egg, folds, mix, noise, onto, pull, ramp, rod, sat, Sdf, smax, smin, smooth, unit, V3 } from '../kit';
 import type { Part } from '../part';
 import { around, flat, sixWays } from '../unwrap';
 import { B } from '../../../src/render/bones';
@@ -42,9 +42,9 @@ export function kerchief(): Part { return {
 // ───────── sash ─────────
 const HIP: V3 = (() => { const p = onto(vestBody, 'front', [[9.5, 101], [9.5, 101]], 1)[0]; return [p[0], p[1], p[2] - 1.6]; })();
 const sashF: Sdf = (() => {
-  const wraps = (x: number, y: number, z: number) => { const a = Math.atan2(x, -z) * 15; return crease(y * 0.62 + 0.04 * a + 5.1, a * 0.045, 2.2); }, on = (x: number, y: number, up: number): V3 => { const p = onto(vestBody, 'front', [[x, y], [x, y]], 1)[0]; return [p[0], p[1], p[2] - up]; };
+  const wraps = (x: number, y: number, z: number) => { const a = Math.atan2(x, -z), u = Math.cos(a), v = Math.sin(a), near = z < 0 ? bell(x - HIP[0], 5) : 0; /* the wraps run together at the knot */ return crease((y - HIP[1]) * 0.72 * (1 + 0.7 * near) + 1.5 * noise(u * 1.3 + 3, v * 1.3, 1.7) * (1 - near) + 5.1, u * 1.1, v * 1.1 + 2.2); }, on = (x: number, y: number, up: number): V3 => { const p = onto(vestBody, 'front', [[x, y], [x, y]], 1)[0]; return [p[0], p[1], p[2] - up]; };
   const k = egg(HIP, [1.9, 2.3, 1.4]), tails = [strip([add(HIP, [0.3, -1, 0]), on(10.6, 95, 1.0), on(11.2, 88, 0.9), [12.2, 80, HIP[2] + 0.3], [12.6, 74, HIP[2] + 0.1]], [1.0, 2.2, 2.7, 3.0, 2.8], [0.5, 0.1, -1], 0.26, 3), strip([add(HIP, [-0.6, -1, 0]), on(8.2, 94.5, 1.2), on(7.4, 88, 1.2), [7.2, 82, HIP[2] - 0.6]], [1.0, 2.1, 2.5, 2.2], [0.1, 0.1, -1], 0.26, 6)];
-  return (x, y, z) => { const c = beltC(x, y, z), t = y - beltY(x, z); let d = smax(Math.abs(c - 0.55 - 0.25 * bell(t, 2.5)) - 0.5 - 0.3 * wraps(x, y, z), Math.abs(t) - 3.5, 0.5); if (z < 0 && x > 2) { d = smin(d, k(x, y, z) + 0.14 * bump(y - HIP[1] - 0.3 * (x - HIP[0]), 0.4), 0.4); d = smin(d, Math.min(tails[0](x, y, z), tails[1](x, y, z)), 0.2); } return d; }; })();
+  return (x, y, z) => { const c = beltC(x, y, z), t = y - beltY(x, z); let d = smax(Math.abs(c - 0.55 - 0.25 * bell(t, 2.5)) - 0.5 - 0.42 * wraps(x, y, z), Math.abs(t) - 3.5, 0.5); if (z < 0 && x > 2) { d = smin(d, k(x, y, z) + 0.3 * bump(y - HIP[1] - 0.45 * (x - HIP[0]) - 0.5, 0.5) + 0.22 * bump(y - HIP[1] + 0.7 * (x - HIP[0]) + 1.0, 0.4) - 0.12 * Math.sin((x - HIP[0]) * 3.2 + y), 0.4); d = smin(d, Math.min(tails[0](x, y, z), tails[1](x, y, z)), 0.2); } return d; }; })();
 /** Knotted around the waist, in place of the belt or under it. */
 export function sash(): Part { return {
   name: 'sash', lift: 0.8, depth: 0.5, lo: [-21, 71, -18], hi: [21, 108, 17], cell: 0.22, tris: [640, 260, 80], texel: 4.6, fine: 2, slots: ['sash', 'trim', 'dark', 'dark'], near: [vestShell],
