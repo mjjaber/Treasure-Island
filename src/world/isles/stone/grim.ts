@@ -48,7 +48,7 @@ export const GRIMLATCH: Isle = {
     if (d < 13.4) h = d < 11.6 ? S.water : lerp(S.water, h, (d - 11.6) / 1.8); return level(x, z, h, GRIM.key[0], GRIM.key[1], 4, GRIM.key[2], 6);
   },
   pal: { rock: 0x8d8a8c, rock2: 0x6c6a72 }, woods: { trees: 14, palms: 6, lush: 0.8 },
-  mood: { haze: 1.5, fog: [0xa9b4b0, 0.3], fogNight: [0x1c3a34, 0.5], sun: 0.92, calls: [['clink', 1.6], ['gull', 2], ['creakslow', 1.2], ['crow', 1.1]], callsNight: [['clink', 2.4], ['moan', 1.1], ['creakslow', 1.8], ['owl', 0.7]] },
+  mood: { haze: 1.5, fog: [0xa9b4b0, 0.3], fogNight: [0x1c3a34, 0.5], sun: 0.92, calls: [['chainclink', 1.6], ['gull', 2], ['creakslow', 1.2], ['crow', 1.1]], callsNight: [['chainclink', 2.4], ['moan', 1.1], ['creakslow', 1.8], ['owl', 0.7]] },
   build(i, t) {
     const W = (x: number, z: number): [number, number] => [i.x + x, i.z + z], F = (x: number, z: number): [number, number] => { const p = i.fortPoint(x, z); return [p.x, p.z]; }, b = i.buildings.find((q) => q.kind === 'fort')!, S = SHAFT, [sx, sz] = W(S.x, S.z);
     // ── the great latch over the way in ──

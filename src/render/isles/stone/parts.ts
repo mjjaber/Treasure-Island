@@ -14,6 +14,7 @@ export const IRON = 0x45434a, RUST = 0x7c4a34, DARK = 0x1b1a1e, WOOD = 0x6f5238,
 /** Iron that has stood in salt air: dark, with rust that runs down. */
 export const rusty = (R: Rng, k = 0.4) => mixHex(tone(IRON, R.range(0.85, 1.2)), RUST, R.range(0, k * 2));
 
+const _a = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** A point on a rope or chain from a to b that hangs `sag` metres low in the middle. */
 export const slack = (a: V3, b: V3, sag: number, u: number): V3 => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)];
@@ -26,6 +27,16 @@ export function chain(g: Sculpt, R: Rng, a: V3, b: V3, s: number, o: { sag?: num
 
 /** Figures as single strokes in a box 1 wide and 1.5 high. */
 const FIG: Record<string, [number, number][][]> = { 0: [[[0.15, 0.3], [0.5, 0.02], [0.85, 0.3], [0.85, 1.2], [0.5, 1.48], [0.15, 1.2], [0.15, 0.3]]], 1: [[[0.2, 1.15], [0.55, 1.48], [0.55, 0]]], 2: [[[0.12, 1.2], [0.45, 1.48], [0.85, 1.2], [0.8, 0.8], [0.12, 0.02], [0.9, 0.05]]], 3: [[[0.12, 1.42], [0.85, 1.42], [0.42, 0.86], [0.86, 0.62], [0.82, 0.2], [0.45, 0], [0.1, 0.2]]], 4: [[[0.66, 0], [0.66, 1.48], [0.08, 0.5], [0.94, 0.5]]], 5: [[[0.85, 1.45], [0.2, 1.45], [0.15, 0.85], [0.62, 0.95], [0.88, 0.55], [0.7, 0.1], [0.12, 0.05]]], 6: [[[0.78, 1.45], [0.28, 0.95], [0.12, 0.4], [0.4, 0.02], [0.82, 0.2], [0.82, 0.62], [0.45, 0.85], [0.16, 0.6]]], 7: [[[0.1, 1.44], [0.9, 1.44], [0.38, 0]]], 8: [[[0.5, 0.82], [0.18, 1.12], [0.5, 1.48], [0.82, 1.12], [0.5, 0.82], [0.12, 0.4], [0.5, 0], [0.88, 0.4], [0.5, 0.82]]], 9: [[[0.82, 0.9], [0.45, 0.66], [0.16, 1.0], [0.4, 1.46], [0.82, 1.3], [0.82, 0.9], [0.6, 0]]] };
+/** Letters with straight strokes, like a hand with a wide brush: corners on a grid 4 wide and 6 high, strokes split by a space. */
+const ABC: Record<string, string> = { A: '00 26 40|13 33', B: '00 06 36 45 44 33 03|33 42 41 30 00', C: '45 36 16 05 01 10 30 41', D: '00 06 26 44 42 20 00', E: '46 06 00 40|03 33', F: '46 06 00|03 33', G: '45 36 16 05 01 10 30 41 43 23', H: '00 06|40 46|03 43', I: '20 26', J: '36 31 20 10 01', K: '00 06|46 03 40', L: '06 00 40', M: '00 06 23 46 40', N: '00 06 40 46', O: '10 01 05 16 36 45 41 30 10', P: '00 06 36 45 44 33 03', Q: '10 01 05 16 36 45 41 30 10|22 40', R: '00 06 36 45 44 33 03|23 40', S: '45 36 16 05 04 13 33 42 41 30 10 01', T: '06 46|26 20', U: '06 01 10 30 41 46', V: '06 20 46', W: '06 10 23 30 46', X: '00 46|06 40', Y: '06 23 46|23 20', Z: '06 46 00 40', "'": '26 24', '!': '26 22|21 20', '?': '05 16 36 45 44 23 22|21 20', '.': '20 21', '-': '13 33' };
+/** Words on a board, `h` metres high, their middle at (x, y). */
+export function words(g: Skin, b: Board, t: string, x: number, y: number, h: number, w: number, col: number, glow = 0, lift?: number, R?: Rng) { const k = h / 6, W = t.length * 5.2 - 1.2; [...t.toUpperCase()].forEach((c, i) => { const j = R ? R.range(-0.35, 0.35) : 0; strokes(g, b, (ABC[c] ?? '').split('|').filter(Boolean).map((l) => l.split(' ').map((q): [number, number] => [x + (i * 5.2 - W / 2 + +q[0]) * k, y + (+q[1] - 3 + j) * k])), w, col, glow, lift); }); }
+/** Stones of something that leans: every corner goes through f first (points and directions). */
+export class Tilt extends Skin { constructor(private m: THREE.Matrix4) { super(); } v(p: V3, n: V3, hex: number, a = 0, u = 0, w = 0, lay = 0) { const q = _p.set(...p).applyMatrix4(this.m), P: V3 = [q.x, q.y, q.z], d = _p.set(...n).transformDirection(this.m); return super.v(P, [d.x, d.y, d.z], hex, a, u, w, lay); } }
+/** A cannon barrel lying along -z from its breech at the origin: `k` its size, a path bent by f(0..1) → drop in metres. */
+export function barrel(g: Sculpt, k: number, col: number, f?: (u: number) => number) {
+  const L = 2.35 * k, n = f ? 12 : 1, P = (u: number): V3 => [0, f ? f(u) : 0, -u * L]; if (f) g.color(col).tube(Array.from({ length: n + 1 }, (_, i) => P(i / n)), [0.25 * k, 0.24 * k, 0.22 * k, 0.19 * k, 0.17 * k, 0.19 * k], 14); else g.push(0, 0, 0, 0, -Math.PI / 2).color(col).turn([[0, -0.24 * k], [0.09 * k, -0.22 * k], [0.1 * k, -0.15 * k], [0.06 * k, -0.1 * k], [0.16 * k, -0.06 * k], [0.25 * k, 0.02 * k], [0.26 * k, 0.12 * k], [0.29 * k, 0.13 * k, 1], [0.29 * k, 0.22 * k, 1], [0.25 * k, 0.24 * k], [0.235 * k, 0.9 * k], [0.26 * k, 0.91 * k, 1], [0.26 * k, 0.98 * k, 1], [0.215 * k, 1 * k], [0.18 * k, 2.05 * k], [0.21 * k, 2.1 * k], [0.24 * k, 2.2 * k], [0.24 * k, 2.3 * k], [0.19 * k, 2.35 * k, 1], [0.13 * k, 2.35 * k, 1], [0.11 * k, 2.2 * k], [0.1 * k, 1.7 * k], [0, 1.7 * k]], 22, { paint: (_q, _a, i) => (i > 18 ? 0x141216 : i === 7 || i === 8 || i === 11 || i === 12 ? tone(col, 1.15) : col) }).pop();
+}
 /** A place on a surface to write on: middle, to the right, up, away from it. */
 export interface Board { c: V3; r: V3; u: V3; n: V3 }
 /** The face of something that looks along yaw. */
@@ -52,6 +63,10 @@ export function ringWall(g: Skin, R: Rng, p: { x: number; z: number; r: number; 
     const y0 = p.y0 + j * h, y = y0 + h / 2, y1 = y0 + h, D = (p.doors ?? []).filter((d) => y > d.y0 - 0.1 && y < d.y1 + 0.1); for (const d of D) { const near = cut.filter((a) => a < d.a - d.w - 0.3 / p.r || a > d.a + d.w + 0.3 / p.r); cut = [...near, d.a - d.w, d.a + d.w].sort((a, b) => a - b); }
     for (let i = 1; i < cut.length; i++) { const b = cut[i - 1], c = cut[i], m = (b + c) / 2; if (p.hole?.(m, y, h, c - b) || D.some((d) => Math.abs(m - d.a) < d.w * 0.9)) continue; const P = (a: number, yy: number): V3 => [p.x + Math.cos(a) * rad(yy), yy, p.z + Math.sin(a) * rad(yy)]; face(g, [P(b, y0), P(c, y0), P(c, y1), P(b, y1)], [Math.cos(m) * sg, 0, Math.sin(m) * sg], (p.out ?? 0.045) + R.range(0, 0.05), tone(vary(p.col, R.next(), R.next()), p.dim?.(m, y) ?? 1), { flat: p.flat }); } }
 }
+/** A straight wall of dressed stones between two places on the ground plan, seen from the side `n`. `hole(along 0..1, y)` true = no stone there. */
+export function flatWall(g: Skin, R: Rng, p: { a: [number, number]; b: [number, number]; y0: number; y1: number; n: V3; row?: number; w?: number; col: number; dim?: (u: number, y: number) => number; hole?: (u: number, y: number) => boolean; flat?: boolean; out?: number }) {
+  const L = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]), rows = Math.max(1, Math.round((p.y1 - p.y0) / (p.row ?? 0.55))), h = (p.y1 - p.y0) / rows, n = Math.max(1, Math.round(L / (p.w ?? 1.1))); for (let j = 0; j < rows; j++) { const cut = [0]; for (let i = 1; i < n + (j % 2); i++) cut.push(Math.max(0.06, Math.min(0.94, (i - (j % 2) * 0.5 + R.range(-0.15, 0.15)) / n))); cut.push(1); const y0 = p.y0 + j * h; for (let i = 1; i < cut.length; i++) { const m = (cut[i] + cut[i - 1]) / 2, P = (u: number, y: number): V3 => [lerp(p.a[0], p.b[0], u), y, lerp(p.a[1], p.b[1], u)]; if (cut[i] - cut[i - 1] < 0.01 || p.hole?.(m, y0 + h / 2)) continue; face(g, [P(cut[i - 1], y0), P(cut[i], y0), P(cut[i], y0 + h), P(cut[i - 1], y0 + h)], p.n, (p.out ?? 0.045) + R.range(0, 0.05), tone(vary(p.col, R.next(), R.next()), p.dim?.(m, y0 + h / 2) ?? 1), { flat: p.flat }); } }
+}
 /** Flat stones in rings around a middle; y is their top. */
 export function ringFloor(g: Skin, R: Rng, p: { x: number; z: number; r0: number; r1: number; y: number; rows?: number; w?: number; a0?: number; a1?: number; col: number; flat?: boolean; hole?: (a: number, r: number) => boolean }) {
   const rows = p.rows ?? Math.max(1, Math.round((p.r1 - p.r0) / 1.3)), a0 = p.a0 ?? 0, a1 = p.a1 ?? TAU, whole = a1 - a0 > TAU - 0.01; for (let j = 0; j < rows; j++) { const r0 = lerp(p.r0, p.r1, j / rows), r1 = lerp(p.r0, p.r1, (j + 1) / rows), n = Math.max(3, Math.round(((a1 - a0) * (r0 + r1)) / 2 / (p.w ?? 1.5))), o = whole ? R.range(0, 1) : 0, cut = Array.from({ length: n + 1 }, (_, i) => a0 + ((i + o + (i && i < n ? R.range(-0.14, 0.14) : 0)) / n) * (a1 - a0)); for (let i = 0; i < n; i++) { const b = cut[i], c = cut[i + 1]; if (p.hole?.((b + c) / 2, (r0 + r1) / 2)) continue; const P = (a: number, rr: number): V3 => [p.x + Math.cos(a) * rr, p.y - 0.035, p.z + Math.sin(a) * rr], t = () => R.range(-0.05, 0.05); face(g, [P(b, r0), P(c, r0), P(c, r1), P(b, r1)], unit([t(), 1, t()]), 0.03 + R.range(0, 0.02), vary(p.col, R.next(), R.next()), { flat: p.flat, in: 0.045 }); } }
@@ -76,7 +91,6 @@ export function part(s: Stuff, o: V3, key: string, geo: THREE.BufferGeometry[], 
 export const roll = (m: THREE.Matrix4, o: V3, yaw: number, rx: number, rz = 0, d: V3 = [0, 0, 0]) => { _q.setFromEuler(_e.set(rx, yaw, rz, 'YXZ')); m.compose(_p.set(o[0] + d[0], o[1] + d[1], o[2] + d[2]), _q, _s.set(1, 1, 1)); m.multiply(_a.makeRotationY(-yaw)); return m.multiply(_a.makeTranslation(-o[0], -o[1], -o[2])); };
 /** Brightness of a moving part's own light, 0..1. */
 export const shine = (k: Kit, i: number, v: number) => { const u = rigOf(k).uGl; if (u.length) u[i] = v; };
-const _a = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 /** Matrix that turns around the point o and then moves by d. */
 export const turn = (m: THREE.Matrix4, o: V3, rx: number, ry: number, rz: number, d: V3 = [0, 0, 0], s = 1) => { _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')); m.compose(_p.set(o[0] + d[0], o[1] + d[1], o[2] + d[2]), _q, _s.set(s, s, s)); return m.multiply(_a.makeTranslation(-o[0], -o[1], -o[2])); };
 
@@ -98,7 +112,7 @@ export class Glass {
   private L: THREE.BufferGeometry[] = []; constructor(private s: Stuff) {}
   /** f: place → [sway, phase, 0, thickness]. */
   put(g: Sculpt, f: (x: number, y: number, z: number) => number[] = () => [0, 0, 0, 0.3]) { this.L.push(tag(g.build(), 'gb', 4, f)); return this; }
-  done(order = 7) { if (!this.L.length) return null; const m = new THREE.Mesh(join(this.L), glassMat()); m.matrixAutoUpdate = false; m.renderOrder = order; this.L = []; return this.s.k.add(m, true); }
+  done(order = 7) { if (!this.L.length) return null; const m = new THREE.Mesh(join(this.L), glassMat()); m.matrixAutoUpdate = false; m.renderOrder = order; this.L = []; return this.s.k.add(m, false); }
 }
 
 /** Paper lanterns that rise into the night sky: `n` of them, each let go from a place at a moment. One draw, moved in the shader. */
@@ -120,3 +134,10 @@ export function taper(g: Sculpt, R: Rng, x: number, y: number, z: number, h: num
   g.color(0x2a2018).tube([[lx, h - r * 0.34, lz], [lx + r * 0.05, h + r * 0.16, lz], [lx + r * 0.12, h + r * 0.3, lz + r * 0.05]], [r * 0.06, r * 0.05, r * 0.035], 5); g.pop(); return [x + lx + r * 0.1, y + h + r * 0.1, z + lz];
 }
 
+
+let sootM: THREE.Material | null = null;
+/** Soot on the ground: a dark star with long rays that lies on the land. `f(angle, 0..1)` = how black. One draw. */
+export function soot(s: Stuff, x: number, z: number, r: number, f: (a: number, v: number) => number, col = 0x171210) {
+  const n = Math.round(Math.min(s.tier > 1 ? 88 : 48, 24 + r * 3)), m = Math.round(Math.min(s.tier > 1 ? 27 : 14, 4 + r)), P: number[] = [], C: number[] = [], I: number[] = [], c = new THREE.Color(col); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, v = j / m, X = x + Math.cos(a) * r * v, Z = z + Math.sin(a) * r * v; P.push(X, s.ground(X, Z) + 0.07, Z); C.push(c.r, c.g, c.b, Math.max(0, Math.min(1, f(a, v)))); } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); sootM ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false }); const M = new THREE.Mesh(g, sootM); M.matrixAutoUpdate = false; M.renderOrder = 1; s.k.add(M, false);
+}

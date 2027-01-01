@@ -6,7 +6,7 @@ import { Deed, memo, now, secret } from '../../deeds';
 
 /** Cindertooth Fort: three letters, one cannon, and embers that will not be told. */
 voices({
-  sizzle: (v) => { v.air(0, 0.14, 1.1, 6200, 2400, 'bandpass', 0.8, 0.02); v.air(0.05, 0.06, 1.6, 3000, 900, 'highpass', 0.5, 0.1); },
+  hisswet: (v) => { v.air(0, 0.14, 1.1, 6200, 2400, 'bandpass', 0.8, 0.02); v.air(0.05, 0.06, 1.6, 3000, 900, 'highpass', 0.5, 0.1); },
   embercrack: (v) => { for (const t of [0, 0.11, 0.37, 0.52]) { v.air(t, 0.12, 0.035, 2600, 1200, 'bandpass', 2, 0.001); v.tone(t, 'triangle', 420 - t * 200, 160, 0.03, 0.03, 0.001); } },
   rumblelow: (v) => { v.tone(0, 'sine', 44, 36, 0.3, 3.2, 1); v.air(0, 0.16, 2.8, 160, 70, 'lowpass', 1, 0.9); },
   fuselit: (v) => { v.air(0, 0.1, 1.05, 4200, 6800, 'bandpass', 1.4, 0.03); for (let i = 0; i < 8; i++) v.air(i * 0.13, 0.06, 0.04, 5200, 3000, 'bandpass', 3, 0.001); },
@@ -40,7 +40,7 @@ export const CINDER_DEEDS: Record<string, Deed> = {
   },
   'cindertooth-mend': (g, s, _i, mine) => { if (!memo[WALL]) { if (mine) g.hud.toast('It is standing. Just. A cough would do it, but a cannonball is traditional.'); return; } memo[WALL] = 0; memo['cindertooth fell'] = -99; sound.play('crash', s.x, s.y + 1, s.z, 0.6); if (mine) g.hud.toast('Stone by stone, the bad wall is bad again.'); },
   'cindertooth-bucket': (g, s, _i, mine) => {
-    const t = now(g), P = g.view.parts; memo['cindertooth wet' + s.n] = t; sound.play('splash', s.x, s.y + 0.6, s.z, 0.5); sound.play('sizzle', s.x, s.y + 0.6, s.z); for (let k = 0; k < 10; k++) setTimeout(() => P.add(s.x + (Math.random() - 0.5), s.y + 0.6, s.z + (Math.random() - 0.5), 0, 1.6 + Math.random(), 0, 0.5, 2.2, 1, 1, 1, 0.5, 0.7, -0.1), k * 120);
+    const t = now(g), P = g.view.parts; memo['cindertooth wet' + s.n] = t; sound.play('splash', s.x, s.y + 0.6, s.z, 0.5); sound.play('hisswet', s.x, s.y + 0.6, s.z); for (let k = 0; k < 10; k++) setTimeout(() => P.add(s.x + (Math.random() - 0.5), s.y + 0.6, s.z + (Math.random() - 0.5), 0, 1.6 + Math.random(), 0, 0.5, 2.2, 1, 1, 1, 0.5, 0.7, -0.1), k * 120);
     if (!mine) return; const all = HEAPS.every((_h, k) => t - (memo['cindertooth wet' + k] ?? -99) < 90); g.hud.toast(all ? 'All three are out. For a moment. Then they are not. You are now an honorary gunner.' : ['It hisses at you and carries on.', 'The ember drinks it and asks for another.', 'Steam. Silence. Then a small, smug crackle.'][s.n % 3]); if (all) { sound.play('win', s.x, s.y, s.z, 0.6); P.spark(s.x, s.y + 1, s.z, 24, 1, 0.6, 0.25); }
   },
   'cindertooth-bell': (g, s, _i, mine) => { memo['cindertooth bell'] = now(g); for (let k = 0; k < 5; k++) setTimeout(() => sound.play('bell' + (k % 2), s.x, s.y + 2, s.z), k * 260); if (mine) g.hud.toast(['Far away somebody shouts: "WE KNOW!"', 'Nobody comes. It has been rung rather a lot.', 'One bucket in the line falls over, out of habit.'][Math.floor(Math.random() * 3)]); },

@@ -4,7 +4,7 @@ import { Deed, memo, now, secret } from '../../deeds';
 
 /** Grimlatch Fort: the wheels of cell 7, the warden's papers, things that clink. */
 voices({
-  clink: (v) => { for (const [t, f] of [[0, 2100], [0.07, 2650], [0.16, 1900]]) v.tone(t, 'triangle', f, f * 0.97, 0.05, 0.12, 0.002); v.air(0, 0.03, 0.1, 5200, 3600, 'bandpass', 3, 0.002); },
+  chainclink: (v) => { for (const [t, f] of [[0, 2100], [0.07, 2650], [0.16, 1900]]) v.tone(t, 'triangle', f, f * 0.97, 0.05, 0.12, 0.002); v.air(0, 0.03, 0.1, 5200, 3600, 'bandpass', 3, 0.002); },
   creakslow: (v) => { v.tone(0, 'sawtooth', 92, 128, 0.028, 0.9, 0.25); v.tone(0.1, 'sawtooth', 187, 246, 0.014, 0.8, 0.3); v.tone(1.15, 'sawtooth', 120, 88, 0.024, 0.7, 0.2); },
   moan: (v) => { v.tone(0, 'sine', 196, 174, 0.05, 2.2, 0.7); v.tone(0.1, 'sine', 294, 262, 0.03, 2, 0.8); v.tone(0.4, 'triangle', 233, 220, 0.018, 1.8, 0.8); },
   crow: (v) => { for (const t of [0, 0.34, 0.66]) { v.tone(t, 'sawtooth', 620, 430, 0.05, 0.2, 0.02); v.air(t, 0.04, 0.16, 1500, 900, 'bandpass', 2, 0.01); } },
@@ -22,14 +22,14 @@ const W = (k: number) => 'grimlatch wheel' + k, DOOR = 'grimlatch door', digit =
 export const GRIM_DEEDS: Record<string, Deed> = {
   'grimlatch-page': (g, s, _i, mine) => { if (mine) g.menus.read(...PAGES[s.n]); },
   'grimlatch-knock': (g, s, _i, mine) => { memo['grimlatch knock'] = now(g); sound.play('biglock', s.x, s.y + 7, s.z); if (mine) g.hud.toast(['It says "bong". That is a no.', 'Somewhere inside, something turns over and goes back to sleep.', 'Every chain on the island answers.'][Math.floor(Math.random() * 3)]); },
-  'grimlatch-swing': (g, s) => { memo['grimlatch swing'] = now(g); sound.play('creakslow', s.x, s.y + 4, s.z); sound.play('clink', s.x, s.y + 4, s.z); },
+  'grimlatch-swing': (g, s) => { memo['grimlatch swing'] = now(g); sound.play('creakslow', s.x, s.y + 4, s.z); sound.play('chainclink', s.x, s.y + 4, s.z); },
   'grimlatch-keys': (g, s, _i, mine) => { const n = (memo['grimlatch keys'] = (memo['grimlatch keys'] ?? 0) + 1); sound.play('keysfall', s.x, s.y + 1.5, s.z); if (mine) g.hud.toast([`Key number ${n * 7 - 6} of four hundred. It opens the drawer with the other keys.`, 'This one is a spoon with ambitions.', 'This one opens nothing, but it does so with great style.', 'This one is labelled "not this one".'][n % 4]); },
   'grimlatch-cell': (g, s, _i, mine) => { sound.play('page', s.x, s.y + 1, s.z); if (mine) g.hud.toast(CELL[s.n]); },
   'grimlatch-wheel': (g, s) => { memo[W(s.n)] = (memo[W(s.n)] ?? 0) + 1; sound.play('ratchet', s.x, s.y + 1.2, s.z); void g; },
   'grimlatch-bolt': (g, s, i, mine) => {
     if (memo[DOOR]) { memo[DOOR] = 0; for (let k = 0; k < 3; k++) memo[W(k)] = 0; sound.play('clack', s.x, s.y + 1, s.z); if (mine) g.hud.toast('Cell 7 falls shut. The wheels spin back to nothing.'); return; }
     if (CODE.every((c, k) => DAYS[c] === digit(k))) { memo[DOOR] = 1; sound.play('crank', s.x, s.y + 1, s.z); setTimeout(() => sound.play('found', s.x, s.y + 1, s.z), 500); if (mine) { g.hud.toast('The bolt slides back as if it had been waiting for manners.'); secret(g, i, 0); } return; }
-    memo['grimlatch rattle'] = now(g); sound.play('clink', s.x, s.y + 1, s.z); sound.play('thud', s.x, s.y + 1, s.z, 0.5); if (mine) g.hud.toast(`The bolt does not move at ${digit(0)} - ${digit(1)} - ${digit(2)}. It enjoys this.`);
+    memo['grimlatch rattle'] = now(g); sound.play('chainclink', s.x, s.y + 1, s.z); sound.play('thud', s.x, s.y + 1, s.z, 0.5); if (mine) g.hud.toast(`The bolt does not move at ${digit(0)} - ${digit(1)} - ${digit(2)}. It enjoys this.`);
   },
   'grimlatch-bell': (g, s, _i, mine) => { memo['grimlatch bell'] = now(g); sound.play('bell0', s.x, s.y + 2, s.z); if (mine) g.hud.toast('Roll call. Nobody is missing. Nobody is here, either.'); },
 };

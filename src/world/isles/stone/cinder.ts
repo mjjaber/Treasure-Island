@@ -33,7 +33,7 @@ export const ROOMYAW = ang(ROOM.x, ROOM.z, CANNON.x, CANNON.z);
 export const MELTED: P3[] = [[-44, -14.5, 0.5], [-39.5, -12.6, 0.1], [-48.8, -14.2, 0.95]], HEAPS: P3[] = [[-37.6, 15.2, 1], [-27.8, -12.5, 0.8], [-60, -11, 0.9]];
 export const KEG: P3 = [-50.5, 27.5, 0], HUT: [number, number] = [-7, -48], FLAGS: P3[] = [[-28.5, 9.5, 0.2], [-42.5, 24.5, 1.3], [20, -50, -0.4], [4, -47.5, 0.3]];
 /** The line of buckets from the beach to the fort. */
-export const BUCKETS: [number, number][] = (() => { const P: [number, number][] = [[14.5, -76], [15.6, -66], [16.5, -56], [13.6, -46], [12, -37], [5.5, -31], [-8, -33.5], [-20, -33], [-27, -23], [-27.4, -14]], L: [number, number][] = []; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.3); for (let i = 0; i < n; i++) L.push([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]); } return L.filter((p) => Math.hypot(p[0] - 11, p[1] + 52) > 0); })();
+export const BUCKETS: [number, number][] = (() => { const P: [number, number][] = [[15.5, -77], [14.6, -67], [13.6, -58], [12.7, -48], [11.8, -38], [5.5, -31.5], [-8, -33.5], [-20, -33], [-27, -23], [-27.4, -14]], L: [number, number][] = []; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.3); for (let i = 0; i < n; i++) L.push([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]); } return L; })();
 /** From the tower's own upright coordinates to the world: it leans. */
 export const leanAt = (i: Island, x: number, y: number, z: number): P3 => { const c = Math.cos(TOOTH.lean), s = Math.sin(TOOTH.lean); return [i.x + TOOTH.x + x * c - y * s, TOOTH.y + x * s + y * c, i.z + TOOTH.z + z]; };
 
@@ -46,7 +46,7 @@ export const CINDERTOOTH: Isle = {
     return carve(x, z, h, [[-57, 6, -2.4], [-72, 9, -2.6], [-98, 12, -6]], 2.7, 4.2);
   },
   pal: { rock: 0x6b5f5b, rock2: 0x453c3b, grass: 0x8a8c50, grass2: 0x6e7444, sand: 0xd2c0a0 }, woods: { trees: 9, palms: 5, lush: 0.55, tropic: 0 },
-  mood: { haze: 1.7, fog: [0xc9a58c, 0.35], fogNight: [0x4a2016, 0.5], sun: 0.95, calls: [['gull', 1.6], ['sizzle', 1.5], ['embercrack', 3], ['creakslow', 1]], callsNight: [['embercrack', 6], ['sizzle', 2], ['rumblelow', 1], ['owl', 0.6]] },
+  mood: { haze: 1.7, fog: [0xc9a58c, 0.35], fogNight: [0x4a2016, 0.5], sun: 0.95, calls: [['gull', 1.6], ['hisswet', 1.5], ['embercrack', 3], ['creakslow', 1]], callsNight: [['embercrack', 6], ['hisswet', 2], ['rumblelow', 1], ['owl', 0.6]] },
   build(i, t) {
     const W = (x: number, z: number): [number, number] => [i.x + x, i.z + z], T = TOOTH, [tx, tz] = W(T.x, T.z);
     // ── half a tower ──
@@ -73,7 +73,7 @@ export const CINDERTOOTH: Isle = {
     // ── a keg at the rim. He calls it the quick way down ──
     { const [x, z] = W(KEG[0], KEG[1]), y = i.height(x, z); t.site('keg', x, z, { yaw: ang(KEG[0], KEG[1], HOLE.x, HOLE.z), room: 2.4 }); t.solid(cyl(x, z, y - 1, y + 0.5, 0.5)); t.spot({ x, z, r: 2, label: 'Sit on it and light it', icon: 'fire', deed: 'cindertooth-keg', hold: 0.5 }); t.sight('keg', 'The Quick Way Down', 'A seat, a fuse and a pool. He tested it once and has been smiling since.', x, z, 5); }
     { const [x, z] = W(-51.3, 19), y = i.height(i.x + KEG[0], i.z + KEG[1]); t.zone({ k: 'push', x, z, r: 11, y0: y + 1.6, y1: y + 16, p: 13, yaw: ang(KEG[0], KEG[1], HOLE.x, HOLE.z) }); }
-    for (const [x, z, a] of FLAGS) { const [X, Z] = W(x, z); t.site('flag', X, Z, { yaw: a, n: Math.round(x * 7) & 7 }); t.solid(cyl(X, Z, i.height(X, Z) - 1, i.height(X, Z) + 5, 0.12)); } for (const [x, z] of BUCKETS) { const [X, Z] = W(x, z); t.site('bucket', X, Z, { n: Math.round(x * 13 + z * 7) }); }
+    for (const [x, z, a] of FLAGS) { const [X, Z] = W(x, z); t.site('flag', X, Z, { yaw: a, n: Math.round(x * 7) & 7 }); t.solid(cyl(X, Z, i.height(X, Z) - 1, i.height(X, Z) + 5, 0.12)); } for (const [x, z] of BUCKETS) { const [X, Z] = W(x, z); if (Math.hypot(i.height(X + 0.6, Z) - i.height(X - 0.6, Z), i.height(X, Z + 0.6) - i.height(X, Z - 0.6)) > 0.5) continue; t.site('bucket', X, Z, { n: Math.round(x * 13 + z * 7) }); }
     for (const [x, z, s] of [[-63, -19, 1], [-28, 25, 1.15], [-19, 34, 0.85], [-60, 27, 1], [-34, -34, 0.9], [-70, 18, 0.8]] as P3[]) { const [X, Z] = W(x, z); t.site('charred', X, Z, { s, yaw: x, room: 2, n: Math.round(x * 3) }); t.solid(cyl(X, Z, i.height(X, Z) - 1, i.height(X, Z) + 4 * s, 0.34 * s)); }
     for (const q of [stack({ x: i.x - 80, z: i.z - 2, y: -2, h: 8, r: 2.4, lean: 0.14, far: true }), stack({ x: i.x - 84, z: i.z + 21, y: -2.6, h: 6, r: 1.9, far: true }), pile({ x: i.x - 72, z: i.z + 1.5, y: 1, r: 2.6, h: 2.2, n: 5 })]) put(i, t, 'rock', { ...q, cell: 0.6, far: true, moss: 0.1 });
     for (const [x, z, r, h] of [[-44, 17.5, 1.9, 1.3], [-58, -8, 2, 1.5], [-63.5, 14, 2, 1.4]]) put(i, t, 'rock', pile({ x: i.x + x, z: i.z + z, y: i.height(i.x + x, i.z + z), r, h, n: 5, moss: 0 }));
