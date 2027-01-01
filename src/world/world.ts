@@ -283,6 +283,7 @@ export class Island {
       spot: (s) => { this.spots.push({ ...s, y: s.y ?? this.height(s.x, s.z), n: s.n ?? 0 }); }, zone: (q) => { this.zones.push(q); },
       secret: (loot, x, z, y = this.height(x, z)) => this.secrets.push({ x, y, z, loot }) - 1,
       riddle: (label, x, z, r = 7) => { this.landmarks.push({ kind: 'own', label, x, z, y: this.height(x, z), yaw: 0 }); keep(x, z, r); },
+      bald: (x, z, r, k = 1) => { this.bald.push([x, z, r, k]); },
       noise: (k, x, y, z, r, v = 1) => { this.noises.push({ k, x, y, z, r, v }); },
       lamp: (x, y, z, o = {}) => { this.lanterns.push({ x, y, z, ...o }); },
     }; return T;
@@ -306,8 +307,10 @@ export class Island {
       if (k > 0) this.h[j * n + i] = lerp(this.h[j * n + i], y, k);
     }
   }
+  /** Floors and caves of an island's own: x, z, radius, how bare. */ private bald: [number, number, number, number][] = [];
   /** How much floor or paving covers the ground here: 0 wild, 1 nothing can grow. */
   built(x: number, z: number) {
+    for (const q of this.bald) if (hyp(x - q[0], z - q[1]) < q[2]) return q[3];
     if (this.type !== 'haven' && this.type !== 'fort') return 0; const P = this.plaza, D = this.dock; let w = 0;
     for (const b of this.buildings) { if (b.kind === 'dock') continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - b.x, dz = z - b.z, lx = (dx * c - dz * s) / b.s, lz = (dx * s + dz * c) / b.s, [hw, z0, z1] = b.kind === 'fort' ? [4.9, -4.9, 4.9] : [3.3, -3.1, 3.9]; if (Math.abs(lx) < hw && lz > z0 && lz < z1) return 1; }
     if (this.type === 'haven') { const px = x - P.x, pz = z - P.z, out = px * D.dx + pz * D.dz, side = Math.abs(px * D.dz - pz * D.dx); w = smooth(12.9, 11.3, hyp(px, pz)); if (out > 0 && out < hyp(D.x - P.x, D.z - P.z) + 1) w = Math.max(w, smooth(2.1, 1.4, side)); }

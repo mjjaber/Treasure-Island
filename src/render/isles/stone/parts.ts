@@ -156,11 +156,12 @@ const blown = () => rawMat({ transparent: true, blending: THREE.CustomBlending, 
 void main(){ vec3 n=normalize(vN),V=normalize(uCam-vW); if(dot(n,V)<0.) n=-n; float nv=max(dot(n,V),0.),t=uFogP.w,fr=pow(1.-nv,4.),rim=pow(1.-nv,1.6); vec3 L=mix(uAmbGnd,uAmbSky,n.y*.5+.5),c=vC.rgb;
   #ifdef HI
   float sh=cloudLit(vW.xz)*sunLit(vW,n),u=texture2D(uNoise,vW.xy*.11+vW.z*.07+vP).r; vec3 B=normalize(n+(vec3(u,texture2D(uNoise,vW.zy*.13+vP).g,.5)-.5)*.18),R=reflect(-V,B),H=normalize(V+uSunDir); vec3 sky=skyAt(vec3(R.x,abs(R.y),R.z));
-  float back=pow(max(dot(-V,uSunDir)*.5+.5,0.),3.),sp=pow(max(dot(B,H),0.),240.)*5.+pow(max(dot(B,H),0.),26.)*.28; float a=clamp(mix(.30,.62,vK)+.45*rim+.12*u,0.,.96); vec3 deep=mix(c*c*1.15,c*.95,rim*.5+.35*u);
-  vec3 col=deep*(L*(.75+.35*n.y)+uSunCol*sh*(.22+.5*max(dot(n,uSunDir),0.)+.95*back*(1.-.5*rim)))*a*1.25; col+=sky*(.05+.62*fr)+uSunCol*sh*sp*mix(vec3(1.),c,.2); col+=lampsAt(vW,n)*c*(.5+.5*rim)*a;
-  float g=vC.a*(.10+1.9*uNight)*(.86+.14*sin(t*1.1+vP*20.+vW.y)); col+=c*g*(.35+.85*nv+.5*u); gl_FragColor=vec4(outc(veil(col,vW)),clamp(a+fr*.5+g*.2,0.,1.));
+  float back=pow(max(dot(-V,uSunDir)*.5+.5,0.),3.),sp=pow(max(dot(B,H),0.),240.)*5.+pow(max(dot(B,H),0.),26.)*.28; float a=clamp(mix(.5,.8,vK)+.38*rim+.14*u,0.,.97); vec3 deep=mix(c*c*1.5,c*1.12,rim*.45+.4*u);
+  vec3 col=deep*(L*(.75+.35*n.y)+uSunCol*sh*(.22+.5*max(dot(n,uSunDir),0.)+.95*back*(1.-.5*rim)))*a*1.25; col+=sky*(.05+.5*fr)+uSunCol*sh*sp*mix(vec3(1.),c,.2); col+=lampsAt(vW,n)*c*(.5+.5*rim)*a;
+  // the light inside: hottest where one looks straight through, deep in colour towards the edge, a thin bright line on the rim
+  float g=vC.a*(.12+1.5*uNight)*(.84+.16*sin(t*1.1+vP*20.+vW.y)),hot=nv*nv*nv; col+=mix(c*c*.8,c*1.25+vec3(.16,.13,.1),hot*(.55+.6*u))*g*(.3+.9*hot+.35*u)+c*g*.5*fr; gl_FragColor=vec4(outc(veil(col,vW)),clamp(a+fr*.5+g*.2,0.,1.));
   #else
-  vec3 R=reflect(-V,n); float a=.5+.35*rim; vec3 col=c*(L+uSunCol*.45)*a+skyAt(vec3(R.x,abs(R.y),R.z))*(.05+.5*fr)+c*vC.a*(.12+1.5*uNight)*(.4+.6*nv); vec4 f=fogAt(vW); gl_FragColor=vec4(outc(mix(col,f.rgb*a,f.a)),a);
+  vec3 R=reflect(-V,n); float a=.62+.3*rim; vec3 col=c*(L+uSunCol*.45)*a+skyAt(vec3(R.x,abs(R.y),R.z))*(.05+.5*fr)+c*vC.a*(.12+1.3*uNight)*(.25+.85*nv*nv); vec4 f=fogAt(vW); gl_FragColor=vec4(outc(mix(col,f.rgb*a,f.a)),a);
   #endif
 }` });
 let glassM: THREE.Material | null = null; const glassMat = () => (glassM ??= blown());
