@@ -14,9 +14,9 @@ import { diveGrowth, diveVents, prepareDives } from './dives';
 /** How far things reach, per quality level: near models, small things, everything (metres), cross-fade, share of plants, floor cells per tile, triangles that near models may use. */
 const REACH = [
   { near: -20, small: 12, far: 30, fade: 2, dens: 0.5, cells: 12, load: 20e3 },
-  { near: 9, small: 14, far: 38, fade: 2, dens: 0.66, cells: 24, load: 80e3 },
-  { near: 11, small: 19, far: 46, fade: 2.5, dens: 0.9, cells: 36, load: 150e3 },
-  { near: 19, small: 30, far: 60, fade: 3, dens: 1, cells: 36, load: 420e3 },
+  { near: 9, small: 14, far: 38, fade: 1.6, dens: 0.66, cells: 24, load: 70e3 },
+  { near: 11, small: 19, far: 46, fade: 1.8, dens: 0.9, cells: 36, load: 120e3 },
+  { near: 19, small: 30, far: 60, fade: 2.4, dens: 1, cells: 36, load: 320e3 },
 ];
 type Key = Species | FarShape | RockKind | 'grass' | 'kelp' | 'fKelp';
 type Stand = FarShape | 'fKelp';
@@ -40,7 +40,7 @@ export function reefSpots(x: number, z: number, r: number, want?: Species[]) { c
 
 /** The sea floor and everything that grows on it. */
 export class Reef implements Scenery {
-  group = new THREE.Group(); tiles = new Map<number, TileT>(); private bed = new SeabedView(); private batch = new Map<Key, Batch>(); private light = new ReefLight(); private tier = 2; private R = REACH[2]; private last = { x: 1e9, y: 0, z: 0, yaw: 0, pitch: 0, mode: -1 }; private dirty = true; private todo: Key[] = []; /** near models come closer in crowded places, slowly, so that the cross-fade hides it */ private crowd = 1; private pl = Array.from({ length: 4 }, () => new THREE.Vector3());
+  group = new THREE.Group(); tiles = new Map<number, TileT>(); private bed = new SeabedView(); private batch = new Map<Key, Batch>(); private light = new ReefLight(); private tier = 2; private R = REACH[2]; private last = { x: 1e9, y: 0, z: 0, yaw: 0, pitch: 0, mode: -1 }; private dirty = true; private todo: Key[] = []; /** near models come closer in crowded places, slowly, so that the cross-fade hides it */ private crowd = 0.75; private pl = Array.from({ length: 4 }, () => new THREE.Vector3());
   constructor() {
     live = this; this.group.add(this.bed.group, this.light.group); reefMats();
     // models are made one by one in the first seconds of the game
@@ -69,7 +69,7 @@ export class Reef implements Scenery {
 
   /** Moves the end of the near models towards what the triangle allowance can pay for. True while it is moving. */
   private ease(dt: number, under: boolean) {
-    if (!under || this.R.near < 0) return false; let n = 0; for (const [k, b] of this.batch) if (FAR[k as Species]) n += (b.mesh.geometry.index!.count / 3) * b.n; const q = n / this.R.load, go = q > 1 ? -Math.min(1, (q - 1) * 2 + 0.15) : q < 0.8 && this.crowd < 1 ? Math.min(0.5, (0.8 - q) * 1.5) : 0;
+    if (!under || this.R.near < 0) return false; let n = 0; for (const [k, b] of this.batch) if ((SPECIES as Key[]).includes(k)) n += (b.mesh.geometry.index!.count / 3) * b.n; const q = n / this.R.load, go = q > 1 ? -Math.min(1, (q - 1) * 2 + 0.15) : q < 0.8 && this.crowd < 1 ? Math.min(0.5, (0.8 - q) * 1.5) : 0;
     if (!go) return false; const old = this.crowd; this.crowd = Math.max(0.5, Math.min(1, old + go * dt * 0.45)); return this.crowd !== old;
   }
 
@@ -119,7 +119,7 @@ export class Reef implements Scenery {
     { const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), f = [-sy * cp, sp, -cy * cp], r = [cy, 0, -sy], u = [sy * sp, cp, cy * sp], h = c.fov / 2, v = Math.atan(Math.tan(h) * (innerHeight / innerWidth)); const set = (q: THREE.Vector3, a: number[], k: number, an: number) => q.set(a[0] * k * Math.cos(an) + f[0] * Math.sin(an), a[1] * k * Math.cos(an) + f[1] * Math.sin(an), a[2] * k * Math.cos(an) + f[2] * Math.sin(an)); set(P[0], r, 1, h); set(P[1], r, -1, h); set(P[2], u, 1, v); set(P[3], u, -1, v); }
     const sees = (x: number, y: number, z: number, m: number) => { for (let i = 0; i < 4; i++) if (x * P[i].x + y * P[i].y + z * P[i].z < -m) return false; return true; };
     // from above the near models are kept for the last few metres
-    const near = under ? R.near * (R.near > 0 ? this.crowd : 1) : Math.min(R.near, 12), small = under ? R.small : Math.min(R.small, 13), dens = R.dens; reefU.uReef.value.set(near, small, reach || R.far, R.fade); const vents: { x: number; y: number; z: number; d: number }[] = [], shade = under && this.tier > 0;
+    const near = under ? R.near * (R.near > 0 ? this.crowd : 1) : Math.min(R.near, 12), small = under ? R.small * lerp(1, this.crowd, 0.6) : Math.min(R.small, 13), dens = R.dens; reefU.uReef.value.set(near, small, reach || R.far, R.fade); const vents: { x: number; y: number; z: number; d: number }[] = [], shade = under && this.tier > 0;
     for (const t of this.tiles.values()) {
       const dx = t.x + TILE / 2 - cam.x, dz = t.z + TILE / 2 - cam.z, d = Math.hypot(dx, dz), on = reach > 0 && d < reach + TILE * 0.72 && (under || t.y1 > -13) && sees(dx, (t.y0 + t.y1) / 2 - cam.y, dz, TILE * 0.72 + (t.y1 - t.y0) / 2 + 3); if (t.floor) t.floor.visible = on; if (!on || !t.plan) continue; const g = t.grown ? 1 : smooth(0, 1, t.age);
       for (const p of t.packs) {

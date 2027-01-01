@@ -112,7 +112,7 @@ export function reefMats(): ReefMats {
   #endif
   float h=aux.y; vec3 q=mat3(M)*p*sz; q*=mix(.3,1.,smoothstep(.35,1.5,distance(uCam,org+vec3(0.,h*H*sz,0.)))); vec2 s=surge(org+vec3(0.,h*3.,0.),t-h*.9); vec2 lean=vec2(sin(rnd*40.),cos(rnd*57.))*.5;
   wp=org+vec3(0.,h*H*sz,0.)+q; wp.xz+=(s*1.15+lean)*h*h*H*.11; float w=h*23.+rnd*20.; float l=aux.z*sz; wp.xz+=vec2(sin(t*1.25+w),cos(t*1.05+w*1.7))*l*.16; wp.y+=sin(t*1.1+w*2.)*l*.12; }
-  tint=mix(vec3(.80,.72,.55),vec3(.62,.84,.62),rnd); c4.a=.05+.07*aux.z;`,
+  vDz.x=1.-smoothstep(uReef.x-.8,uReef.x,dd); tint=mix(vec3(.80,.72,.55),vec3(.62,.84,.62),rnd); c4.a=.05+.07*aux.z;`,
     frag: 'gloss=.22; em=alb*vC.a*(1.+uNight);',
   });
   const CRUST = /* glsl */ `

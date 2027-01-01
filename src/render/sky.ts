@@ -57,7 +57,7 @@ export class Sky {
     // the sun by day, the moon by night
     const sunA = (day - 0.25) * TAU, up = Math.sin(sunA); let x = Math.cos(sunA), y = up; this.sunUp = up; if (up < -0.08) { x = -x; y = -up; } y = Math.max(y, 0.045); G.uSunDir.value.set(x, y * 0.9, 0.42).normalize();
     G.uFogP.value.set(lerp(0.00072, 0.0042, Math.max(storm * 0.6, fog)), 0.5 * (1 - this.night) * (1 - storm), under ? 1 : 0, t % 3600); G.uCloud.value.set(t * 1.6 * G.uWind.value.x, t * 1.6 * G.uWind.value.z, 0.45, 0);
-    if (under) { const k = Math.exp(-depth * 0.05), l = lerp(1, 0.36, this.night); G.uFogCol.value.setRGB((0.02 * l) ** 2, ((0.13 + 0.17 * k) * l) ** 2, ((0.29 + 0.25 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.05 + 0.24 * k) * l) ** 2, ((0.26 + 0.52 * k) * l) ** 2, ((0.42 + 0.44 * k) * l) ** 2); G.uFogP.value.x = 0.024 + 0.011 * (1 - k); }
+    if (under) { const k = Math.exp(-depth * 0.05), l = lerp(1, 0.36, this.night); G.uFogCol.value.setRGB((0.015 * l) ** 2, ((0.085 + 0.215 * k) * l) ** 2, ((0.21 + 0.33 * k) * l) ** 2); G.uFogSun.value.setRGB(((0.03 + 0.26 * k) * l) ** 2, ((0.2 + 0.58 * k) * l) ** 2, ((0.36 + 0.5 * k) * l) ** 2); G.uFogP.value.x = 0.024 + 0.01 * (1 - k); }
     this.dome.position.copy(cam); this.stars.position.copy(cam); this.stars.visible = this.night > 0.15 && !under; this.clouds.visible = !under;
     { const d = this.dummy; this.cd.forEach((c, n) => { const ang = c.a + t * 0.0006 * c.sp; d.position.set(cam.x * 0.85 + Math.cos(ang) * c.d, c.y, cam.z * 0.85 + Math.sin(ang) * c.d); d.rotation.y = c.r; d.scale.set(c.s, c.s * (0.55 + 0.2 * sat(c.s - 1)), c.s * 0.8); d.updateMatrix(); this.clouds.setMatrixAt(n, d.matrix); }); this.clouds.instanceMatrix.needsUpdate = true; }
   }

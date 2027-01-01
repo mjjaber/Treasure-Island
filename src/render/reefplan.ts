@@ -27,7 +27,7 @@ export function garden(x: number, z: number, y: number) {
   if (y > -1.3) return 0; const deep = smooth(-17, -22, y), n = fbm(x * 0.046 + 3, z * 0.046 - 7, 3, 701);
   // channels run like cracks through the gardens
   const c = Math.abs(noise2(x * 0.062 + 40, z * 0.062, 733) - 0.5) * 2, cut = smooth(0.03, 0.15, c);
-  return smooth(lerp(0.44, 0.585, deep), lerp(0.545, 0.66, deep), n) * smooth(-1.4, -2.9, y) * lerp(0.25, 1, cut) * open(x, z) * smooth(12, 17, site(x, z));
+  return smooth(lerp(0.44, 0.555, deep), lerp(0.545, 0.64, deep), n) * smooth(-1.4, -2.9, y) * lerp(0.25, 1, cut) * open(x, z) * smooth(12, 17, site(x, z));
 }
 /** 0..1: seagrass, on shallow sand away from the coral. */
 export function meadow(x: number, z: number, y: number) { if (y > -1.1 || y < -12) return 0; return smooth(0.5, 0.6, fbm(x * 0.031 + 9, z * 0.031 + 2, 2, 811) + 0.05 * (noise2(x * 0.3, z * 0.3, 812) - 0.5)) * smooth(-1.2, -2.2, y) * smooth(-11.5, -8, y); }
@@ -65,7 +65,7 @@ export function dress(out: Plan, rock: Rock, m: RockModel, r: Rng, dens = 1) {
 }
 function grow(out: Plan, q: Spot, k: Rock, c: number, s: number, r: Rng, row: number, sp: Species) {
   const [px, py, pz] = q.p, [nx, ny, nz] = q.n, up = sp === 'fan' ? 0.35 : sp === 'table' ? 1.6 : 0.5; let a = nx * c + nz * s, b = ny + up, d = -nx * s + nz * c; const l = Math.hypot(a, b, d) || 1; a /= l; b /= l; d /= l; if (b < 0.15 && sp !== 'soft') { b = 0.15; }
-  out.plants.push({ k: sp, x: k.x + (px * c + pz * s) * k.s, y: k.y + py * k.s - 0.03, z: k.z + (-px * s + pz * c) * k.s, nx: a, ny: b, nz: d, yaw: r.range(0, TAU), s: size(sp, r) * 0.82 * (0.75 + 0.25 * k.s), row, shift: r.chance(0.75) ? 0 : r.int(1, 4), rnd: r.next() * 0.98 });
+  out.plants.push({ k: sp, x: k.x + (px * c + pz * s) * k.s, y: k.y + py * k.s - 0.03, z: k.z + (-px * s + pz * c) * k.s, nx: a, ny: b, nz: d, yaw: r.range(0, TAU), s: size(sp, r) * 0.82 * (0.68 + 0.32 * k.s), row, shift: r.chance(0.75) ? 0 : r.int(1, 4), rnd: r.next() * 0.98 });
 }
 
 /** Everything in one 24 m square. Written as a generator: it pauses often, so that the work can be spread over many frames. */
@@ -73,8 +73,8 @@ export function* plan(tx: number, tz: number, models: (k: RockKind) => RockModel
   const X = tx * TILE, Z = tz * TILE, out: Plan = { plants: [], rocks: [], grass: [], kelp: [], vents: [] };
   // rocks first: one try per 8 m square
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
-    const r = new Rng(seedOf(tx * 3 + i, tz * 3 + j, 1)), x = X + (i + r.range(0.1, 0.9)) * 8, z = Z + (j + r.range(0.1, 0.9)) * 8, y = ground(x, z), g = garden(x, z, y); if (g < 0.35 || !r.chance(y < -16 ? 0.55 : 0.5 + 0.35 * g)) continue;
-    const room = -y - 1.5, pick = r.next(), k: RockKind = room < 2.1 ? (pick < 0.5 ? 'boulders' : 'mound') : pick < 0.2 ? 'arch' : pick < 0.47 ? 'head' : pick < 0.66 ? 'mound' : pick < 0.84 ? 'spire' : 'boulders', m = models(k), s = Math.min(r.range(0.72, 1.18) * (y < -12 ? 1.2 : 1), (room + 0.2) / m.h); if (s < 0.45) continue;
+    const r = new Rng(seedOf(tx * 3 + i, tz * 3 + j, 1)), x = X + (i + r.range(0.1, 0.9)) * 8, z = Z + (j + r.range(0.1, 0.9)) * 8, y = ground(x, z), g = garden(x, z, y); if (g < 0.35 || !r.chance(0.5 + 0.35 * g)) continue;
+    const room = -y - 1.5, pick = r.next(), k: RockKind = room < 2.1 ? (pick < 0.5 ? 'boulders' : 'mound') : pick < 0.2 ? 'arch' : pick < 0.47 ? 'head' : pick < 0.66 ? 'mound' : pick < 0.84 ? 'spire' : 'boulders', m = models(k), /* the deeper, the greater: lonely towers in the blue */ s = Math.min(r.range(0.72, 1.18) * lerp(1, 1.9, smooth(-10, -20, y)), (room + 0.2) / m.h); if (s < 0.45) continue;
     const rock: Rock = { k, x, y: y - 0.1, z, yaw: r.range(0, TAU), s, rnd: r.next() }; out.rocks.push(rock); dress(out, rock, m, r, density < 0.6 ? 0.7 : 1); if (r.chance(0.35)) out.vents.push({ x: x + Math.cos(rock.yaw) * m.r * s, y: y + 0.3, z: z + Math.sin(rock.yaw) * m.r * s }); yield;
   }
   const clear = (x: number, z: number) => { for (const q of out.rocks) { const d = hyp(q.x - x, q.z - z); if (d < models(q.k).r * q.s * (q.k === 'arch' ? 0.35 : 0.62)) return false; } return true; };
@@ -84,6 +84,10 @@ export function* plan(tx: number, tz: number, models: (k: RockKind) => RockModel
     if (a > 0.42 + 0.5 * g || !clear(x, z)) continue; const id = patch(x, z); if (b > 0.74) { out.plants.push(one('button', x, y0 + rise(x, z, y0, g), z, r, y0)); continue; } const G = GROUPS[id % GROUPS.length]; let k = G[Math.floor((b / 0.74) ** 1.7 * G.length * 0.999)]; if (y0 > -2.4 && (k === 'fan' || k === 'whip')) k = 'lettuce'; const p = one(k, x, y0 + rise(x, z, y0, g), z, r, y0); p.s = Math.min(p.s, (-y0 - 0.9) / 1.2); if (k === 'stag' || k === 'lettuce') p.shift = id % 5 === 0 ? 3 : p.shift; out.plants.push(p); } yield; } }
   // shells, stars and stones on the open sand
   { const r = new Rng(seedOf(tx, tz, 3)); for (let i = 0; i < 30; i++) { const x = X + r.next() * TILE, z = Z + r.next() * TILE, y = ground(x, z), k: Species = r.chance(0.5) ? 'starry' : 'shelly', p = one(k, x, 0, z, r, y); if (y > -1.2 || (y < -14 && i % 2)) continue; p.y = y + rise(x, z, y, garden(x, z, y)) - 0.01; out.plants.push(p); } yield; }
+  // small oases on the open floor: a stone or two with company
+  { const r = new Rng(seedOf(tx, tz, 8)); for (let i = 0; i < 3; i++) { const x = X + r.range(0.1, 0.9) * TILE, z = Z + r.range(0.1, 0.9) * TILE, y = ground(x, z), g = garden(x, z, y), q = r.next(), yaw = r.range(0, TAU), rnd = r.next(); if (g > 0.05 || y > -3 || q > (y < -12 ? 0.62 : 0.34) || site(x, z) < 17 || open(x, z) < 1) continue;
+      // in the deep some of them are towers and gates, landmarks in the blue
+      const tower = y < -13 && q < 0.15, k: RockKind = tower ? (q < 0.06 ? 'arch' : q < 0.11 ? 'spire' : 'head') : q < 0.22 ? 'mound' : q < 0.3 ? 'head' : 'boulders', m = models(k), rock: Rock = { k, x, y: y - 0.25, z, yaw, s: tower ? Math.min(r.range(1.7, 2.7), (-y - 4) / m.h) : k === 'head' ? r.range(0.5, 0.8) : r.range(0.55, 1.1), rnd }; out.rocks.push(rock); dress(out, rock, m, r, 0.9); const lead = r.pick<Species>(['whip', 'tube', 'fan', 'stag', 'soft', 'plume']); for (let j = 0; j < 9; j++) { const a = j * 2.4 + yaw, d = m.r * rock.s * (0.8 + 0.16 * j), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, py = ground(px, pz); out.plants.push(one(j < 5 ? lead : r.pick<Species>(['brain', 'button', 'anemone', 'lettuce', 'weed', 'whip']), px, py + rise(px, pz, py, 0), pz, r, py)); } yield; } }
   // seagrass
   { const N = 24, c = TILE / N, r = new Rng(seedOf(tx, tz, 4)); for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const x = X + (i + r.next()) * c, z = Z + (j + r.next()) * c, a = r.next(), b = r.next(), yaw = r.range(0, TAU), y = ground(x, z), m = meadow(x, z, y); if (m < 0.05) { if (b < 0.985 || y > -2 || y < -15) continue; } const g = garden(x, z, y); if (g > 0.3 || (m >= 0.05 && a > m * 1.05) || b > density * 1.25) continue; out.grass.push({ x, y: y + rise(x, z, y, g) - 0.02, z, yaw, s: (0.7 + 0.75 * m) * (0.8 + 0.4 * b), rnd: a, h: 0 }); } if (j % 4 === 3) yield; } }
   // kelp
