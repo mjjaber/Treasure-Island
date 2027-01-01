@@ -1,0 +1,26 @@
+{
+  "name": "saltlight",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Saltlight - a co-op pirate adventure on the Lantern Sea, in the browser",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/grenze-gotisch": "^6.0.2",
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
