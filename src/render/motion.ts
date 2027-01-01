@@ -11,7 +11,7 @@ import { sat } from '../core/math';
  */
 const ARM = { /** where the hand should be */ x: 0, y: 0, z: 0, /** which way the elbow points */ qx: 0, qy: 0, qz: 0, /** hold: 1 = the hand keeps the directions below, 0 = it follows the forearm */ a: 0, /** the way the thumb (and a held tool) points */ dx: 0, dy: 0, dz: 0, /** from the fingers to the wrist; 0 = along the forearm */ ux: 0, uy: 0, uz: 0, /** extra bend of the wrist */ wx: 0, wy: 0, wz: 0, /** fingers: -1 open .. 1 fist */ g: 0, /** 0 = given relative to the chest joint, 1 = in body space */ bs: 0 };
 const LEG = { /** ankle */ x: 0, y: 0, z: 0, /** foot pitch and turn */ p: 0, w: 0, /** 1 = foot keeps that pitch in the world, 0 = follows the shin */ a: 1, /** knee out to the side */ k: 0 };
-const BODY = { /** hip offset */ x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, /** bend of the back */ bx: 0, by: 0, bz: 0, /** head */ nx: 0, ny: 0, nz: 0, /** shoulders up */ sl: 0, sr: 0, jaw: 0, brow: 0, lid: 0, /** where the eyes look */ ex: 0, ey: 0, /** breath */ br: 0 };
+const BODY = { /** hip offset */ x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, /** bend of the back */ bx: 0, by: 0, bz: 0, /** head */ nx: 0, ny: 0, nz: 0, /** shoulders up */ sl: 0, sr: 0, jaw: 0, brow: 0, lid: 0, /** where the eyes look */ ex: 0, ey: 0, /** breath */ br: 0, /** mouth: -1 grim .. 1 laughing, and brows: -1 angry .. 1 worried (added to the mood of the face) */ sm: 0, wo: 0 };
 type Arm = typeof ARM; type Leg = typeof LEG; type Body = typeof BODY;
 const AK = Object.keys(ARM) as (keyof Arm)[], LK = Object.keys(LEG) as (keyof Leg)[], BK = Object.keys(BODY) as (keyof Body)[];
 export class Pose {
@@ -75,14 +75,16 @@ export class Solver {
       H.crossVectors(P, N); const el = W.copy(E); this.bone(M[id.u], S, el); this.bone(M[id.f], el, T);
       // hand
       mk(L, 0, -(j.elb[1] - j.wri[1]), 0, A.wx, A.wy, s * A.wz); M[id.h].multiplyMatrices(M[id.f], L); if (h > 0.001) { U.set(hx, hy, hz); D.set(A.dx, A.dy, A.dz).normalize(); const z = v.copy(D).negate(), x = X.crossVectors(U, z); axes(L2, x, U, z, T); this.turn(M[id.h], L2, h); }
+      { // share the twist of the hand with the forearm
+        const F = M[id.f].elements, Q = M[id.h].elements, a = -(Q[0] * F[8] + Q[1] * F[9] + Q[2] * F[10]), c = Q[0] * F[0] + Q[1] * F[1] + Q[2] * F[2]; mk(L, 0, -(j.elb[1] - j.wri[1]), 0, 0, Math.hypot(a, c) > 0.2 ? Math.atan2(a, c) * 0.5 : 0, 0); M[s < 0 ? B.twistL : B.twistR].multiplyMatrices(M[id.f], L); }
       M[id.g].multiplyMatrices(M[id.h], mk(L, 0, j.knu[1] - j.wri[1], 0, 0, 0, -s * A.g * (A.g > 0 ? 1.02 : 0.75)));
       // leg
       const F = p.leg(s), il = leg(s); S.set(s * j.thi[0] - j.hips[0], j.thi[1] - j.hips[1], j.thi[2] - j.hips[2]).applyMatrix4(M[B.hips]); T.set(F.x, F.y, F.z); P.set(s * F.k + Math.sin(-F.w) * 0.7, 0, -1).transformDirection(M[B.hips]); this.reach(this.th, this.sh); H.crossVectors(N, P); const kn = W.copy(E); this.bone(M[il.t], S, kn); this.bone(M[il.s], kn, T);
       mk(L, 0, -(j.kne[1] - j.ank[1]), 0, F.p, 0, 0); M[il.f].multiplyMatrices(M[il.s], L); if (F.a > 0.001) { mk(L2, T.x, T.y, T.z, F.p, F.w, 0); this.turn(M[il.f], L2, F.a); }
     }
     // face
-    const C = M[B.head], rel = (o: V3, id: number, rx: number, ry = 0, rz = 0, dy = 0) => M[id].multiplyMatrices(C, mk(L, o[0] - j.head[0], o[1] - j.head[1] + dy, o[2] - j.head[2], rx, ry, rz));
-    rel(j.jaw, B.jaw, -b.jaw * 0.42); rel(j.brow, B.brow, 0, 0, 0, b.brow * 0.014); rel(j.eye.map((c, i) => (i ? c : 0)) as V3, B.lid, -sat(b.lid) * 1.08 + b.ey * 0.35); rel([-j.eye[0], j.eye[1], j.eye[2]], B.eyeL, b.ey, b.ex); rel(j.eye, B.eyeR, b.ey, b.ex);
+    const C = M[B.head], rel = (o: V3, id: number, rx: number, ry = 0, rz = 0, dy = 0, dz = 0) => M[id].multiplyMatrices(C, mk(L, o[0] - j.head[0], o[1] - j.head[1] + dy, o[2] - j.head[2] + dz, rx, ry, rz));
+    rel(j.jaw, B.jaw, j.shut - b.jaw * 0.42); rel(j.brow, B.brow, 0, 0, 0, b.brow * 0.014); rel(j.eye.map((c, i) => (i ? c : 0)) as V3, B.lid, -sat(b.lid) * j.blink + b.ey * 0.35 * (1 - sat(b.lid)), 0, 0, 0, -0.0012 * sat(b.lid)) /* a closing lid rides over the bulge of the eye */; rel([-j.eye[0], j.eye[1], j.eye[2]], B.eyeL, b.ey, b.ex); rel(j.eye, B.eyeR, b.ey, b.ex);
   }
   /** Loose parts: angles around X and Z at their joints. */
   loose(id: number, parent: number, at: V3, from: V3, rx: number, rz: number, ry = 0) { this.J[id].multiplyMatrices(this.J[parent], mk(L, at[0] - from[0], at[1] - from[1], at[2] - from[2], rx, ry, rz)); }
@@ -90,7 +92,7 @@ export class Solver {
   finish(p: Pose) {
     const j = this.j, at = (id: number, o: V3, sx = 1) => { const M = this.skin[id].copy(this.J[id]); M.multiply(L.makeTranslation(-o[0] * sx, -o[1], -o[2])); };
     at(B.hips, j.hips); at(B.waist, j.waist); at(B.head, j.head); { const k = 1 + p.b.br * 0.012, kz = 1 + p.b.br * 0.03; this.skin[B.chest].copy(this.J[B.chest]).multiply(L.makeScale(k, 1, kz)).multiply(L2.makeTranslation(-j.chest[0], -j.chest[1], -j.chest[2])); }
-    for (const s of [-1, 1] as Side[]) { const a = arm(s), l = leg(s); at(a.u, j.sho, s); at(a.f, j.elb, s); at(a.h, j.wri, s); at(a.g, j.knu, s); at(l.t, j.thi, s); at(l.s, j.kne, s); at(l.f, j.ank, s); }
+    for (const s of [-1, 1] as Side[]) { const a = arm(s), l = leg(s); at(a.u, j.sho, s); at(a.f, j.elb, s); at(a.h, j.wri, s); at(a.g, j.knu, s); at(s < 0 ? B.twistL : B.twistR, j.wri, s); at(l.t, j.thi, s); at(l.s, j.kne, s); at(l.f, j.ank, s); }
     at(B.tailL, j.tail, -1); at(B.tailR, j.tail); at(B.plume, j.plume); at(B.beard, j.beard); at(B.swing, j.swing); at(B.jaw, j.jaw); at(B.brow, j.brow); at(B.lid, [0, j.eye[1], j.eye[2]]); at(B.eyeL, j.eye, -1); at(B.eyeR, j.eye);
   }
 }

@@ -2,24 +2,18 @@ import * as THREE from 'three';
 import type { V3 } from './sculpt';
 import { makeMat } from './materials';
 
-/** The skeleton shared by sailors and drifters. Left is -X, everybody faces -Z. */
-export const B = {
-  hips: 0, waist: 1, chest: 2, head: 3, uarmL: 4, farmL: 5, handL: 6, uarmR: 7, farmR: 8, handR: 9, thighL: 10, shinL: 11, footL: 12, thighR: 13, shinR: 14, footR: 15,
-  /** springy bits: coat tails, hat feather or pony tail, beard or scarf, whatever hangs from the belt (the lantern of a drifter) */
-  tailL: 16, tailR: 17, plume: 18, beard: 19, swing: 20,
-  /** face */ jaw: 21, brow: 22, lid: 23, eyeL: 24, eyeR: 25, /** four fingers, turning at the knuckles */ fingL: 26, fingR: 27,
-  /** half the twist between forearm and hand, so that the wrist does not wring like a cloth (baked people only) */ twistL: 28, twistR: 29,
-} as const;
-export const NB = 30;
+import { B, NB } from './bones';
+export { B, NB };
+
 export type Side = -1 | 1;
 export const arm = (s: Side) => (s < 0 ? { u: B.uarmL, f: B.farmL, h: B.handL, g: B.fingL } : { u: B.uarmR, f: B.farmR, h: B.handR, g: B.fingR });
 export const leg = (s: Side) => (s < 0 ? { t: B.thighL, s: B.shinL, f: B.footL } : { t: B.thighR, s: B.shinR, f: B.footR });
 
 /** Where the joints sit in the modelling pose: standing straight, arms hanging down, feet on y = 0. */
-export interface Joints { hips: V3; waist: V3; chest: V3; head: V3; sho: V3; elb: V3; wri: V3; thi: V3; kne: V3; ank: V3; tail: V3; plume: V3; beard: V3; swing: V3; jaw: V3; brow: V3; eye: V3; knu: V3; /** ball of the foot */ toe: number; heel: number; /** how far the upper lid turns to close the eye, radians */ blink: number; }
+export interface Joints { hips: V3; waist: V3; chest: V3; head: V3; sho: V3; elb: V3; wri: V3; thi: V3; kne: V3; ank: V3; tail: V3; plume: V3; beard: V3; swing: V3; jaw: V3; brow: V3; eye: V3; knu: V3; /** ball of the foot */ toe: number; heel: number; /** how far the upper lid turns to close the eye, radians */ blink: number; /** how far the jaw turns to shut the sculpted mouth */ shut: number; }
 export const joints = (o: Partial<Joints> = {}): Joints => ({
   hips: [0, 0.88, 0], waist: [0, 0.99, 0.01], chest: [0, 1.14, 0.012], head: [0, 1.41, 0.008], sho: [0.2, 1.322, 0.01], elb: [0.2, 1.06, 0.01], wri: [0.2, 0.83, 0.01], thi: [0.092, 0.86, 0], kne: [0.092, 0.475, 0], ank: [0.092, 0.105, 0.01],
-  tail: [0.08, 0.95, 0.1], plume: [0, 1.6, 0.15], beard: [0, 1.42, -0.13], swing: [0.14, 0.94, -0.06], jaw: [0, 1.52, -0.02], brow: [0, 1.63, -0.14], eye: [0.057, 1.585, -0.118], knu: [0.2, 0.737, 0.01], toe: -0.1, heel: 0.06, blink: 1.08, ...o,
+  tail: [0.08, 0.95, 0.1], plume: [0, 1.6, 0.15], beard: [0, 1.42, -0.13], swing: [0.14, 0.94, -0.06], jaw: [0, 1.52, -0.02], brow: [0, 1.63, -0.14], eye: [0.057, 1.585, -0.118], knu: [0.2, 0.737, 0.01], toe: -0.1, heel: 0.06, blink: 1.08, shut: 0, ...o,
 });
 /** A finished body: geometry for near and far, and its skeleton. */
 export interface Figure { near: () => THREE.BufferGeometry; far: () => THREE.BufferGeometry; j: Joints; /** what the loose parts hang from */ swingOn?: 'hips' | 'chest'; beardOn?: 'jaw' | 'chest'; /** the plume stands up instead of hanging down */ plumeUp?: boolean; }
