@@ -1,8 +1,8 @@
 import { TAU, lerp } from '../../core/math';
 import { noise2 } from '../../core/rng';
 import type { Building } from '../../world/world';
-import { Mesher, V3 } from './mesher';
-import { barrel, bench, block, BLOOMS, C, candle, coil, creeper, dark, float, keg, lantern, leaves, mixHex, mug, planting, pot, rope, sagLine, tuft } from './parts';
+import { Mesher, V3, type Steps } from './mesher';
+import { barrel, bench, block, BLOOMS, C, creeper, dark, float, keg, lantern, mixHex, planting, pot, rope, tuft } from './parts';
 import { hull } from './hull';
 import { counterGoods, frontGoods, icon, shelfGoods, TRADE } from './goods';
 
@@ -85,24 +85,26 @@ function chimney(m: Mesher, x: number, z: number, y0: number, y1: number, w: num
 
 /** Roof laid across the house (a whole boat) instead of along it (half a boat, open at the front)? */
 export const acrossRoof = (v: number, hv: number) => v === 5 || [[1, 3], [0, 2, 3], [1, 4]][hv % 3].includes(v);
-export function house(m: Mesher, b: Building, hv: number) {
+export function* house(m: Mesher, b: Building, hv: number): Steps {
   const v = b.v % 6, st = PAL[hv % 3][v], tav = b.kind === 'tavern', across = acrossRoof(v, hv), r = m.r, top = tav ? 3.25 : 3.35; m.push(b.x, b.y, b.z, b.yaw, 0, 0, b.s);
   // floor of worn boards, and a doorstep
   m.to('shell').mat('wood').color(0xb08a60).box(0, 0.03, 0.55, 6, 0.1, 6.1, 0, 1, 1, 'bwes'); m.to('furn'); for (let i = 0; i < 4; i++) block(m, -1.18 + i * 0.79, 0.02, -2.72, 0.75, 0.14, 0.5, 0, 0.04, 0xb8ab98);
   // side and back walls
-  for (const s of [-1, 1]) { m.push(s * 3.1, 0, 0.6, -s * Math.PI / 2); wall(m, 6.2, top, st, { braces: true, posts: [-2.97, -0.95, 0.95, 2.97] }); footing(m, 6.2); windowAt(m, 0, 1.72, 1, 1.05, st, true); m.pop(); }
-  m.push(0, 0, 3.7, Math.PI); wall(m, 6.2, top, st, { posts: [-2.97, 0, 2.97] }); footing(m, 6.2); windowAt(m, -1.5, 1.7, 1, 1, st); backDoor(m, 1.5, st); m.pop();
+  for (const s of [-1, 1]) { m.push(s * 3.1, 0, 0.6, -s * Math.PI / 2); wall(m, 6.2, top, st, { braces: true, posts: [-2.97, -0.95, 0.95, 2.97] }); footing(m, 6.2); windowAt(m, 0, 1.72, 1, 1.05, st, true); m.pop(); yield; }
+  m.push(0, 0, 3.7, Math.PI); wall(m, 6.2, top, st, { posts: [-2.97, 0, 2.97] }); footing(m, 6.2); windowAt(m, -1.5, 1.7, 1, 1, st); backDoor(m, 1.5, st); m.pop(); yield;
   // front: two piers and a carved lintel
   m.to('shell'); for (const s of [-1, 1]) { m.push(s * 2.35, 0, -2.5); wall(m, 1.5, top, st, { posts: [-0.63, 0.63], sill: false }); m.pop(); m.mat('plaster').color(st.wall).to('shell').box(s * 2.35, top / 2, -2.3, 1.5, top, 0.34, 0, 1, 1, 'nbt'); m.push(s * 2.35, 0, -2.5); footing(m, 1.5); m.pop(); m.to('shell').mat('wood').color(st.frame).beam([s * 1.6, 2.0, -2.52], [s * 1.02, 2.62, -2.52], 0.14, 0.18, 0.03); }
   m.mat('wood').color(st.frame).box(0, 2.74, -2.45, 6.3, 0.3, 0.42, 0.05); if (!tav) { m.mat('plaster').color(st.wall).box(0, 3.1, -2.38, 6, 0.5, 0.3, 0, 1, 1, 'tb'); } else m.box(0, 3.06, -2.45, 6.3, 0.3, 0.34, 0.04);
+  yield;
   // counter and shelves
   m.to('shell').mat('wood').color(mixHex(C.oak, TRADE[v], 0.25)); for (let i = 0; i < 8; i++) m.box(-1.31 + i * 0.375, 0.52, -0.5, 0.35, 0.9, 0.06, 0.012); m.color(C.oakD).box(0, 0.5, -0.3, 2.86, 0.9, 0.4, 0, 1, 1, 'nb'); m.color(C.oakL).box(0, 1.0, -0.35, 3.16, 0.09, 0.84, 0.03).color(st.frame).box(0, 0.13, -0.52, 3, 0.16, 0.1, 0.02);
-  m.to('furn').color(C.oak); for (const y of [1.28, 2.03]) { m.box(0, y, 3.12, 5, 0.07, 0.5, 0.015); for (const x of [-2.3, 0, 2.3]) m.beam([x, y - 0.3, 3.32], [x, y - 0.03, 2.95], 0.06, 0.06); } counterGoods(m, v); shelfGoods(m, v); frontGoods(m, v);
+  m.to('furn').color(C.oak); for (const y of [1.28, 2.03]) { m.box(0, y, 3.12, 5, 0.07, 0.5, 0.015); for (const x of [-2.3, 0, 2.3]) m.beam([x, y - 0.3, 3.32], [x, y - 0.03, 2.95], 0.06, 0.06); } yield; counterGoods(m, v); yield; shelfGoods(m, v); yield; frontGoods(m, v); yield;
   // a lamp indoors and the one over the counter, where world.ts puts the real light
   lantern(m, -0.9, 2.5, 0.7, 1, C.glass, 0.9); m.to('furn').mat('metal').color(C.iron).tube([[-0.9, 3.05, 0.7], [-0.9, 3.5, 0.7]], 0.014, 4); m.tube([[1.9, 2.72, -2.6], [1.9, 3.1, -2.75], [1.9, 3.14, -2.98], [1.9, 3.0, -3.04]], [0.035, 0.03, 0.024, 0.016], 5); lantern(m, 1.9, 2.5, -3, 1.15, C.glass, 1.15);
   if (!tav) awning(m, 3.7, 3.05, -2.62, 2.52, -4.15, [TRADE[v], 0xfdf0d8]);
-  roof(m, st, v, tav, across);
+  yield; roof(m, st, v, tav, across); yield;
   if (tav) tavern(m, st);
+  yield;
   // what gathers around a house in ten years
   pot(m, -3.35, -2.95, 1.05, v * 3 + hv, 0); pot(m, 3.4, -3.05, 0.9, v + hv + 1, 0); m.push(3.55, 0, 1.2, -Math.PI / 2); if (!tav && v % 2 === 0) bench(m, 1.5, true); m.pop(); if (v % 2) { m.push(-3.55, 0, 2.4); barrel(m, 0.85, 0x7a5a3c, C.iron, true); m.pop(); }
   for (let i = 0; i < 16; i++) { const s = r.chance(0.5) ? 1 : -1, back = r.chance(0.35); tuft(m, back ? (r.next() - 0.5) * 6.6 : s * (3.3 + r.next() * 0.25), 0, back ? 3.95 + r.next() * 0.2 : -1.6 + r.next() * 5.4, 5, 0.32); }
@@ -136,7 +138,6 @@ function roof(m: Mesher, st: Style, v: number, tav: boolean, across: boolean) {
       medallion(m, 0, 4.24, -3.58, v, 0.98); chimney(m, v < 2 ? 2.1 : -2.1, 1.3, 4.4, 7.1, 0.72);
     }
   }
-  void r;
 }
 /** Boards nailed over a leak. */
 function patch(m: Mesher, h: ReturnType<typeof hull>, t: number, a: number, s: number) { const p = h.at(t, a, s, 0.05), n = h.normal(t, a, s); m.push(p[0], p[1], p[2], 0, 0, Math.atan2(n[1], n[0]) - Math.PI / 2).mat('wood'); for (let i = 0; i < 3; i++) m.color(mixHex(C.oakL, C.drift, m.r.next())).push(0, 0.02, 0, (m.r.next() - 0.5) * 0.3).box(-0.22 + i * 0.22, 0, 0, 0.19, 0.05, 0.95 + m.r.next() * 0.3, 0.012).pop(); m.pop(); }
@@ -156,6 +157,3 @@ function tavern(m: Mesher, st: Style) {
   // indoors: a hearth, kegs on a rack and hams under the beams
   for (let i = 0; i < 3; i++) keg(m, -2.2 + i * 0.85 - 0.1, 0.62, 2.55, 0.85, i % 2 ? 0x7a5236 : 0x8f6642); m.mat('wood').color(C.oakD).box(-1.45, 0.24, 2.6, 2.7, 0.16, 0.6, 0.02); for (let i = 0; i < 4; i++) { const x = -1.2 + i * 0.8; m.mat('bark').color(C.rope).tube([[x, 3.1, -1.3], [x, 2.78, -1.3]], 0.01, 3).mat('dirt').color(i % 2 ? 0xb8623c : 0xc8a060).ball(x, 2.62, -1.3, 0.09, 0.17, 0.08, 1, 0.1); } m.lamp(1.6, 1.4, 1.8, 6, 1);
 }
-
-/** A table on the terrace with what was left on it. Used by the square too. */
-export function terraceTable(m: Mesher, n: number, table: (m: Mesher) => void, stool: (m: Mesher, x: number, z: number) => void) { table(m); const r = m.r; for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4 + n; stool(m, Math.cos(a) * 1.02, Math.sin(a) * 1.02); } m.to('fine'); candle(m, 0, 0.78, 0, 0.13, 0.8); for (let i = 0; i < 3; i++) { const a = i * 2.1 + n; mug(m, Math.cos(a) * 0.38, 0.78, Math.sin(a) * 0.38, 1.1, a, r.chance(0.6)); } coil; sagLine; leaves; }

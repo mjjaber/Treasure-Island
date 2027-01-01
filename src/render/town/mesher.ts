@@ -50,6 +50,8 @@ const sphere = (g: THREE.BufferGeometry) => {
 /** By level of detail: -1 has 8 triangles, 0 20, 0.5 32, 1 80, 2 180, 3 320. */
 const ICO: Record<number, { p: number[]; ix: number[] }> = { [-1]: sphere(new THREE.OctahedronGeometry(1, 0)), 0: sphere(new THREE.IcosahedronGeometry(1, 0)), 0.5: sphere(new THREE.OctahedronGeometry(1, 1)), 1: sphere(new THREE.IcosahedronGeometry(1, 1)), 2: sphere(new THREE.IcosahedronGeometry(1, 2)), 3: sphere(new THREE.IcosahedronGeometry(1, 3)) };
 
+/** Long building work, cut into steps of a few milliseconds: it pauses at every `yield` and goes on in the next frame. */
+export type Steps = Generator<void, void>;
 export class Mesher {
   bufs = Array.from({ length: LAYERS }, () => new Buf()); private b = this.bufs[0];
   /** Current frame: x, y, z axes and origin. */
@@ -226,17 +228,19 @@ export class Mesher {
    * Paint the light of all lamps into the corners around them. Far cheaper at night than real lights, and there can be any number.
    * `all`: also lamps that stand in other parts of the same village.
    */
-  bake(all: Lamp[] = this.lamps) {
-    if (!all.length) return this; const cells = new Map<number, Lamp[]>(); let key = NaN, near: Lamp[] = [];
-    this.bufs.forEach((b, l) => {
+  *bake(all: Lamp[] = this.lamps): Steps {
+    if (!all.length) return; const cells = new Map<number, Lamp[]>(); let key = NaN, near: Lamp[] = [];
+    for (let l = 0; l < this.bufs.length; l++) {
+      const b = this.bufs[l];
       for (let i = 0; i < b.nv; i++) {
+        if (i % 3000 === 2999) yield;
         const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2], cx = Math.floor(x / 4), cz = Math.floor(z / 4), id = cx * 4096 + cz; let w = 0, g = 0;
         if (id !== key) { key = id; near = cells.get(id) ?? []; if (!cells.has(id)) { near = all.filter((a) => Math.hypot(a.x - cx * 4 - 2, a.z - cz * 4 - 2) < a.r + 2.9); cells.set(id, near); } }
         for (let q = 0; q < near.length; q++) { const a = near[q], dx = a.x - x, dz = a.z - z, dy = a.y - y, d = dx * dx + dy * dy + dz * dz, r2 = a.r * a.r; if (d >= r2) continue; const f = 1 - d / r2, n = l === LAYER.cloth ? 0.6 : Math.max(0, (dx * b.n[i * 4] + dy * b.n[i * 4 + 1] + dz * b.n[i * 4 + 2]) / (127 * Math.sqrt(d + 0.02))); const e = a.k * f * f * (0.14 + 0.86 * n); if (a.ghost) g += e; else w += e; }
         // a soft shoulder, so that many lamps together do not burn out
         b.e[i * 4 + 1] = (w / (0.75 + w)) * 255; b.e[i * 4 + 2] = (g / (0.75 + g)) * 255;
       }
-    }); return this;
+    }
   }
   get tris() { return this.bufs.map((b) => b.ni / 3); }
   /** The finished mesh data of one layer, or null if it is empty. */

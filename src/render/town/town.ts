@@ -5,7 +5,8 @@ import { waveHeight } from '../../world/waves';
 import type { Decor } from '../../world/village';
 import type { Ctx, Scenery } from '../ctx';
 import type { Tier } from '../quality';
-import { Lamp, LAYER, Layer, Mesher } from './mesher';
+import { Lamp, LAYER, Layer, Mesher, type Steps } from './mesher';
+import { near } from '../life/rig';
 import { G } from '../materials';
 import { TownMats, townMats } from './mats';
 import { hearthMesh } from './hearth';
@@ -18,9 +19,9 @@ import { millSails, MILL_AXLE } from './towers';
 import { lightBeam } from './beam';
 
 /** One block of a place: a few meshes, one per layer, that are culled together. */
-interface Block { m: Mesher | null; group: THREE.Group; mesh: Partial<Record<Layer, THREE.Mesh>>; x: number; z: number; r: number; fire: THREE.Mesh | null; /** stand-ins that throw the shadows */ cast: THREE.Mesh[]; /** small goods in handfuls, each with its own place, so that only the nearest are drawn */ bits: THREE.Mesh[]; /** near and far version of walls and cloth */ lods: { o: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[]; /** where each handful starts in the index list */ cuts: number[]; }
+interface Block { m: Mesher | null; group: THREE.Group; mesh: Partial<Record<Layer, THREE.Mesh>>; x: number; z: number; r: number; fire: THREE.Mesh | null; /** has been drawn before */ sent: boolean; /** stand-ins that throw the shadows */ cast: THREE.Mesh[]; /** small goods in handfuls, each with its own place, so that only the nearest are drawn */ bits: THREE.Mesh[]; /** near and far version of walls and cloth */ lods: { o: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[]; /** where each handful starts in the index list */ cuts: number[]; }
 /** A place that is built in one go: a village, a fort, or the landmarks of an island. */
-interface Place { isl: Island; x: number; z: number; r: number; /** seen from this far beyond its edge; 0 = the usual distance of the quality level */ far: number; jobs: ((b: Block[]) => void)[]; blocks: Block[]; boats: { o: THREE.Mesh; d: Decor }[]; /** windmill sails, lighthouse beam, beacon of a fort */ live: { o: THREE.Object3D; far: number; move: (c: Ctx, o: THREE.Object3D) => boolean }[]; done: boolean; }
+interface Place { isl: Island; x: number; z: number; r: number; /** seen from this far beyond its edge; 0 = the usual distance of the quality level */ far: number; jobs: ((b: Block[]) => void | Steps)[]; /** the job that is half done */ now: Steps | null; blocks: Block[]; boats: { o: THREE.Mesh; d: Decor }[]; /** windmill sails, lighthouse beam, beacon of a fort */ live: { o: THREE.Object3D; far: number; move: (c: Ctx, o: THREE.Object3D) => boolean }[]; done: boolean; }
 
 /** The same mesh without its narrow triangles (rounded edges, leaves, nails): for shadows, and for what is far away. Shares all corners. */
 function thin(g: THREE.BufferGeometry, min: number) {
@@ -41,7 +42,7 @@ export class Town implements Scenery {
     // what does not fit into this short time follows in the first frames
     const t0 = performance.now(), p = this.places.find((q) => q.isl.id === 0); while (p && !p.done && performance.now() - t0 < 35) this.work(p);
   }
-  private place(isl: Island, x: number, z: number, r: number, far: number, n: number, jobs: Place['jobs']) { const p: Place = { isl, x, z, r, far, blocks: Array.from({ length: n }, (_, k) => ({ m: new Mesher(isl.id * 31 + k * 7 + 3, this.lite), group: new THREE.Group(), mesh: {}, x, z, r, fire: null, cast: [], bits: [], lods: [], cuts: [0] })), boats: [], live: [], done: false, jobs: [] }; p.jobs = [...jobs, () => { const all: Lamp[] = p.blocks.flatMap((b) => b.m!.lamps); p.jobs = p.blocks.map((b) => () => this.finish(p, b, all)); }]; this.places.push(p); return p; }
+  private place(isl: Island, x: number, z: number, r: number, far: number, n: number, jobs: Place['jobs']) { const p: Place = { isl, x, z, r, far, blocks: Array.from({ length: n }, (_, k) => ({ m: new Mesher(isl.id * 31 + k * 7 + 3, this.lite), group: new THREE.Group(), mesh: {}, x, z, r, fire: null, sent: false, cast: [], bits: [], lods: [], cuts: [0] })), boats: [], live: [], done: false, jobs: [], now: null }; p.jobs = [...jobs, () => { const all: Lamp[] = p.blocks.flatMap((b) => b.m!.lamps); p.jobs = p.blocks.map((b) => () => this.finish(b, all)); }]; this.places.push(p); return p; }
   /** A village in five blocks: its middle, three quarters with two houses each, and the pier. */
   private haven(i: Island) {
     const P = i.plaza, H = i.buildings.filter((b) => b.kind !== 'dock'), pierKinds = new Set(['pierlamp', 'dbarrel', 'dcrate', 'dpots', 'coil', 'crane', 'cargo', 'netpile', 'pbench', 'dinghy']);
@@ -55,17 +56,23 @@ export class Town implements Scenery {
     p.jobs.splice(-1, 0, () => { const q = i.fortPoint(0, 8), o = hearthMesh([{ kind: 'ghost', x: q.x, y: 29.9, z: q.z, s: 3.6 }], false)!; this.group.add(o); p.live.push({ o, far: 900, move: (c) => c.env.fort === i.id && !c.env.vault }); });
   }
   /** Landmarks and hidden barrels of an island without people. */
-  private wild(i: Island) { this.place(i, i.x, i.z, i.r, 0, 1, [...i.landmarks.map((l) => (b: Block[]) => landmark(b[0].m!, l)), (b) => i.stashes.forEach((s, n) => stash(b[0].m!, s, n))]); }
+  private wild(i: Island) { this.place(i, i.x, i.z, i.r, 0, 1, [...i.landmarks.map((l) => (b: Block[]) => landmark(b[0].m!, l, i)), (b) => i.stashes.forEach((s, n) => stash(b[0].m!, s, n))]); }
   private towerParts(p: Place, d: Decor) {
     if (d.v === 0) { const m = new Mesher(9, this.lite); millSails(m); const o = new THREE.Mesh(m.geo('furn')!, this.mats.solid), s = Math.sin(d.yaw), k = Math.cos(d.yaw); o.castShadow = true; o.position.set(d.x + MILL_AXLE[2] * s, d.y + MILL_AXLE[1], d.z + MILL_AXLE[2] * k); let a = 0.4; p.live.push({ o, far: 500, move: (c) => { a += c.dt * (0.16 + 0.22 * G.uWind.value.y); o.rotation.set(0, d.yaw, a, 'YXZ'); return !c.under; } }); this.group.add(o); }
     if (d.v === 2) { const o = lightBeam(); o.position.set(d.x, d.y + 11.5, d.z); p.live.push({ o, far: 900, move: (c) => { o.rotation.set(0, c.t * 0.32, 0); return c.night > 0.25 && !c.under; } }); this.group.add(o); }
   }
-  private work(p: Place) { const j = p.jobs.shift(); if (j) { j(p.blocks); for (const b of p.blocks) if (b.m) { const n = b.m.bufs[LAYER.fine].ni; if (n - b.cuts[b.cuts.length - 1] > 3000) b.cuts.push(n); } } if (!p.jobs.length) p.done = true; }
-  private finish(p: Place, b: Block, lamps: Lamp[]) {
-    const m = b.m!.bake(lamps), M = this.mats, box = new THREE.Box3(), c = new THREE.Vector3(); b.m = null; b.group.visible = false;
+  /** One step of building work, a few milliseconds at most. */
+  private work(p: Place) {
+    if (!p.now) { const r = p.jobs.shift()?.(p.blocks); if (r) p.now = r; }
+    if (p.now) { if (!p.now.next().done) return; p.now = null; }
+    for (const b of p.blocks) if (b.m) { const n = b.m.bufs[LAYER.fine].ni; if (n - b.cuts[b.cuts.length - 1] > 3000) b.cuts.push(n); }
+    p.done = !p.jobs.length;
+  }
+  private *finish(b: Block, lamps: Lamp[]): Steps {
+    const m = b.m!; yield* m.bake(lamps); const M = this.mats, box = new THREE.Box3(), c = new THREE.Vector3(); b.m = null; b.group.visible = false;
     for (const l of Object.keys(LAYER) as Layer[]) {
-      const g = m.geo(l); if (!g) continue; if (l === 'fine') { this.scatter(b, g); continue; } g.computeBoundingBox(); box.union(g.boundingBox!); const o = new THREE.Mesh(g, l === 'cloth' ? M.cloth : l === 'water' ? M.water : l === 'shell' ? M.solid : M.furn); o.matrixAutoUpdate = false; b.mesh[l] = o; b.group.add(o);
-      if (l === 'shell' || l === 'cloth') b.lods.push({ o, near: g, far: thin(g, l === 'shell' ? 0.16 : 0.22) });
+      yield; const g = m.geo(l); if (!g) continue; yield; if (l === 'fine') { this.scatter(b, g); continue; } g.computeBoundingBox(); box.union(g.boundingBox!); const o = new THREE.Mesh(g, l === 'cloth' ? M.cloth : l === 'water' ? M.water : l === 'shell' ? M.solid : M.furn); o.matrixAutoUpdate = false; b.mesh[l] = o; b.group.add(o);
+      yield; if (l === 'shell' || l === 'cloth') b.lods.push({ o, near: g, far: thin(g, l === 'shell' ? 0.16 : 0.22) });
       if (l === 'cloth') o.castShadow = true; else if (l === 'shell' || l === 'furn') { const s = new THREE.Mesh(thin(g, 0.05), M.solid); s.matrixAutoUpdate = false; s.castShadow = true; s.layers.set(1); b.cast.push(s); b.group.add(s); } // layer 1: only the sun sees it (post.ts)
     }
     box.getCenter(c); b.x = c.x; b.z = c.z; b.r = hyp(box.max.x - c.x, box.max.z - c.z); b.fire = hearthMesh(m.hearths, this.lite); if (b.fire) b.group.add(b.fire); this.group.add(b.group);
@@ -84,14 +91,15 @@ export class Town implements Scenery {
     this.T = T; this.tier = tier; const M = this.mats, F = [[46, 60], [80, 105], [140, 180], [220, 260]][tier], f = [[0, 1], [14, 20], [18, 25], [44, 58]][tier]; M.furnFade.value.set(F[0], F[1]); M.fineFade.value.set(f[0], f[1]);
   }
   update(c: Ctx) {
-    const M = this.mats; let time = 3; // milliseconds of building work allowed in this frame
+    const M = this.mats; let sent = false, time = 3; // milliseconds of building work allowed in this frame
     if (this.fresh && (M.born.value += Math.min(c.dt, 0.05) * 1.3) >= 1) this.fresh = null;
     for (const p of this.places) {
       const d = hyp(p.x - c.cam.x, p.z - c.cam.z) - p.r, lim = c.under ? 90 : Math.max(p.far, this.T.structD);
       if (!p.done) { if (d < lim + 200) { const t0 = performance.now(), ms = d < 150 ? 9 : time; while (!p.done && performance.now() - t0 < ms) this.work(p); time -= performance.now() - t0; if (time < 0) time = 0; } if (!p.done) continue; if (d < lim) { this.fresh = p; M.born.value = 0; } }
       const young = this.fresh === p;
       for (const b of p.blocks) {
-        const e = hyp(b.x - c.cam.x, b.z - c.cam.z) - b.r, s = b.mesh; b.group.visible = e < lim; if (!b.group.visible) continue;
+        const e = hyp(b.x - c.cam.x, b.z - c.cam.z) - b.r, s = b.mesh; b.group.visible = e < lim && (b.sent || !sent); if (!b.group.visible) continue; if (!b.sent) b.sent = sent = true; // new meshes go to the graphics card one block per frame
+        b.group.scale.y = c.under ? 1 : Math.max(0.02, near(e, lim, 50)); // at the edge of view houses sink into their island instead of vanishing
         for (const o of b.bits) { const q = o.geometry.boundingSphere!, k = hyp(q.center.x - c.cam.x, q.center.z - c.cam.z) - q.radius; o.visible = this.tier > 0 && !young && k < M.fineFade.value.y; o.material = k + q.radius * 2 < M.fineFade.value.x ? M.solid : M.fine; }
         if (s.shell) s.shell.material = young ? M.bornSolid : M.solid; if (s.cloth) s.cloth.material = young ? M.bornCloth : M.cloth;
         for (const q of b.lods) q.o.geometry = e > 190 ? q.far : q.near; for (const q of b.cast) q.visible = e < 90;

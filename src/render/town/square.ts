@@ -2,8 +2,8 @@ import { TAU, lerp, smooth } from '../../core/math';
 import { noise2 } from '../../core/rng';
 import type { Building, Island } from '../../world/world';
 import type { Decor } from '../../world/village';
-import { Mesher, V3 } from './mesher';
-import { barrel, basket, bench, block, bloom, BLOOMS, bulbs, bunting, C, candle, coil, crate, dark, fish, float, heap, keg, lampPost, lantern, leaves, lobsterPot, mixHex, mug, net, planting, pot, rock, rope, roundTable, sack, sagLine, stool, tuft, wheel } from './parts';
+import { Mesher, V3, type Steps } from './mesher';
+import { barrel, basket, bench, bloom, BLOOMS, bulbs, bunting, C, candle, coil, crate, fish, float, heap, lampPost, lantern, leaves, lobsterPot, mixHex, mug, net, planting, pot, rock, rope, roundTable, sack, sagLine, stool, tuft, wheel } from './parts';
 import { rowboat } from './hull';
 import { acrossRoof } from './house';
 import { tower } from './towers';
@@ -17,7 +17,7 @@ export function cobble(m: Mesher, x: number, y: number, z: number, a: number, w:
   P(-1, -1, 0.046, 0); P(1, -1, 0.05, 0); P(1, 1, 0.044, 0); P(-1, 1, 0.048, 0); P(-1, -1, -0.004, 1.3); P(1, -1, -0.004, 1.3); P(1, 1, -0.004, 1.3); P(-1, 1, -0.004, 1.3);
   m.quad(b, b + 1, b + 2, b + 3); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(b + i, b + j, b + 4 + j, b + 4 + i); }
 }
-export function paving(m: Mesher, i: Island) {
+export function* paving(m: Mesher, i: Island): Steps {
   const r = m.r, P = i.plaza, D = i.dock, A0 = Math.atan2(D.dz, D.dx), hv = i.id, STONE = [[0x948270, 0x82776e, 0xa28e74], [0x987a64, 0x806658, 0xa6866a], [0x8e9290, 0x7c868c, 0xa29e92]][hv % 3], STAR = [[0x3f7f7e, 0xb85a40], [0x84442f, 0xc8862f], [0x3f6a88, 0xd0aa60]][hv % 3]; m.to('pave').mat('rock'); m.jit = 0.1;
   for (let R = 2.45, q = 0; R < 13.3; q++) {
     const d = 0.56 + (q % 3 === 1 ? 0.14 : 0), n = Math.round((TAU * R) / (0.62 + (q % 2) * 0.1)), o = r.next();
@@ -27,7 +27,7 @@ export function paving(m: Mesher, i: Island) {
       const t = ((a - A0) / TAU) * 8, f = Math.abs(t - Math.round(t)), even = Math.round(t) % 2 === 0, reach = even ? 8.6 : 6.2, star = R > 3 && f * TAU * R / 8 < (1 - (R - 2) / reach) * 1.5; const band = R > 9.1 && R < 9.7;
       m.color(star ? STAR[even ? 1 : 0] : band ? STAR[0] : r.pick(STONE)); if (star || band) m.tint(0xb0a494, 0.25 + r.next() * 0.25); else m.tint(0x7f8a52, Math.max(0, noise2(x * 0.5, z * 0.5, 9) - 0.62) * 1.1);
       cobble(m, x, 3.4, z, a + Math.PI / 2 + (r.next() - 0.5) * 0.08, (TAU * R) / n + 0.03, d + 0.015, 0.9 + r.next() * 0.2);
-    } R += d;
+    } R += d; yield;
   }
   // the lane down to the pier
   const far = Math.hypot(D.x - P.x, D.z - P.z) + 1; for (let d = 12.4; d < far; d += 0.68) for (let l = -2; l <= 2; l++) { if (Math.abs(l) === 2 && r.chance(0.22)) continue; const s = l * 0.68 + (r.next() - 0.5) * 0.12, e = d + (r.next() - 0.5) * 0.12, x = P.x + D.dx * e - D.dz * s, z = P.z + D.dz * e + D.dx * s; m.color(r.pick(STONE)).tint(0xd8c090, smooth(20, far, d) * 0.4); cobble(m, x, i.height(x, z), z, A0 + Math.PI / 2 + (r.next() - 0.5) * 0.25, 0.7 + r.next() * 0.04, 0.69 + r.next() * 0.03, 0.9 + r.next() * 0.2); }
@@ -123,9 +123,9 @@ function hammock(m: Mesher) { m.to('furn').mat('bark').color(0x9a7a5c); for (con
 function boatwork(m: Mesher, v: number) { const [a, b, c] = BOATS[(v + 3) % 5]; m.to('furn').mat('wood').color(C.oakD); for (const z of [-0.95, 0.95]) { m.box(0, 0.62, z, 1.5, 0.12, 0.14, 0.02); for (const s of [-1, 1]) m.beam([s * 0.5, 0.58, z], [s * 0.72, -0.1, z + 0.18], 0.09, 0.09).beam([s * 0.5, 0.58, z], [s * 0.72, -0.1, z - 0.18], 0.09, 0.09); } m.push(0, 1.06, 0, 0.05, 0, Math.PI); rowboat(m, 3.9, a, b, c, false); m.pop(); m.push(1.15, 0, -0.9); m.mat('metal').color(0x6a6a70).lathe([[0, 0], [0.12, 0], [0.14, 0.22], [0.12, 0.22], [0.12, 0.17]], 10).color(a).lathe([[0.12, 0.18], [0, 0.18]], 10).pop(); m.mat('wood').color(C.oakL).tube([[1.15, 0.12, -0.9], [1.28, 0.42, -0.86]], 0.018, 5, 2); m.push(-1.2, 0, 0.4, 0.5); for (let i = 0; i < 4; i++) m.color(mixHex(C.oakL, C.drift, i / 4)).box((i % 2) * 0.24, 0.04 + (i >> 1) * 0.07, 0, 0.22, 0.06, 2.3, 0.01); m.pop(); }
 
 /** What stands in the middle of the square and over it: shared by all the quarters of the village. */
-export function middle(m: Mesher, i: Island) { paving(m, i); overhead(m, i); furnish(m, i, i.decor.filter((d) => d.k === 'heart')); }
+export function* middle(m: Mesher, i: Island): Steps { yield* paving(m, i); yield; overhead(m, i); yield; yield* furnish(m, i, i.decor.filter((d) => d.k === 'heart')); }
 /** The movable things of a haven, apart from those on the pier. */
-export function furnish(m: Mesher, i: Island, list: Decor[]) {
+export function* furnish(m: Mesher, i: Island, list: Decor[]): Steps {
   const hv = i.id;
   for (const d of list) {
     m.push(d.x, d.y, d.z, d.k === 'heart' ? i.dock.yaw : d.yaw, 0, 0, d.s);
@@ -137,6 +137,6 @@ export function furnish(m: Mesher, i: Island, list: Decor[]) {
       case 'pile': pile(m, d.v); break; case 'table': table(m, d.v); break; case 'terrace': terrace(m, hv); break;
       case 'rowboat': m.push(0, 0.12, 0, 0, 0.03, 0.16); dinghy(m, d.v); m.pop(); break; case 'netrack': rack(m, 0); break; case 'fishrack': rack(m, 1); break; case 'hammock': hammock(m); break; case 'boatwork': boatwork(m, d.v); break;
       case 'pots': m.to('furn'); lobsterPot(m, -0.4, 0, 0.1, 0.2); lobsterPot(m, 0.42, 0, 0, -0.3); lobsterPot(m, 0, 0, 0.62, 1.4); lobsterPot(m, -0.02, 0.4, 0.15, 0.1); coil(m, -0.5, 0, -0.55, 0.26, 3); m.to('fine'); float(m, 0.3, 0.12, -0.5, 1.5, 0xe05a3c); float(m, 0.55, 0.12, -0.42, 1.5, 0x3f8f92); break;
-    } m.pop();
+    } m.pop(); yield;
   }
 }
