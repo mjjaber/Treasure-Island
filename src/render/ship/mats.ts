@@ -38,11 +38,11 @@ const WEAR = /* glsl */ `
   float cur=length(fwidth(gn))/px,ridge=smoothstep(18.,42.,cur),ed=min((1.-abs(vRim.x))*vRim.z,(1.-abs(vRim.y))*vRim.w)*(1.-ridge),wall=1.-gn.y*gn.y; vec4 C=vec4(.5);
   if(ly>5.5&&ly<6.5){ // ── timber
     float v=vT.y*2.+.002,row=floor(v),f=v-row,sx=vT.x*.5+wh(vec2(mod(row,4.),2.))*.97+.5,seg=floor(sx); bool many=form>1.5;
-    vec2 key=many?vec2(row,seg):vec2(pid*255.,3.); float k1=wh(key+uSeed.xy*91.),k2=wh(key*1.7+uSeed.zw*57.+5.),k3=fract(k1*17.3+k2*5.1);
+    vec2 key=many?vec2(row,seg):vec2(pid*255.,3.); float k1=wh(key*vec2(7.31,13.7)+uSeed.xy*91.),k2=wh(key*vec2(3.17,5.9)+uSeed.zw*57.+5.),k3=fract(k1*17.3+k2*5.1);
     vec2 u=vec2(vT.x,vT.y*.55)+(many?0.:pid)*vec2(37.,11.)+uSeed.xz*3.+k3*vec2(3.7,0.); vec4 A=texture2D(uNoise,u*vec2(.14,.23)),B=texture2D(uNoise,u*vec2(.3,2.7)); C=texture2D(uNoise,u*vec2(1.5,2.4));
     float ds=many?min(f,1.-f)*.27:1.,db=many?min(fract(sx),1.-fract(sx))*2.:1.; bool coat=slot>.5&&slot<2.5||slot>5.5;
     // bare timber: silver-brown, every plank its own tone, now and then one from another tree
-    vec3 old=coat?vec3(.185,.13,.085):mix(base,lum*vec3(1.25,1.02,.79),.55); float odd=step(many?.86:.93,k1)*step(.5,form);
+    vec3 old=coat?vec3(.185,.13,.085):mix(base,lum*vec3(1.25,1.02,.79),.55); float odd=step(many?(slot>1.5&&slot<2.5?.94:.86):.93,k1)*step(.5,form);
     old=mix(old,(k2<.4?vec3(.33,.225,.125):k2<.7?vec3(.165,.066,.038):vec3(.17,.165,.145))*(coat?1.:clamp(lum*4.,.5,1.3)),odd*.9);
     old*=(many?.5+.62*k3:.62+.34*k3)*(.5+B.g)*mix(.72,1.14,A.g)*(1.-.26*smoothstep(.2,.04,abs(fract(B.g*9.+C.g*.5)-.5))*near);
     if(!coat&&slot<2.5) old*=mix(1.,.56,smoothstep(.1,.34,lum))*mix(.62,1.12,smoothstep(.4,.58,A.g*.5+C.g*.5)); if(form<.5) old*=1.-.45*smoothstep(.5,.6,texture2D(uNoise,vO.xz*.9+vO.y*.7).g);
@@ -52,7 +52,7 @@ const WEAR = /* glsl */ `
     float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.33,.255,.175)*(.6+.8*B.g),pale*(coat?.4:.7));
     alb=old*tx; gloss*=.55;
     if(coat){ // ── thick old paint, an older colour under it, wood where it has gone
-      float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4+(form<.5?.045:0.), T=(slot<1.5?.415:.405)+(uSeed.w-.5)*.04+lose;
+      float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4+(many?0.:.045), T=(slot<1.5?.415:.405)+(uSeed.w-.5)*.04+lose;
       float sf=.007+fwidth(thick)*.9,pa=smoothstep(T-sf,T+sf,thick),un=smoothstep(T-.045-sf,T-.045+sf,thick); vec3 was=uSeed.y<.33?vec3(.27,.085,.05):uSeed.y<.66?vec3(.40,.34,.225):vec3(.055,.085,.09);
       if(slot<1.5) base*=vec3(.54,.69,.68); vec3 pc=mix(base*1.12,lum*vec3(1.1,1.05,.95)+.03,.1+.16*max(gn.y,0.)+.16*k3)*(.66+.6*B.g)*(.84+.3*A.g); pc*=1.-.5*split;
       alb=mix(alb,was*(.5+.8*B.g),un*(1.-pa)); alb=mix(alb,pc*mix(1.,tx,.6),pa); H+=pa*.0012+un*.0005; alb*=1.-.35*smoothstep(.02,0.,abs(thick-T+.004))*near; gloss=max(gloss,.16*pa); }
@@ -132,7 +132,7 @@ export const hullMat = () => (_hull ??= makeMat('base', {
   uniforms: weeps(), vhead: WEAR_VHEAD, vert: WEAR_VERT + `
   #ifndef HI
   c4.a=0.; { float q=floor(p.z*.55+kin.y*.37),h=fract(sin(q*12.9+kin.y*7.7+uSeed.x*40.+sign(p.x))*437.5); // a patchwork of planks, each row of corners its own
-    if(h>.84) c4.rgb=vec3(.56,.44,.31); else if(h<.12) c4.rgb=vec3(.36,.2,.15); else c4.rgb*=.66+.5*h; if(fract(h*7.3)>.8) c4.rgb=mix(c4.rgb,vec3(.5,.27,.15),.55); }
+    bool pt=kin.x>1.5&&kin.x<2.5; if(h>(pt?.95:.84)) c4.rgb=vec3(.56,.44,.31); else if(h<.12&&!pt) c4.rgb=vec3(.36,.2,.15); else c4.rgb*=.66+.5*h; if(fract(h*7.3)>.8) c4.rgb=mix(c4.rgb,vec3(.5,.27,.15),.55); }
   if(p.y<.9) c4.rgb*=mix(vec3(.42,.5,.34),vec3(1.),smoothstep(.2,.9,p.y));
   #endif`,
   fhead: 'uniform vec4 uRs[14],uRt[14],uGp[2];' + WEAR_HEAD, frag: WEAR.replace('DECK', '') + HULL + BEND,

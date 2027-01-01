@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Forge, Shape, V } from './forge';
 import { Form } from './form';
 import type { Yard } from './kit';
-import { hull } from './hull';
+import { ends, hull } from './hull';
 import { decks, gear, spar } from './deck';
 import { movers } from './movers';
 import { flags, garland, jibs, lean, rigging, sail } from './rig';
@@ -20,7 +20,7 @@ export const planKey = (kind: ShipKind, prow: number, ghost: boolean, rich: bool
 /** Ships are built in steps, so that one appearing on the horizon never costs a long frame. */
 function job(kind: ShipKind, prow: number, ghost: boolean, rich: boolean): Job {
   const key = planKey(kind, prow, ghost, rich); let j = jobs.get(key); if (j) return j; const s = SHIPS[kind], F = new Form(s), y: Yard = { F, s, rich, ghost, prow, g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge() }; for (const f of [y.g, y.h, y.r, y.m, y.i]) f.drowned = ghost; if (!rich) for (const k of PARTS) y[k].coarse = true;
-  const n: Job = { y, steps: [] }; j = n; jobs.set(key, n); n.steps = [() => hull(y), () => rigging(y), () => { decks(y); spar(y); y.g.mark(); gear(y); }, () => { movers(y); if (!ghost) garland(y); }, () => holdShell(y), () => holdThings(y), () => { n.plan = { h: y.h.done(), g: y.g.done(), r: y.r.done(), m: y.m.done(), i: y.i.done() }; }]; return n;
+  const n: Job = { y, steps: [] }; j = n; jobs.set(key, n); n.steps = [() => hull(y), () => ends(y), () => rigging(y), () => { decks(y); spar(y); y.g.mark(); gear(y); }, () => { movers(y); if (!ghost) garland(y); }, () => holdShell(y), () => holdThings(y), () => { n.plan = { h: y.h.done(), g: y.g.done(), r: y.r.done(), m: y.m.done(), i: y.i.done() }; }]; return n;
 }
 const waiting: Job[] = []; let busy = false;
 const soon = (f: () => void) => { const w = window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => void }; if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 120 }); else setTimeout(f, 30); };

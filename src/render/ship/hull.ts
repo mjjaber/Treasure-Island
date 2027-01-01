@@ -43,13 +43,13 @@ export function hull(y: Yard) {
     if (rich) for (const [a, b] of F.runs()) { const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * 20)), a, b, [s.zq - 0.9, s.zq - 0.45]).filter((z) => z <= s.zq + 0.1 || b === H); gold(g, 0.95); strip(g, F, q, (z) => Math.min(F.rail(z) - 0.15, z > s.zq + 0.12 ? s.qdY + 0.04 : 99), round(0.055, 0.045)); }
     rails(y, sd); quarters(y); wounds(y, sd);
   });
-  stern(y); stem(y);
   // rudder post and the wash cheeks under the counter
   g.paint('hull', 0.7).mat('wood'); { const k = F.keel(H), pts: V[] = []; for (let i = 0; i <= 5; i++) { const yy = lerp(k - 0.05, 0.75, i / 5); pts.push([0, yy, F.side(H, yy).z + F.swell(0, yy) + 0.05]); } g.tube(pts, 0.15, rich ? 7 : 4, { oval: 0.9 }); }
   // keel
   { const pts: V[] = []; for (let i = 0; i <= 8; i++) { const z = lerp(-H * 0.86, H * 0.97, i / 8), q = F.side(z, F.keel(z)); pts.push([0, F.keel(z) - 0.06, q.z]); } g.paint('hull', 0.55).tube(pts, 0.14, 4); }
- 
 }
+/** Both ends of the ship: a step of its own, so that neither takes long. */
+export function ends(y: Yard) { stern(y); stem(y); }
 
 /** Turned post of a railing. */
 const post = (g: Forge, h: number, r: number, rich: boolean) => g.paint('trim', 1.05).mat('wood').lathe(rich ? [[r * 0.65, 0], [r * 1.15, h * 0.34], [r * 0.45, h * 0.8], [r * 0.85, h]] : [[r * 0.7, 0], [r, h * 0.36], [r * 0.6, h]], rich ? 5 : 4);
