@@ -1,4 +1,6 @@
 /** Shared helpers for the ground of the fire group: soft steps and roads that are both cut and banked. */
+import type { Tools } from '../../isle';
+import { box, Island } from '../../world';
 export type P2 = [number, number];
 export type P3 = [number, number, number];
 export const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -13,3 +15,9 @@ export const from = (x: number, z: number, yaw: number, r: number, f: number): P
 export const into = (x: number, z: number, yaw: number, px: number, pz: number): P2 => { const c = Math.cos(yaw), s = Math.sin(yaw), a = px - x, b = pz - z; return [a * c - b * s, -a * s - b * c]; };
 /** Inside a box of half sizes w, d (rounded corners)? Distance to its edge: below 0 inside. */
 export const inBox = (r: number, f: number, w: number, d: number) => Math.hypot(Math.max(0, Math.abs(r) - w), Math.max(0, Math.abs(f) - d)) + Math.min(0, Math.max(Math.abs(r) - w, Math.abs(f) - d));
+/** A long rope bridge from a to b ([x, z, height], metres from the middle of the island) that hangs `sag` metres deep. */
+export interface Span { a: P3; b: P3; sag: number; w: number }
+/** Its height at u = 0..1. */
+export const spanAt = (p: Span, u: number) => mix(p.a[2], p.b[2], u) - p.sag * 4 * u * (1 - u);
+/** Makes it walkable. The picture is `bridge` in render/isles/fire/bits. */
+export const walkway = (i: Island, t: Tools, p: Span) => { const { a, b } = p, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(Math.max(L / 1.4, (Math.abs(b[2] - a[2]) + p.sag * 4) / 0.3)), yaw = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); for (let q = 0; q < n; q++) { const u = (q + 0.5) / n, y = spanAt(p, u); t.solid(box(i.x + mix(a[0], b[0], u), i.z + mix(a[1], b[1], u), y - 0.25, y, p.w / 2 + 0.05, L / n / 2 + 0.12, yaw)); } };

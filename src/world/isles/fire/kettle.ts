@@ -1,7 +1,7 @@
 import type { Isle, Tools } from '../../isle';
 import { box, cyl, Island } from '../../world';
 import { pile, put } from '../stuff';
-import { along, from, inBox, into, mix, P2, P3, road, sm } from './ground';
+import { along, from, inBox, into, mix, P2, P3, road, sm, Span, walkway } from './ground';
 
 // ── the plan of Kettle Isle: everything in metres from the middle, used by the ground, the places and the picture ──
 /** Which way the broken side of the crater looks. */ const GAP = 2.88;
@@ -60,6 +60,8 @@ export const CRAG: [number, number, number, number][] = (() => { const L: [numbe
 export const CHAIN: P2[] = Array.from({ length: 27 }, (_, k) => { const d = 31 + k * 3.45; return [d, 6 + Math.sin(k * 0.24) * 5 + k * 0.42]; });
 /** The kettle: its middle hangs over the crater. */
 export const POT = { y: 43.5, floor: 47.2, rim: 54.2, r: 8.6 };
+/** The rope bridge from the end of the ramp to the kettle's rim. */
+export const GANGWAY: Span = (() => { const e = RAMP[RAMP.length - 1], q = Math.hypot(e[0], e[1]), d = (POT.r - 0.3) / q; return { a: [e[0] * 0.93, e[1] * 0.93, e[2] + 0.05], b: [e[0] * d, e[1] * d, POT.rim - 0.5], sag: 0.9, w: 1.4 }; })();
 /** Feet of the three legs of the tripod [x, z], and its top. */
 export const LEGS: P2[] = [1.75, 3.9, 5.75].map((a) => [Math.cos(a) * 30, Math.sin(a) * 30]); export const TOP = 84;
 export const SLUICES = [-3.4, 0, 3.4], MOULDS: P2[] = [[-6.2, 13.6], [0, 13], [6.2, 13.6]];
@@ -107,11 +109,11 @@ function build(i: Island, t: Tools) {
   for (const q of RAMP) t.keep(i.x + q[0], i.z + q[1], 2); t.trail(...RAMP.map((q): P2 => [q[0], q[1]])); t.trail(...Array.from({ length: 22 }, (_, k): P2 => [Math.cos(k * 0.3) * 17, Math.sin(k * 0.3) * 17]));
   { const [x, z] = W(-4, -17); t.sight('lid', 'Under the Lid', 'Somebody hung a kettle over a volcano. One has to admire the plan.', x, z, 7, LEDGE); const [a, b] = W(9.5, -14.6); put(i, t, 'plaque', { x: a, z: b, y: H(9.5, -14.6), yaw: 2.56, s: 1.15, glow: 0xff9a3c }); t.spot({ x: a, z: b, r: 2, label: 'Read the third tablet', icon: 'read', deed: 'kettletablet', n: 2 }); }
   for (const [x, z] of LEGS) { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 2, y + 4, 1.5)); t.keep(a, b, 4); }
-  const e = RAMP[RAMP.length - 1], q = Math.hypot(e[0], e[1]); put(i, t, 'bridge', { a: [i.x + e[0] * 0.93, e[2] + 0.05, i.z + e[1] * 0.93], b: [i.x + (e[0] / q) * (POT.r - 0.3), POT.rim - 0.5, i.z + (e[1] / q) * (POT.r - 0.3)], w: 1.3, sag: 0.9, seed: 5 });
+  walkway(i, t, GANGWAY);
   // inside: a floor of old slag, walls, a landing at the rim and steps down
-  t.solid(cyl(i.x, i.z, POT.floor - 2, POT.floor, POT.r - 0.6)); const a0 = Math.atan2(e[1], e[0]); for (let k = 0; k < 20; k++) { const a = a0 + ((k + 0.5) / 20) * Math.PI * 2, o = k === 0 || k === 19; t.solid(box(i.x + Math.cos(a) * POT.r, i.z + Math.sin(a) * POT.r, POT.y + 2, o ? POT.rim - 0.5 : POT.rim + 0.1, 0.45, 1.45, -a)); }
+  t.solid(cyl(i.x, i.z, POT.floor - 2, POT.floor, POT.r - 0.6)); const a0 = Math.atan2(RAMP[RAMP.length - 1][1], RAMP[RAMP.length - 1][0]); for (let k = 0; k < 20; k++) { const a = a0 + ((k + 0.5) / 20) * Math.PI * 2, o = k === 0 || k === 19; t.solid(box(i.x + Math.cos(a) * POT.r, i.z + Math.sin(a) * POT.r, POT.y + 2, o ? POT.rim - 0.5 : POT.rim + 0.1, 0.45, 1.45, -a)); }
   for (let k = 0; k < 20; k++) { const a = a0 + 0.16 + k * 0.155, y = POT.rim - 0.5 - (k + 1) * 0.32; if (y < POT.floor) break; t.solid(box(i.x + Math.cos(a) * (POT.r - 1.25), i.z + Math.sin(a) * (POT.r - 1.25), y - 0.25, y, 0.85, 0.72, -a)); } t.solid(box(i.x + Math.cos(a0) * (POT.r - 1.2), i.z + Math.sin(a0) * (POT.r - 1.2), POT.rim - 0.8, POT.rim - 0.5, 0.95, 1.1, -a0));
-  t.sight('kettle', 'The Kettle', 'Round walls, warm floor, no draughts. Somebody has been living in here.', i.x, i.z, 5.5, POT.floor); t.spot({ x: i.x - 1, z: i.z + 1.2, y: POT.floor, r: 1.9, label: 'Taste the soup', icon: 'use', deed: 'kettlesoup' }); put(i, t, 'fire', { k: 'camp', x: i.x - 1, y: POT.floor, z: i.z + 1.2, s: 0.9 }); put(i, t, 'junk', { k: 'bedroll', x: i.x - 4.2, y: POT.floor, z: i.z - 2.6, yaw: 0.9 }); put(i, t, 'junk', { k: 'jars', x: i.x + 1.5, y: POT.floor, z: i.z + 5.4, yaw: 0.3 }); put(i, t, 'junk', { k: 'chair', x: i.x + 1.4, y: POT.floor, z: i.z + 0.6, yaw: 1.3 }); put(i, t, 'junk', { k: 'basket', x: i.x - 4.9, y: POT.floor, z: i.z + 2.8 }); put(i, t, 'motes', { k: 'embers', x: i.x, y: LAKE.y, z: i.z, rx: 11, h: 26, n: 90, size: 0.035 });
+  t.sight('kettle', 'The Kettle', 'Round walls, warm floor, no draughts. Somebody has been living in here.', i.x, i.z, 5.5, POT.floor); t.spot({ x: i.x - 1, z: i.z + 1.2, y: POT.floor, r: 1.9, label: 'Taste the soup', icon: 'use', deed: 'kettlesoup' }); put(i, t, 'fire', { k: 'camp', x: i.x - 1, y: POT.floor, z: i.z + 1.2, s: 0.9 }); put(i, t, 'junk', { k: 'bedroll', x: i.x - 4.2, y: POT.floor, z: i.z - 2.6, yaw: 0.9 }); put(i, t, 'junk', { k: 'chair', x: i.x + 1.4, y: POT.floor, z: i.z + 0.6, yaw: 1.3 }); put(i, t, 'junk', { k: 'basket', x: i.x - 4.9, y: POT.floor, z: i.z + 2.8 }); put(i, t, 'motes', { k: 'embers', x: i.x, y: LAKE.y, z: i.z, rx: 11, h: 26, n: 90, size: 0.035 });
 
   // ── warm pools ──
   TEA.forEach(([x, z, r, y], k) => { const [a, b] = W(x, z), R = r - 1.5; put(i, t, 'pool', { x: a, z: b, y: y + 0.28, r: R, tint: k % 2 ? 0x49c6bc : 0x5ad0d6, depth: 0.8, glow: 0.35 }); t.keep(a, b, r + 1); t.zone({ k: 'heal', x: a, z: b, r: R, y0: y - 1, y1: y + 1.4, p: 7 }); for (let j = 0; j < 2; j++) put(i, t, 'steam', { x: a + Math.cos(k + j * 2.6) * R * 0.5, y: y + 0.3, z: b + Math.sin(k + j * 2.6) * R * 0.5, r: R * 0.4, h: 3.6, n: 5, dense: 0.3, seed: k * 3 + j + 1 }); });
@@ -132,7 +134,8 @@ const at3 = (p: P2, y: number): P3 => [p[0], y, p[1]];
 export const KETTLE: Isle = {
   line: 'Smoke, soot and a smell of soup.',
   shape, build,
-  pal: { sand: 0x5a5256, sandWet: 0x332e33, grass: 0x7d8548, grass2: 0x55603a, rock: 0x5b4b48, rock2: 0x2c262c },
+  pal: { sand: 0x5a5256, sandWet: 0x332e33, grass: 0x94793e, grass2: 0x685a36, rock: 0x5b4b48, rock2: 0x2c262c },
   woods: { palms: 12, trees: 52, giants: 0, kinds: [['pine', 4], ['cypress', 2], ['tree', 1]], lush: 0.6, tropic: 0.1, high: 12 },
+  plume: 58,
   mood: { haze: 1.35, fog: [0xc08a6a, 0.5], fogNight: [0x5a2a1c, 0.45], sun: 0xffeede, sky: 0xffe9dc, calls: [['kettlerumble', 2.2], ['gull', 1.5], ['kettledrip', 4]], callsNight: [['kettlerumble', 3], ['kettledrip', 5], ['owl', 1]] },
 };
