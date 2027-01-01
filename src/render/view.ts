@@ -109,7 +109,7 @@ export class View {
   /** Dots showing where a shot will land. */
   showArc(pos: THREE.Vector3 | null, dir?: THREE.Vector3, v = 62) { const a = this.arc; a.visible = !!pos; if (!pos || !dir) return; const m = new THREE.Matrix4(); let n = 0; for (let i = 1; i <= 22; i++) { const t = i * 0.13; V.copy(pos).addScaledVector(dir, v * t); V.y -= 0.5 * BALL_G * t * t; if (V.y < -0.3) break; const k = 0.75 + i * 0.16; a.setMatrixAt(n++, m.compose(V, Q.identity(), W.set(k, k, k))); } a.count = n; a.instanceMatrix.needsUpdate = true; }
 }
-export const TOOL_ITEM: Record<string, string> = { sword: 'sword', pistol: 'pistol', scatter: 'scatter', shovel: 'shovel', spyglass: 'spyglass', box: 'squeezebox', rod: 'rod', fish: 'fish', fruit: 'fruit', bucket: 'bucket', plank: 'plank' };
+export const TOOL_ITEM: Record<string, string> = { sword: 'sword', pistol: 'pistol', scatter: 'scatter', shovel: 'shovel', spyglass: 'spyglass', box: 'squeezebox', rod: 'rod', fruit: 'fruit', bucket: 'bucket', plank: 'plank' };
 /** Two air vents beside every dive site. */
 export const ventAt = (d: { x: number; z: number; yaw: number }, i: number) => ({ x: d.x + Math.cos(d.yaw + (i ? 2.6 : -0.6)) * (i ? 7 : 6), z: d.z + Math.sin(d.yaw + (i ? 2.6 : -0.6)) * (i ? 7 : 6) });
 import { GB } from './geo';

@@ -7,7 +7,7 @@ import type { Ctx, Scenery } from './ctx';
 import type { View } from './view';
 import type { PlayerS } from '../sim/types';
 import { LIGHT_GLSL, M, rawMat } from './materials';
-import { dressFish, dressRod, flap, floatGeo, RodPose, shownLength, TIP, wetFish } from './rods';
+import { catchFrame, catchSize, dressRod, flap, floatGeo, RodPose, shownLength, TIP, wetFish } from './rods';
 import { speciesGeo } from './fishes';
 import { Mark, Rings } from './rings';
 import { FishShadows } from './shadows';
@@ -52,12 +52,12 @@ class Rig {
   /** `root` holds the rod; `at` is the angler's world position; `fp` true when looking through their eyes. */
   update(c: Ctx, root: THREE.Object3D, at: THREE.Vector3, yaw: number, fp: boolean, own: boolean) {
     const { dt, t } = c, L = this.L, T = this.T, view = T.view, R = T.rings; this.t += dt; this.leapT += dt; this.stow += dt; this.fled += dt;
-    const rod = dressRod(root, L.rod, this.pose); if (L.s >= 0) { this.S.s = L.s; this.S.g = L.g; } if (L.st === LINE.show && !fp) dressFish(root, L.s, L.g);
+    const rod = dressRod(root, L.rod, this.pose); if (L.s >= 0) { this.S.s = L.s; this.S.g = L.g; }
     if (this.st < 0) { this.st = L.st; this.leaps = L.leaps; } const was = this.st; if (L.st !== was) { this.st = L.st; this.t = 0; this.A.copy(this.P); this.enter(was, c); }
     if (L.leaps !== this.leaps) { this.leaps = L.leaps; if (L.st === LINE.reel) { this.leapT = 0; this.px = this.P.x; this.pz = this.P.z; this.wet(c, 0.9); } }
     const st = this.st, near = hyp(at.x - c.cam.x, at.z - c.cam.z) < 90;
     // where the fish is shown: in front of your own eyes, or in the angler's hands
-    if (fp) { const q = this.frame(view.cam); this.hand.set(q.x, q.y, -q.d).applyMatrix4(view.cam.matrixWorld); } else this.hand.set(at.x + fx(yaw) * 0.42, at.y + 1.3, at.z + fz(yaw) * 0.42);
+    if (fp) { const q = catchFrame(view.cam); this.hand.set(q.x, q.y, -q.d).applyMatrix4(view.cam.matrixWorld); } else this.hand.set(at.x + fx(yaw) * 0.42, at.y + 1.3, at.z + fz(yaw) * 0.42);
 
     // rod tip: bend toward the float with a springy feel
     const shown = !!rod && near; if (rod) {
@@ -93,16 +93,14 @@ class Rig {
     this.swimmers(c, near); this.leaper(c, fp, yaw);
   }
   private enter(was: number, c: Ctx) {
-    const st = this.st, R = this.T.rings, L = this.L; if (st === LINE.wait && was === LINE.fly) { R.add(L.x, L.z, 1.1, 0.8); R.add(L.x, L.z, 0.5, 0.7); this.T.view.parts.splash(L.x, waveHeight(L.x, L.z, c.t), L.z, 0.22); sound.play('splash', L.x, 0, L.z, 0.45); this.orbit = Math.random() * TAU; this.sub = 0.25; }
+    const st = this.st, R = this.T.rings, L = this.L; if (st === LINE.wait && was === LINE.fly) { R.add(L.x, L.z, 1.1, 0.8); R.add(L.x, L.z, 0.5, 0.7); this.T.spray(L.x, waveHeight(L.x, L.z, c.t), L.z, 0.3); sound.play('splash', L.x, 0, L.z, 0.45); this.orbit = Math.random() * TAU; this.sub = 0.25; }
     if (st === LINE.bite) { this.wet(c, 0.45); R.add(L.x, L.z, 1.6, 0.9); R.add(L.x, L.z, 0.9, 0.8); } if (was === LINE.bite && st !== LINE.reel) this.fled = 0; if (was === LINE.reel && st !== LINE.land) this.fled = 0; if (st === LINE.land) this.wet(c, 1.2); if (was === LINE.show && st !== LINE.free) this.stow = 0; if (st === LINE.free) this.A.copy(this.hand); if (st === LINE.reel) { this.sx = L.x; this.sz = L.z; }
   }
-  private wet(c: Ctx, k: number) { const L = this.L; this.T.view.parts.splash(L.x, waveHeight(L.x, L.z, c.t), L.z, k * clamp(hyp(L.x - c.cam.x, L.z - c.cam.z) / 7, 0.22, 1)); this.T.rings.add(L.x, L.z, 1.5 * k, 0.8); if (k > 0.8) sound.play('splash', L.x, 0, L.z, 0.8 * k); }
+  private wet(c: Ctx, k: number) { const L = this.L; this.T.spray(L.x, waveHeight(L.x, L.z, c.t), L.z, k); this.T.rings.add(L.x, L.z, 1.5 * k, 0.8); if (k > 0.8) sound.play('splash', L.x, 0, L.z, 0.8 * k); }
   /** The float swings from the tip like the small pendulum it is. */
   private dangle(dt: number, c: Ctx) { const P = this.P, len = 0.55; if (P.distanceToSquared(this.tip) > 9) { P.copy(this.tip); P.y -= len; this.v.set(0, 0, 0); } for (let h = dt; h > 1e-4; h -= 0.016) { const q = Math.min(h, 0.016); this.v.y -= 9 * q; this.v.x += Math.sin(c.t * 1.1) * c.env.windF * 0.12 * q; this.v.multiplyScalar(Math.exp(-1.6 * q)); P.addScaledVector(this.v, q); V.copy(P).sub(this.tip); const l = V.length() || 1; if (l > len) { W.copy(P); P.copy(this.tip).addScaledVector(V, len / l); this.v.add(W.copy(P).sub(W).multiplyScalar(0.9 / q)); this.v.clampLength(0, 7); } } }
   /** The way from the water to the hands. */
   private arcTo(k: number) { const u = k * k * (3 - 2 * k); this.P.lerpVectors(this.A, this.hand, u); this.P.y += Math.sin(k * Math.PI) * (0.3 + this.A.distanceTo(this.hand) * 0.1); }
-  /** How a caught fish is framed in first person: to the left of its card on a wide screen, above it on a tall one. */
-  frame(cam: THREE.PerspectiveCamera) { const d = 0.6, hh = Math.tan((cam.fov * Math.PI) / 360) * d, hw = hh * cam.aspect, wide = cam.aspect > 1; return { d, x: wide ? -hw * 0.34 : 0, y: wide ? -hh * 0.13 : hh * 0.34, max: wide ? hw * 0.94 : hw * 1.66 }; }
 
   /** Shadows: circling before the bite, pulling after it, fleeing if you missed. */
   private swimmers(c: Ctx, near: boolean) {
@@ -116,13 +114,13 @@ class Rig {
   }
   /** The real fish, whenever it is out of the water. */
   private leaper(c: Ctx, fp: boolean, yaw: number) {
-    const f = this.fish, st = this.st, S = this.S, view = this.T.view; let on = false; if (S.s < 0) { f.visible = false; return; } const g = speciesGeo(S.s); if (f.geometry !== g) f.geometry = g; const len = shownLength(S.s, S.g); let k = len; const q = fp ? this.frame(view.cam) : null, big = q ? clamp(0.34 + len * 0.46, 0.42, 0.92) * Math.min(1, q.max / 0.92) : Math.min(1.05, len);
-    // resting pose in the hands: side on, nose to the left, turning a little so the light plays on it
-    const rest = (o: THREE.Quaternion) => { if (fp) o.copy(view.cam.quaternion).multiply(Q2.setFromEuler(E.set(0, Math.PI / 2 + Math.sin(c.t * 0.9) * 0.3, 0.1 + Math.sin(c.t * 1.3) * 0.05, 'YXZ'))); else o.setFromEuler(E.set(1.3, yaw, 0, 'YXZ')); return o; };
+    const f = this.fish, st = this.st, S = this.S, view = this.T.view; let on = false; if (S.s < 0) { f.visible = false; return; } const g = speciesGeo(S.s); if (f.geometry !== g) f.geometry = g; const len = shownLength(S.s, S.g); let k = len; const q = fp ? catchFrame(view.cam) : null, big = q ? catchSize(q, len) : Math.min(1.05, len);
+    // resting pose in the hands: side on, nose to the left, turning a little so the light plays on it. Seen from outside it lies across both hands.
+    const rest = (o: THREE.Quaternion) => { if (fp) o.copy(view.cam.quaternion).multiply(Q2.setFromEuler(E.set(0, Math.PI / 2 + Math.sin(c.t * 0.9) * 0.3, 0.1 + Math.sin(c.t * 1.3) * 0.05, 'YXZ'))); else o.setFromEuler(E.set(0, yaw + Math.PI / 2 + Math.sin(c.t * 0.9) * 0.1, 0.08 + Math.sin(c.t * 1.3) * 0.05, 'YXZ')); return o; };
     if (st === LINE.reel && this.leapT < LEAP_T) { on = true; const u = this.leapT / LEAP_T, h = 0.9 + len * 0.55, d = Math.sign(Math.sin(this.leaps * 5.3)) || 1, a = this.head + 0.2 * d; f.position.set(this.px + fx(a) * (u - 0.5) * 2.2, waveHeight(this.px, this.pz, c.t) - len * 0.35 + Math.sin(u * Math.PI) * h * 1.5, this.pz + fz(a) * (u - 0.5) * 2.2); f.rotation.set(Math.cos(u * Math.PI) * 1.15, a, Math.sin(u * 9) * 0.5 * d, 'YXZ'); flap.value = damp(flap.value, 1.1, 9, c.dt); if (u > 0.9 && u - c.dt / LEAP_T <= 0.9) this.wet(c, 0.9); }
     else if (st === LINE.land) { on = true; const u = Math.min(1, this.t / LAND_T); f.position.copy(this.P); f.position.y -= 0.22 * (1 - u); k = lerp(len, big, smooth(0.3, 1, u)); Q.setFromEuler(E.set(1.25, yaw + Math.PI, u * 5, 'YXZ')); f.quaternion.copy(Q).slerp(rest(new THREE.Quaternion()), smooth(0.35, 1, u)); flap.value = damp(flap.value, 1, 9, c.dt); if (Math.random() < c.dt * 40) view.parts.add(f.position.x, f.position.y, f.position.z, (Math.random() - 0.5) * 1.2, 0.4, (Math.random() - 0.5) * 1.2, 0.03 + Math.random() * 0.04, 0.6, 0.9, 0.97, 1, 0.8, 0, 7); }
-    else if (st === LINE.show && fp) { on = true; f.position.copy(this.hand); f.position.addScaledVector(V.set(0, 1, 0), Math.sin(c.t * 1.7) * 0.006); rest(f.quaternion); k = big; const wake = 0.5 + 0.5 * Math.sin(c.t * 0.9); flap.value = damp(flap.value, (wake > 0.86 ? 0.85 : 0.16) * (this.t < 0.8 ? 1.6 : 1), 7, c.dt); const r = SPECIES[S.s].rarity; if (r > 1 && Math.random() < c.dt * (r * 3)) { V.set((Math.random() - 0.5) * big, (Math.random() - 0.5) * big * 0.5, 0.06).applyQuaternion(view.cam.quaternion).add(f.position); view.parts.add(V.x, V.y, V.z, 0, 0.06, 0, 0.012 + Math.random() * 0.014, 0.9, 1, 0.9, 0.6, -0.9, 0, -0.02); } }
-    else if (st === LINE.free) { on = this.t < 0.62; const u = Math.min(1, this.t / 0.62), L = this.L; V.set(L.x, waveHeight(L.x, L.z, c.t) - 0.2, L.z); const d = hyp(V.x - this.A.x, V.z - this.A.z), m = Math.min(1, 3.4 / Math.max(0.1, d)); V.x = lerp(this.A.x, L.x, m); V.z = lerp(this.A.z, L.z, m); V.y = waveHeight(V.x, V.z, c.t) - 0.2; f.position.lerpVectors(this.A, V, u); f.position.y += Math.sin(u * Math.PI) * 0.55; k = lerp(fp ? big : len, len, u); rest(Q); Q2.setFromEuler(E.set(-1.1, yawTo(V.x - this.A.x, V.z - this.A.z), 0, 'YXZ')); f.quaternion.copy(Q).slerp(Q2, smooth(0, 0.8, u)); flap.value = damp(flap.value, 1, 9, c.dt); if (this.t >= 0.62 && this.t - c.dt < 0.62) { view.parts.splash(V.x, V.y + 0.2, V.z, 0.6); this.T.rings.add(V.x, V.z, 1.4, 0.85); this.T.rings.add(V.x, V.z, 0.7, 0.7); this.fled = 0; this.sx = V.x; this.sz = V.z; this.head = yawTo(V.x - this.A.x, V.z - this.A.z); } }
+    else if (st === LINE.show) { on = true; f.position.copy(this.hand); f.position.addScaledVector(V.set(0, 1, 0), Math.sin(c.t * 1.7) * 0.006); rest(f.quaternion); k = big; const wake = 0.5 + 0.5 * Math.sin(c.t * 0.9); flap.value = damp(flap.value, (wake > 0.86 ? 0.85 : 0.16) * (this.t < 0.8 ? 1.6 : 1), 7, c.dt); const r = SPECIES[S.s].rarity; if (fp && r > 1 && Math.random() < c.dt * (r * 3)) { V.set((Math.random() - 0.5) * big, (Math.random() - 0.5) * big * 0.5, 0.06).applyQuaternion(view.cam.quaternion).add(f.position); view.parts.add(V.x, V.y, V.z, 0, 0.06, 0, 0.004 + Math.random() * 0.005, 0.9, 1, 0.82, 0.45, -0.9, 0, -0.02); } }
+    else if (st === LINE.free) { on = this.t < 0.62; const u = Math.min(1, this.t / 0.62), L = this.L; V.set(L.x, waveHeight(L.x, L.z, c.t) - 0.2, L.z); const d = hyp(V.x - this.A.x, V.z - this.A.z), m = Math.min(1, 3.4 / Math.max(0.1, d)); V.x = lerp(this.A.x, L.x, m); V.z = lerp(this.A.z, L.z, m); V.y = waveHeight(V.x, V.z, c.t) - 0.2; f.position.lerpVectors(this.A, V, u); f.position.y += Math.sin(u * Math.PI) * 0.55; k = lerp(fp ? big : len, len, u); rest(Q); Q2.setFromEuler(E.set(-1.1, yawTo(V.x - this.A.x, V.z - this.A.z), 0, 'YXZ')); f.quaternion.copy(Q).slerp(Q2, smooth(0, 0.8, u)); flap.value = damp(flap.value, 1, 9, c.dt); if (this.t >= 0.62 && this.t - c.dt < 0.62) { this.T.spray(V.x, V.y + 0.2, V.z, 0.8); this.T.rings.add(V.x, V.z, 1.4, 0.85); this.T.rings.add(V.x, V.z, 0.7, 0.7); this.fled = 0; this.sx = V.x; this.sz = V.z; this.head = yawTo(V.x - this.A.x, V.z - this.A.z); } }
     else if (this.stow < 0.34 && fp) { on = true; const u = smooth(0, 1, this.stow / 0.34); V.set(0.12, -0.5, -0.5).applyMatrix4(view.cam.matrixWorld); f.position.copy(this.hand).lerp(V, u); rest(f.quaternion); k = big * (1 - 0.7 * u); }
     f.visible = on; f.scale.setScalar(k); void LAND_T;
   }
@@ -135,10 +133,17 @@ export class Tackle implements Scenery {
   setTier() { /* light enough for every level */ }
   /** Called once per frame by the game: who is there, and what my own line is doing. */
   feed(players: Map<number, PlayerS>, me: number, mine: LineState | null, fp: boolean) { this.crew = players; this.me = me; this.mine = mine; this.fp = fp; }
+  private now = 0;
+  /** A crown of drops. Small ones close by, so that nothing hangs in front of your eyes like smoke. */
+  spray(x: number, y: number, z: number, k: number) {
+    const P = this.view.parts, C = this.view.cam.position, q = clamp(hyp(x - C.x, z - C.z) / 9, 0.45, 1.5), n = Math.round(8 + 16 * k);
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random() * 0.5, v = (0.5 + Math.random() * 0.9) * (0.5 + k * 0.6), r = 0.12 + 0.2 * k; P.add(x + Math.cos(a) * r, y + 0.02, z + Math.sin(a) * r, Math.cos(a) * v, (1.6 + Math.random() * 2.4) * Math.sqrt(0.35 + k), Math.sin(a) * v, (0.03 + Math.random() * 0.05) * q, 0.5 + 0.35 * k, 0.9, 0.98, 1, 0.9, 0.01, 9.5); }
+    for (let i = 0; i < 3; i++) P.add(x + (Math.random() - 0.5) * 0.3 * k, y + 0.06, z + (Math.random() - 0.5) * 0.3 * k, 0, 0.5 * k, 0, 0.13 * k * q, 0.45, 0.9, 0.98, 1, 0.4, 0.55 * k * q, 1.5);
+  }
   /** Somebody big is unhappy at the end of a line. */
-  thrash(x: number, z: number, k: number) { this.view.parts.splash(x, 0, z, 0.5 + 0.5 * k); this.rings.add(x, z, 1 + k, 0.8); }
+  thrash(x: number, z: number, k: number) { this.spray(x, waveHeight(x, z, this.now), z, 0.6 + 0.5 * k); this.rings.add(x, z, 1 + k, 0.8); }
   update(c: Ctx) {
-    this.group.visible = !c.under; this.shadows.begin();
+    this.now = c.t; this.group.visible = !c.under; this.shadows.begin();
     for (const [id, r] of this.rigs) if (!this.crew.has(id)) { r.dispose(); this.rigs.delete(id); }
     for (const p of this.crew.values()) {
       const own = p.id === this.me, S = own ? this.mine ?? readLine(0, this.tmp) : readLine(p.fi, this.tmp), rod = p.tool === 'rod' || S.st > 0; let r = this.rigs.get(p.id); if (!rod || p.dead || (own && !this.mine)) { if (r) { r.dispose(); this.rigs.delete(p.id); } if (own) this.mark.update(c.dt, c.t, false, 0, 0, true, 0); continue; } if (!r) this.rigs.set(p.id, (r = new Rig(this)));

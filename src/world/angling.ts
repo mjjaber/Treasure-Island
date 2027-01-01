@@ -86,10 +86,19 @@ export const packCreel = (L: Catch[]) => L.flatMap((c) => [c.s, c.g]);
 export const unpackCreel = (a: readonly unknown[]): Catch[] => { const L: Catch[] = []; for (let i = 0; i + 1 < a.length && L.length < CREEL; i += 2) { const c = { s: Number(a[i]), g: Math.round(Number(a[i + 1])) }; if (real(c)) L.push(c); } return L; };
 
 // ───────────── water you can cast into ─────────────
-/** Deep enough to float in, and not under a pier or on a rock. */
-export function castable(x: number, z: number, min = 0.85) {
+/** Deep enough to float in, and not under a pier or on a rock. `room` is how far it stays away from those. */
+export function castable(x: number, z: number, min = 0.85, room = 0.4) {
   if (ground(x, z) > -min) return false;
-  for (const o of solidsNear(x, z)) { if (o.y1 < -0.5 || o.y0 > 3) continue; const dx = x - o.x, dz = z - o.z; if (o.hw === 0 ? hyp(dx, dz) < o.hd + 0.4 : Math.abs(dx * o.c - dz * o.s) < o.hw + 0.4 && Math.abs(dx * o.s + dz * o.c) < o.hd + 0.4) return false; }
+  for (const o of solidsNear(x, z)) { if (o.y1 < -0.5 || o.y0 > 3) continue; const dx = x - o.x, dz = z - o.z; if (o.hw === 0 ? hyp(dx, dz) < o.hd + room : Math.abs(dx * o.c - dz * o.s) < o.hw + room && Math.abs(dx * o.s + dz * o.c) < o.hd + room) return false; }
+  return true;
+}
+
+/** Can you see the float from here? False if a pier or a rock is in the way, which is also where a fish would get stuck on its way in. */
+export function clearWay(x0: number, y0: number, z0: number, x: number, z: number) {
+  for (let k = 0.3; k < 0.97; k += 0.07) {
+    const px = x0 + (x - x0) * k, pz = z0 + (z - z0) * k, y = y0 * (1 - k); if (ground(px, pz) > y - 0.1) return false;
+    for (const o of solidsNear(px, pz)) { if (o.y1 < y - 0.05 || o.y0 > y + 1) continue; const dx = px - o.x, dz = pz - o.z; if (o.hw === 0 ? hyp(dx, dz) < o.hd : Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) return false; }
+  }
   return true;
 }
 
@@ -122,11 +131,13 @@ export function spotAt(w: Waters, x: number, z: number): Spot | null { let b: Sp
 export interface Order { key: string; s: number; n: number; pay: number; text: string; }
 const NUM = ['', 'One', 'Two', 'Three', 'Four'];
 const WHY = ['for the stew', 'for the pie', 'for a wedding, both sides of which are hungry', 'for the window, as a warning', 'for the chowder, and no questions', 'for breakfast', 'for the harbourmaster, who will not pay', 'for the cat, who pays in mice'];
+/** Most fish are their own plural. These are not. */
+const many = (s: Species, n: number) => (n > 1 && /(Gudgeon|Lantern|Angel|Tang|Snapper|Runner)$/.test(s.name) ? `${s.name}s` : s.name);
 /** What each tavern wants today. */
 export function orders(haven: number, w: Waters): Order[] {
   const day = dayNumber(w.t), r = new Rng(((w.almanac ?? 0) * 433 + day * 7127 + haven * 991 + 5) | 0), out: Order[] = [], why = [...WHY];
   const local = (f: (s: Species) => boolean) => r.pick(SPECIES.filter((s) => f(s) && !out.some((o) => o.s === s.id)));
-  const put = (s: Species, n: number, k: number) => out.push({ key: `${w.almanac ?? 0}.${day}.${haven}.${out.length}`, s: s.id, n, pay: Math.round((s.gold * n * k + 20) / 5) * 5, text: `${NUM[n]} ${s.name} ${why.splice(Math.floor(r.next() * why.length), 1)[0]}.` });
+  const put = (s: Species, n: number, k: number) => out.push({ key: `${w.almanac ?? 0}.${day}.${haven}.${out.length}`, s: s.id, n, pay: Math.round((s.gold * n * k + 20) / 5) * 5, text: `${NUM[n]} ${many(s, n)} ${why.splice(Math.floor(r.next() * why.length), 1)[0]}.` });
   put(local((s) => s.habitat === 'shore' && s.rarity === 0), r.int(2, 3), 2.3);
   put(local((s) => (s.habitat === 'reef' || s.habitat === 'open') && s.rarity <= 1), r.int(2, 3), 2);
   put(local((s) => s.rarity >= 1 && s.rarity <= 2 && s.habitat !== 'storm'), 1, 2.2); return out;

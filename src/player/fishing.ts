@@ -3,10 +3,11 @@
  * This file decides what happens; render/tackle.ts shows it, ui/fishhud.ts tells you about it, and the host
  * (sim/fishing.ts) has the last word on what was really caught.
  */
+import { belly, catchFrame, catchSize, shownLength } from '../render/rods';
 import * as THREE from 'three';
 import type { Game } from '../game';
 import type { Player } from './player';
-import { Catch, CREEL, castable, habitats, heft, possible, pull, RODS, rollFish, Spot, spotAt, spots, worth } from '../world/angling';
+import { Catch, CREEL, castable, clearWay, habitats, heft, possible, pull, RODS, rollFish, Spot, spotAt, spots, worth } from '../world/angling';
 import { SPECIES } from '../world/fish';
 import { ground } from '../world/world';
 import { clamp, damp, dampAngle, fx, fz, hyp, lerp, wrapPi, yawTo } from '../core/math';
@@ -82,7 +83,7 @@ export class Angler {
   // ───────────── finding water ─────────────
   /** Open water that is not under a ship. */
   private open(x: number, z: number) {
-    if (!castable(x, z)) return false;
+    if (!castable(x, z, 0.85, 1.4)) return false;
     for (const s of this.g.ships) { if (hyp(s.x - x, s.z - z) > 20) continue; const sp = spec(s); toLocal(s, x, 0, z, V); if (Math.abs(V.z) < sp.L / 2 + 0.6 && Math.abs(V.x) < halfW(sp, clamp(V.z, -sp.L / 2, sp.L / 2)) + 0.6) return false; }
     return true;
   }
@@ -91,8 +92,7 @@ export class Angler {
     this.p.wpos(W); const a = fx(yaw), b = fz(yaw);
     for (let i = 0; i < 13; i++) for (const s of i ? [1, -1] : [1]) {
       const d = want + s * i * 0.95; if (d < 3.4 || d > this.rod.reach + 0.5) continue; const x = W.x + a * d, z = W.z + b * d;
-      // open water there, and no pier or sandbank on the way that a fish would have to be dragged across
-      if (this.open(x, z) && [0.6, 0.8].every((k) => castable(W.x + a * d * k, W.z + b * d * k, 0.2))) { this.line.x = x; this.line.z = z; return true; }
+      if (this.open(x, z) && clearWay(W.x, W.y + 1.6, W.z, x, z)) { this.line.x = x; this.line.z = z; return true; }
     }
     return false;
   }
@@ -201,14 +201,20 @@ export class Angler {
     L.x = damp(L.x, x, 7, dt); L.z = damp(L.z, z, 7, dt); L.dip = damp(L.dip, 0.3 + 0.35 * L.k, 5, dt); this.face(dt, 2.2, -L.lean * 0.05);
     if (this.prog >= 1) this.land();
   }
-  private wet(x: number, z: number) { if (ground(x, z) > -0.35) return false; const s = this.p.ship; if (!s) return true; const sp = spec(s); toLocal(s, x, 0, z, V); return !(Math.abs(V.z) < sp.L / 2 + 0.3 && Math.abs(V.x) < halfW(sp, clamp(V.z, -sp.L / 2, sp.L / 2)) + 0.3); }
-  private land() { this.set(LINE.land); this.line.lean = 0; this.g.view.tackle.thrash(this.line.x, this.line.z, 1); sound.play('splash', this.line.x, 0, this.line.z, 1); navigator.vibrate?.([30, 40, 30]); }
+  private wet(x: number, z: number) { if (!castable(x, z, 0.35, 0.2)) return false; const s = this.p.ship; if (!s) return true; const sp = spec(s); toLocal(s, x, 0, z, V); return !(Math.abs(V.z) < sp.L / 2 + 0.3 && Math.abs(V.x) < halfW(sp, clamp(V.z, -sp.L / 2, sp.L / 2)) + 0.3); }
+  private land() { this.set(LINE.land); this.line.lean = 0; sound.play('splash', this.line.x, 0, this.line.z, 1); navigator.vibrate?.([30, 40, 30]); }
 
   /** The use and alt buttons while the line is out. */
   keys(use: boolean, alt: boolean) {
     const out = this.st === LINE.wait || this.st === LINE.reel; this.g.hud.prompt(null, out ? (this.st === LINE.wait ? 'Reel in' : 'Let it go') : null);
     if (this.st === LINE.show) { if (use) this.choose(true); else if (alt) this.choose(false); } else if (out && alt) this.back();
   }
+  /** What the hands are busy with, for poses of their own. */
+  get grip(): '' | 'wait' | 'bite' | 'reel' { const s = this.st; return s === LINE.wait ? 'wait' : s === LINE.bite ? 'bite' : s === LINE.reel || s === LINE.land || s === LINE.back ? 'reel' : ''; }
+  /** Where the two palms belong under a fish that is being shown, in front of the camera: x, y, z and half the gap between them. */
+  get palms(): [number, number, number, number] { const f = catchFrame(this.g.view.cam), up = this.st === LINE.free ? 0.05 * Math.sin(Math.min(1, this.t * 2) * Math.PI) : 0; const c = this.fish; return [f.x, f.y + (c ? belly(c.s) * catchSize(f, shownLength(c.s, c.g)) : -0.07) - 0.012 + up, 0.05 - f.d, Math.min(0.1, f.max * 0.13)]; }
+  /** Set by hands that reach for `palms` themselves. Without it the whole pair is moved there. */
+  reach = false;
   /** Move the hands in first person: drawn back to cast, flicked forward, leaning against the fish. */
   pose(root: THREE.Object3D, dt: number) {
     // camera moves ease here, because this runs every frame, rod or no rod
@@ -221,7 +227,7 @@ export class Angler {
       case LINE.bite: rx = -0.06 + Math.sin(t * 24) * 0.03; ry = -0.13; k = 14; break;
       case LINE.reel: rx = 0.42 + 0.14 * L.k + Math.sin(t * 19) * 0.01 * L.k; ry = -L.lean * 0.5; rz = -L.lean * 0.42; x = L.lean * 0.06; break;
       case LINE.land: rx = 0.75; k = 7; break;
-      case LINE.show: case LINE.free: { const c = this.g.view.cam, w = c.aspect > 1; x = w ? -Math.tan((c.fov * Math.PI) / 360) * c.aspect * 0.34 * 0.447 : 0; y = w ? 0.17 : 0.33; near = w ? 0.14 : 0.42; /* hands come together under the fish */ if (this.st === LINE.free) y += 0.06 * Math.sin(Math.min(1, t * 2) * Math.PI); k = 8; break; }
+      case LINE.show: case LINE.free: { if (this.reach) { k = 8; break; } const c = this.g.view.cam, w = c.aspect > 1; x = w ? -Math.tan((c.fov * Math.PI) / 360) * c.aspect * 0.34 * 0.447 : 0; y = w ? 0.17 : 0.33; near = w ? 0.14 : 0.42; /* hands come together under the fish */ if (this.st === LINE.free) y += 0.06 * Math.sin(Math.min(1, t * 2) * Math.PI); k = 8; break; }
     }
     const f = 1 - Math.exp(-k * dt); P[0] += (rx - P[0]) * f; P[1] += (ry - P[1]) * f; P[2] += (rz - P[2]) * f; P[3] += (x - P[3]) * f; P[4] += (y - P[4]) * f; P[5] += (near - P[5]) * f; this.wide ||= root.scale.x; root.scale.x = this.wide * (1 - P[5]);
     // turn about the fist, not about the eye

@@ -1,7 +1,7 @@
 /** Goes fishing with the real buttons on a phone: cast, wait, strike, reel, keep, read the log, sell. Runs faster than real time. */
 import { launch, ok, open, done } from './lib.mjs';
 const url = process.env.URL, b = await launch(), { p, errs } = await open(b, url, { w: 844, h: 390 }), shots = process.env.SHOTS;
-await p.getByRole('button', { name: 'Set sail' }).tap();
+p.setDefaultTimeout(8000); await p.getByRole('button', { name: 'Set sail' }).tap();
 await p.evaluate(() => {
   const g = saltlight, v = g.view, d = g.world.islands[0].dock; window.requestAnimationFrame = () => 0; let n = 0; const S = v.sync.bind(v), R = v.render.bind(v); v.sync = (...a) => { if (n % 12 === 0) S(...a); }; v.render = (...a) => { if (n % 12 === 0) R(...a); };
   window.T = { A: g.player.angler, step(ms = 33.3) { n++; g.sim.env.day = 0.45; g.frame(ms); }, async until(f, max) { for (let t = 0; t < max; t += 0.0333) { if (f()) return true; T.step(); if (n % 40 === 0) await new Promise((r) => setTimeout(r, 0)); } return f(); }, label: () => (document.getElementById('use').hidden ? '' : document.querySelector('#use .l').textContent), shown: (id) => !document.getElementById(id).hidden };
@@ -26,8 +26,16 @@ let caught = 0; for (let tries = 0; tries < 5 && !caught; tries++) {
 }
 ok(caught, 'a fish is landed'); await until(() => T.A.t > 0.6, 2); const name = await p.locator('#fcard h2').textContent(); ok(name.length > 3 && (await p.locator('#fcard .new').count()) === 1, `the card says what it is: ${name}, new to the log`);
 for (const s of ['.keep', '.free']) { const r = await p.locator(`#fcard ${s}`).boundingBox(); ok(r.height >= 44 && r.y + r.height < 390 && r.x + r.width < 844, `${s} is big enough and on the screen`); } if (shots) await p.screenshot({ path: `${shots}/fish-card.png` });
-await p.locator('#fcard .keep').tap(); await until(() => T.A.st === 0, 2); const s1 = await E(() => ({ creel: saltlight.world.save.creel.length / 2, n: saltlight.world.save.stats.fish, host: saltlight.sim.fishery.creel(1).length, card: !!document.getElementById('fcard') })); ok(s1.creel === 1 && s1.host === 1 && s1.n === 1 && !s1.card, 'kept: one fish in the creel, here and with the host');
+await p.locator('#fcard .keep').tap(); await until(() => saltlight.world.save.creel.length > 0, 2); const s1 = await E(() => ({ creel: saltlight.world.save.creel.length / 2, n: saltlight.world.save.stats.fish, host: saltlight.sim.fishery.creel(1).length, card: !!document.getElementById('fcard') })); ok(s1.creel === 1 && s1.host === 1 && s1.n === 1 && !s1.card, 'kept: one fish in the creel, here and with the host');
 
 await E(() => saltlight.menus.fish.log()); ok((await p.locator('.tile:not(.unmet)').count()) === 1 && (await p.locator('.tile').count()) === 27, 'the log knows one fish of 27'); await p.locator('.tile:not(.unmet)').tap(); ok((await p.locator('.fishpage h2').textContent()) === name, 'and has a page about it'); await p.locator('.card .x').tap(); await p.locator('.card .x').tap();
 await E(() => { const g = saltlight, n = g.world.islands[0].npcs.find((q) => q.role === 'keeper'); g.player.place(n.x + 1, n.y, n.z, 0, 0); T.step(); g.menus.talk(n); }); await p.getByRole('button', { name: /Sell fish/ }).tap(); const gold = await E(() => saltlight.world.save.gold); await p.getByRole('button', { name: /Sell 1 fish/ }).tap(); const s2 = await E(() => ({ gold: saltlight.world.save.gold, left: saltlight.world.save.creel.length })); ok(s2.gold > gold && s2.left === 0, `sold for ${s2.gold - gold} gold`);
-ok(!errs.length, `no errors ${errs.slice(0, 2).join(' ')}`); await b.close(); done();
+ok(!errs.length, `no errors ${errs.slice(0, 2).join(' ')}`);
+
+// the same with keys and a mouse: E casts, the button strikes and reels, A and D lean, R lets it go
+const desk = await open(b, url, { w: 1280, h: 720, touch: false }), q = desk.p; q.setDefaultTimeout(8000); await q.getByRole('button', { name: 'Set sail' }).click();
+await q.evaluate(() => { const g = saltlight, v = g.view, d = g.world.islands[0].dock; window.requestAnimationFrame = () => 0; v.sync = v.render = () => {}; window.step = (k = 1) => { for (let i = 0; i < k; i++) g.frame(33.3); }; g.player.place(d.x + d.dx * (d.len - 1.5), 1.6, d.z + d.dz * (d.len - 1.5), 0, d.yaw); step(60); });
+await q.keyboard.press('KeyE'); const cast = await q.evaluate(() => { step(150); return saltlight.player.angler.st; }); ok(cast === 3, 'E casts on a keyboard');
+await q.evaluate(() => { const a = saltlight.player.angler; a.fish = { s: 0, g: 300 }; a.hook(); step(2); }); await q.mouse.move(640, 360); await q.mouse.down(); const lean = await q.evaluate(() => { const g = saltlight, a = g.player.angler, t0 = a.progress; step(20); return a.progress > t0; }); ok(lean, 'holding the mouse button winds in');
+const got = await q.evaluate(() => { const g = saltlight, a = g.player.angler; for (let i = 0; i < 900 && a.st === 5; i++) { g.input.press('fire', a.tension < 0.8); step(); } step(60); return a.st; }); await q.mouse.up(); ok(got === 7, 'and lands the fish'); await q.keyboard.press('KeyR'); const free = await q.evaluate(() => { step(60); const g = saltlight; return { st: g.player.angler.st, creel: g.world.save.creel.length, rep: g.world.save.rep.tide }; }); ok(free.st === 0 && free.creel === 0 && free.rep > 0, `R lets it go, and the Tidekeepers notice (+${free.rep})`); ok(!desk.errs.length, `no errors at the desk ${desk.errs.slice(0, 2).join(' ')}`);
+await b.close(); done();
