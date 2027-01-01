@@ -10,12 +10,12 @@ function collide(b: Body, list: Solid[], r: number, h: number) {
     const s = list[i], dx = b.x - s.x, dz = b.z - s.z; if (dx * dx + dz * dz > (s.r + r) * (s.r + r)) continue;
     if (s.hw === 0) {
       const d = hyp(dx, dz), m = s.hd + r; if (d > m) continue;
-      if (b.y >= s.y1 - STEP) { if (d < s.hd + r * 0.5 && s.y1 > support) support = s.y1; } else if (b.y + h > s.y0) { const k = d < 0.001 ? 1 : d; b.x = s.x + (dx / k) * m; b.z = s.z + (dz / k) * m; } else if (s.y0 < roof) roof = s.y0;
+      if (b.y >= s.y1 - STEP) { if (d < s.hd + r * 0.5 && s.y1 > support) support = s.y1; } else if (b.y + h > s.y0) { const k = d < 0.001 ? 1 : d; b.x = s.x + (dx / k) * m; b.z = s.z + (dz / k) * m; } else if (d < s.hd && s.y0 < roof) roof = s.y0; // beside the edge of a platform one slips past it
     } else {
       // into the box frame (rotation.y = yaw)
       const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c, ox = s.hw + r - Math.abs(lx), oz = s.hd + r - Math.abs(lz); if (ox <= 0 || oz <= 0) continue;
       if (b.y >= s.y1 - STEP) { if (ox > r * 0.5 && oz > r * 0.5 && s.y1 > support) support = s.y1; } else if (b.y + h > s.y0) { let px = 0, pz = 0; if (ox < oz) px = lx < 0 ? -ox : ox; else pz = lz < 0 ? -oz : oz; b.x += px * s.c + pz * s.s; b.z += -px * s.s + pz * s.c; } 
-      else if (s.y0 < roof) roof = s.y0;
+      else if (ox > r && oz > r && s.y0 < roof) roof = s.y0;
     }
   }
 }
