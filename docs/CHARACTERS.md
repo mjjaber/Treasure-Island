@@ -34,6 +34,8 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 | `src/render/people/pages.ts` | loading, texture pages, quality levels. **Register a new set in `FILES`** |
 | `src/render/people/format.ts` | the file format, shared by tool and game |
 | `src/render/people/standin.ts` | who you see until the file has arrived |
+| `src/render/people/folk.ts` `habits.ts` `props.ts`, `src/render/folk.ts` | the people on land: who they are, what they do, what they hold, where |
+| `src/render/drifter.ts`, `src/render/people/wreck.ts` | the drowned |
 
 ## Sculpting
 **Space.** Centimetres. Floor at y = 0, people face **-Z**, +X is their right. They stand straight with the arms hanging (elbows at x = 19.5). The head has its own space in `head.ts`: `p(x, y, forward)` counted from between the eyes, 1.13 times larger in the end.
@@ -64,10 +66,29 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 ## Adding an option, step by step
 1. Write the part in `tools/sculpt/parts/`, register it in `PARTS` and on a page of a set in `SETS`.
 2. `look` until the clay is right from all sides, then `look --low --wire`, then `bake`, `pack`.
-3. In `recipe()` add its name to `parts` for the right option and give its slots a colour (`dyes`), then take the option out of the line that returns null. **Everything `recipe()` returns null for is drawn by the older model**, so the game is complete at every step: outfits 0 2 3 5 6, hats 2-6, beards, traders and drifters are still old.
+3. In `recipe()` add its name to `parts` for the right option and give its slots a colour (`dyes`), then take the option out of the line that returns null. **Everything `recipe()` returns null for is drawn by the older model**, so the game is complete at every step: outfits 0 2 3 5 6, hats 2-6 and beards are still old.
 4. Studio pictures, then the game at levels 0-3.
 
 Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain words for clothes (`coat`, `apron`). Variety comes cheaply from `FACES` in `wardrobe.ts` (jaw, chin, nose, hook, brow, cheek) before you need a new head.
+
+## People on land
+Every trader and neighbour is one line in `src/render/people/folk.ts`: face, hair, beard, hat, skin, clothes, colours, build, mood, what they hold and what they do all day. `folkRecipe(name)` turns the line into a recipe. In the list of clothes `a|b` means "the first of these that exists" and `a?` "only if it exists", so a person can already ask for a garment that is still to be sculpted. A name with a number (`Granny Petrel#1`) is a cousin for the next harbour: same trade and taste, other face, hair, skin and colours.
+
+| to change | go to |
+|---|---|
+| who somebody is | a line of `P` in `people/folk.ts`; the name of a trader must be the one in `world/world.ts` |
+| what they do | `people/habits.ts`: one function per habit, same rules as `moves.ts`. Seated ones get the height of the seat as `wheel` |
+| what they hold | `people/props.ts`, with a grip in `items.ts` (`two: true` = between both hands) |
+| where they are, whom they talk to, when they greet | `src/render/folk.ts`: `spots()` reads the plan of the village (`world/village.ts`) |
+| aprons, cowls, shawls, hats, tools of the trades | `tools/sculpt/parts/folk.ts`, set `folk` |
+
+To add a neighbour: a line in `P`, the name at the end of `NEIGHBOURS`, a place at the end of `spots()`. Traders walk up to their counter here, not in `world.ts`. A conversation is a `Talk`: one speaks (`say()` moves mouth and hands), the others look at the speaker. `Character.regard` is what somebody looks at: `null` whoever comes by, `false` the work, or a place.
+
+## Drifters
+`src/render/drifter.ts` has the recipes of the five kinds, `haunt.ts` their moves, `people/wreck.ts` how they fall apart, `tools/sculpt/parts/drift.ts` and `driftwear.ts` the wood and what hangs on it (set `drifter`; helpers for grain, cracks and knots in `tools/sculpt/wood.ts`). Three things are theirs alone, all in the `DRIFT` branch of the shader in `skin.ts`:
+- **The lantern** is a light: `ember.uHeart` is its colour and strength, and wood near it is lit from inside. Gaps between the ribs are real, and small holes in cloth and wood are cut out where the paint is darkest, so the light comes through.
+- **Cracks**: `ember.uWreck.z` is how beaten they are, 0..1. The worse, the wider they open along the grain, and the light shows in them.
+- **Falling apart**: with `uWreck.x` on, every bone is a piece of its own (`PIECE`), flies, lands and crumbles into embers (`uWreck.y`). Nothing new is made for it: same mesh, same draw call.
 
 ## Pages and budgets
 - A page is 1024 x 1024 texels and costs about 7 MB of graphics memory at level 2, 2 MB at level 1. Limit for everybody together: 40 MB, so **at most 5 pages**; the sailor uses 2, both 87-89% full. `pack` fails above about 88% and lists the biggest parts. For new parts start a new set with its own page.
@@ -77,7 +98,7 @@ Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain
 - New parts for a look mean a new mesh; about 5-15 ms on a desktop, made once and shared by everyone with the same look.
 
 ## Looking at it
-`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. Be a harsh judge: name the three worst things, fix them, look again. What usually goes wrong:
+`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. Be a harsh judge: name the three worst things, fix them, look again. After every change in `skin.ts` run `node tools/sculpt/studio/shaders.mjs`: it compiles the shaders of everybody at every level in a few seconds (a person whose shader fails is simply not there). `village.scenes.mjs` and `haunt.scenes.mjs` are viewpoints for `tests/shots.mjs`: the corners of the villages, and the five drifters whole and falling apart. What usually goes wrong:
 
 | you see | because |
 |---|---|

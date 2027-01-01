@@ -20,5 +20,6 @@ const GUN: Grip = { rx: -Math.PI / 2, y: 0, z: 0, tip: 0.4 };
 const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: -0.24 }, mug: { rx: -Math.PI / 2, y: 0, z: 0 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
 for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg', 'maw', 'soup']) GRIPS[k] = { rx: 0, y: 0.1, z: -0.07, two: true };
 for (const k of ['relic', 'relic2', 'idol', 'pearl', 'moonpearl', 'nightpearl', 'core', 'bosscore', 'bottle']) GRIPS[k] = { rx: 0, y: 0.06, z: -0.03, two: true };
+for (const k of ['netting', 'knitting', 'plane', 'tankard', 'smallamp', 'newshirt']) GRIPS[k] = { rx: 0, y: 0, z: 0, two: true }; GRIPS.newshirt.stretch = 0.4; // work of the people on land
 const NO: Grip = { rx: 0, y: 0, z: 0 };
 export const gripOf = (k: string): Grip => GRIPS[k] ?? NO;

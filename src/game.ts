@@ -117,7 +117,7 @@ export class Game implements Scene3 {
   fade(on: boolean) { const o = on ? '1' : '0'; if (this.fadeEl.style.opacity !== o) this.fadeEl.style.opacity = o; }
   lockedTools() { return save.own.tool.includes('scatter') ? OPEN : LOCK; }
   openChart() { this.menus.chart(); }
-  talk(n: Npc) { this.menus.talk(n); }
+  talk(n: Npc) { this.menus.talk(n); this.view.folk.speak(n.id); }
   npcNear(x: number, z: number, r: number): Npc[] { const i = islandAt(x, z, 30); if (!i?.npcs.length || this.player.space) return []; return i.npcs.filter((n) => hyp(n.x - x, n.z - z) < r && Math.abs(n.y - this.player.b.y) < 3); }
   myShip() { return this.ships.find((s) => s.team === 0); }
   rayHome() { this.fade(true); sound.play('bubble'); setTimeout(() => { const s = this.myShip(); if (s && s.sink < 0.1 && this.mode === 'play' && !this.player.dead) { const sp = spec(s); this.player.place(sp.spawn.x, sp.deckY + 0.1, sp.spawn.z, s.id, 0); } this.fade(false); }, 560); }

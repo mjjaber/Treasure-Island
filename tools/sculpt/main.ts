@@ -3,7 +3,7 @@ import { Seen, Shot, shoot } from './clay';
 import { compact, crumbs, Mesh, simplify, skin } from './mesh';
 import { blank, field, hollow, paintAt, Part } from './part';
 import type { V3 } from './kit';
-import { PARTS, SETS } from './sets';
+import { PARTS, SETS, QUALITY } from './sets';
 import { Baked, bake } from './bake';
 import { gridShape } from './grid';
 import { pack } from './pack';
@@ -12,7 +12,7 @@ import { TEST_COLOURS } from './palette';
 
 const has = (A: string[], k: string) => { const i = A.indexOf('--' + k); if (i < 0) return false; A.splice(i, 1); return true; }, opt = (A: string[], k: string, d: string) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
 /** Colour and hollows for a clay picture. */
-function seen(p: Part, m: Mesh, color: boolean, ao: boolean): Seen { const f = field(p), n = m.P.length / 3, A = new Float32Array(n).fill(1), C = new Float32Array(n * 3), o = blank(), S = p.slots.map((s) => TEST_COLOURS[s] ?? [0.5, 0.5, 0.5]); for (let i = 0; i < n; i++) { const x = m.P[i * 3], y = m.P[i * 3 + 1], z = m.P[i * 3 + 2], N: V3 = [m.N[i * 3], m.N[i * 3 + 1], m.N[i * 3 + 2]]; if (ao) A[i] = hollow(f, x, y, z, N); paintAt(p, x, y, z, N, o); const a = Math.max(0, 1 - o.b - o.c - o.d); for (let k = 0; k < 3; k++) C[i * 3 + k] = color ? (a * S[0][k] + o.b * (S[1]?.[k] ?? 0) + o.c * (S[2]?.[k] ?? 0) + o.d * (S[3]?.[k] ?? 0)) * o.shade : 0.42; } return { ...m, A, C }; }
+function seen(p: Part, m: Mesh, color: boolean, ao: boolean): Seen { const f = field(p), n = m.P.length / 3, A = new Float32Array(n).fill(1), C = new Float32Array(n * 3), o = blank(), S = p.slots.map((s) => TEST_COLOURS[p.name + ':' + s] ?? TEST_COLOURS[p.name.split('.')[0] + ':' + s] ?? TEST_COLOURS[s] ?? [0.5, 0.5, 0.5]); for (let i = 0; i < n; i++) { const x = m.P[i * 3], y = m.P[i * 3 + 1], z = m.P[i * 3 + 2], N: V3 = [m.N[i * 3], m.N[i * 3 + 1], m.N[i * 3 + 2]]; if (ao) A[i] = hollow(f, x, y, z, N); paintAt(p, x, y, z, N, o); const a = Math.max(0, 1 - o.b - o.c - o.d); for (let k = 0; k < 3; k++) C[i * 3 + k] = color ? (a * S[0][k] + o.b * (S[1]?.[k] ?? 0) + o.c * (S[2]?.[k] ?? 0) + o.d * (S[3]?.[k] ?? 0)) * o.shade : 0.42; } return { ...m, A, C }; }
 
 export async function main(A: string[], here: string) {
   const cmd = A.shift();
@@ -24,7 +24,7 @@ export async function main(A: string[], here: string) {
   if (cmd === 'bake' || cmd === 'pack' || cmd === 'all') {
     const name = A.shift() ?? '', set = SETS[name]; if (!set) throw new Error(`no set ${name}; have ${Object.keys(SETS).join(' ')}`); const only = A[0]?.split(','), dir = path.join(here, '.cache'), file = (n: string) => path.join(dir, `${n}.part`);
     if (cmd !== 'pack') for (const n of set.flat()) { if (only && !only.includes(n)) continue; const b = await bake(PARTS[n](), (s) => console.log(s)); fs.writeFileSync(file(n), serialize(b)); }
-    if (cmd !== 'bake') { const P = pack(name, set.map((g) => g.map((n) => { if (!fs.existsSync(file(n))) throw new Error(`bake ${n} first`); return { p: PARTS[n](), b: deserialize(fs.readFileSync(file(n))) as Baked }; }))); P.pictures.forEach((q, i) => fs.writeFileSync(path.join(dir, `${name}-${i}.png`), q.png)); const bin = P.bin(await webp(P.pictures)), to = path.resolve(here, '../../src/render/people', `${name}.bin`); fs.writeFileSync(to, bin); console.log(P.note + `${to}: ${(bin.length / 1024).toFixed(0)} kB, ${createHash('md5').update(bin).digest('hex').slice(0, 8)}`); }
+    if (cmd !== 'bake') { const P = pack(name, set.map((g) => g.map((n) => { if (!fs.existsSync(file(n))) throw new Error(`bake ${n} first`); return { p: PARTS[n](), b: deserialize(fs.readFileSync(file(n))) as Baked }; }))); P.pictures.forEach((q, i) => fs.writeFileSync(path.join(dir, `${name}-${i}.png`), q.png)); const bin = P.bin(await webp(P.pictures.map((q) => ({ ...q, quality: QUALITY[name] ?? q.quality })))), to = path.resolve(here, '../../src/render/people', `${name}.bin`); fs.writeFileSync(to, bin); console.log(P.note + `${to}: ${(bin.length / 1024).toFixed(0)} kB, ${createHash('md5').update(bin).digest('hex').slice(0, 8)}`); }
   }
 }
 

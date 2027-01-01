@@ -8,7 +8,7 @@ import { Dye, SLOT, Tint } from './skin';
 export interface Shape { /** belly and limbs: -1 thin, 1 stout */ fat: number; /** width of the jaw, length of the chin */ jaw: number; chin: number; /** size of the nose, and how far it hooks down */ nose: number; hook: number; /** heavy brow */ brow: number; cheek: number; }
 export const PLAIN: Shape = { fat: 0, jaw: 0, chin: 0, nose: 0, hook: 0, brow: 0, cheek: 0 };
 /** Somebody to draw: which baked parts, in which colours, in what shape. */
-export interface Recipe { parts: string[]; dyes: Partial<Record<Tint, Dye>>; shape: Shape; /** the face at rest, -1 grim .. 1 beaming */ mood: number; }
+export interface Recipe { /** files the parts come from; ['sailor'] if not given */ sets?: string[]; /** 'a|b': the first of them that is there; 'a?': only if it is there */ parts: string[]; /** things on the head that hide hair, if not parts themselves */ cover?: string[]; /** surfaces of a part that lie under something else and are left out, by their place (m) */ cut?: (part: string, x: number, y: number, z: number) => boolean; /** bends the plain head (head.a) while the right one is missing */ plain?: Partial<Shape>; dyes: Partial<Record<Tint, Dye>>; shape: Shape; /** the face at rest, -1 grim .. 1 beaming */ mood: number; }
 
 /** Bones of the other side, for parts that are sculpted once. */
 const OTHER = (() => { const m = Array.from({ length: 40 }, (_, i) => i); for (const [a, b] of [[B.uarmL, B.uarmR], [B.farmL, B.farmR], [B.handL, B.handR], [B.thighL, B.thighR], [B.shinL, B.shinR], [B.footL, B.footR], [B.tailL, B.tailR], [B.eyeL, B.eyeR], [B.fingL, B.fingR], [B.twistL, B.twistR]]) { m[a] = b; m[b] = a; } return m; })();
@@ -26,12 +26,16 @@ function bend(s: Shape, b: number, x: number, y: number, z: number, sx: number) 
   const belly = Math.max(0, f) * bell(y - 1.03, 0.15), k = f * (f > 0 ? 0.05 : 0.11) * smooth(1.47, 1.36, y); o[0] = x * (k + belly * 0.14); o[2] = z * k + (z < 0 ? -1 : 0.35) * belly * 0.045 * Math.min(1, Math.abs(z) / 0.06);
 }
 
+/** The parts of a recipe that are really there; null while one is missing that it cannot do without. */
+function choose(r: Recipe): Recipe | null { const on = new Set<string>(); for (const n of r.parts) { const k = n.replace('?', '').split('|').find((q) => part(q)); if (k) on.add(k); else if (!n.endsWith('?')) return null; } return { ...r, parts: [...on], shape: on.has('head.a') ? { ...r.shape, ...r.plain } : r.shape }; }
+
 /** Put the parts of a recipe together into one mesh. lod 0 near, 1 middle, 2 far. Null while a part is missing. */
 export function assemble(r: Recipe, lod: 0 | 1 | 2, sx: number): THREE.BufferGeometry | null {
+  const all = choose(r); if (!all) return null; r = all; const about = [...r.parts, ...(r.cover ?? [])];
   const P = r.parts.map((n) => part(n)); if (P.some((p) => !p)) return null; const s = r.shape, plain = Object.values(s).every((v) => !v); let nv = 0; for (const q of P) { const k = q!.d.mirror ? 2 : 1; nv += q!.d.verts[lod] * k; }
   const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), tan = new Int8Array(nv * 4), uv = new Uint16Array(nv * 2), slot = new Uint8Array(nv * 4), info = new Uint8Array(nv * 4), skin = new Uint8Array(nv * 4), sa = new Int8Array(nv * 4), sb = new Int8Array(nv * 4), I: number[] = []; let at = 0; const q: [number, number, number] = [0, 0, 0];
   const moved = (d: { bind: Uint8Array }, i: number, x: number, y: number, z: number, m: number) => { const a = d.bind[i * 3], b = d.bind[i * 3 + 1], w = d.bind[i * 3 + 2] / 255; bend(s, m < 0 ? OTHER[a] : a, x, y, z, sx); let dx = o[0], dy = o[1], dz = o[2]; if (w > 0) { bend(s, m < 0 ? OTHER[b] : b, x, y, z, sx); dx += (o[0] - dx) * w; dy += (o[1] - dy) * w; dz += (o[2] - dz) * w; } q[0] = x + dx; q[1] = y + dy; q[2] = z + dz; };
-  for (const pd of P) { const { d, page } = pd!, n = d.verts[lod], S = d.slots.map((k) => SLOT[k] ?? 0); let hide = 0; d.under?.forEach((g, i) => { if (r.parts.includes(g)) hide |= 1 << i; });
+  for (const pd of P) { const { d, page } = pd!, n = d.verts[lod], S = d.slots.map((k) => SLOT[k] ?? 0); let hide = 0; d.under?.forEach((g, i) => { if (about.includes(g)) hide |= 1 << i; });
     // whatever lies under another garment goes; its rim is tucked in by a centimetre, or it would show through where the meshes are coarse
     const H = d.hide?.[lod], tuck = hide && H ? new Uint8Array(n) : null; if (tuck) { const L = d.index[lod]; for (let t = 0; t < L.length; t += 3) if (H![t / 3] & hide) tuck[L[t]] = tuck[L[t + 1]] = tuck[L[t + 2]] = 1; const K = new Set<string>(), key = (i: number) => d.pos[i * 3] + ' ' + d.pos[i * 3 + 1] + ' ' + d.pos[i * 3 + 2]; for (let i = 0; i < n; i++) if (tuck[i]) K.add(key(i)); for (let i = 0; i < n; i++) if (K.has(key(i))) tuck[i] = 1; /* corners doubled by the texture move together */ }
     const push = (d.lift ?? 0) * Math.max(lod, 0.35);
@@ -42,7 +46,7 @@ export function assemble(r: Recipe, lod: 0 | 1 | 2, sx: number): THREE.BufferGeo
         pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 4] = a * 127; nor[v * 4 + 1] = b * 127; nor[v * 4 + 2] = c * 127; tan[v * 4] = tx * 127; tan[v * 4 + 1] = ty * 127; tan[v * 4 + 2] = tz * 127; tan[v * 4 + 3] = d.tan[i * 4 + 3] * m * 127; uv[v * 2] = d.uv[i * 2] * 65535; uv[v * 2 + 1] = d.uv[i * 2 + 1] * 65535;
         for (let k = 0; k < 4; k++) slot[v * 4 + k] = S[k] ?? 0; info[v * 4] = page; info[v * 4 + 1] = d.kind ?? 0; info[v * 4 + 2] = d.ao[i] * 255; if (d.wave) info[v * 4 + 3] = d.wave[i]; const A = d.bind[i * 3], C = d.bind[i * 3 + 1]; skin[v * 4] = m < 0 ? OTHER[A] : A; skin[v * 4 + 1] = m < 0 ? OTHER[C] : C; skin[v * 4 + 2] = d.bind[i * 3 + 2];
         if (d.shape) for (let k = 0; k < 3; k++) { const g = k === 0 ? m : 1; sa[v * 4 + k] = d.shape[i * 6 + k] * g * 4000; sb[v * 4 + k] = d.shape[i * 6 + 3 + k] * g * 4000; } }
-      const L = d.index[lod]; for (let t = 0; t < L.length; t += 3) { if (H && H[t / 3] & hide) continue; if (m > 0) I.push(at + L[t], at + L[t + 1], at + L[t + 2]); else I.push(at + L[t], at + L[t + 2], at + L[t + 1]); } at += n; } }
+      const L = d.index[lod]; for (let t = 0; t < L.length; t += 3) { if (H && H[t / 3] & hide) continue; if (r.cut) { const a = L[t] * 3, b = L[t + 1] * 3, c = L[t + 2] * 3, Q = d.pos; if (r.cut(d.name, (Q[a] + Q[b] + Q[c]) / 3, (Q[a + 1] + Q[b + 1] + Q[c + 1]) / 3, (Q[a + 2] + Q[b + 2] + Q[c + 2]) / 3)) continue; } if (m > 0) I.push(at + L[t], at + L[t + 1], at + L[t + 2]); else I.push(at + L[t], at + L[t + 2], at + L[t + 1]); } at += n; } }
   const g = new THREE.BufferGeometry(), A = (n: string, a: THREE.TypedArray, k: number, norm: boolean) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); A('position', pos, 3, false); A('normal', nor, 4, true); A('tang', tan, 4, true); A('uv', uv, 2, true); A('slot', slot, 4, false); A('info', info, 4, false); A('skin', skin, 4, false);
   for (const a of [sa, sb]) g.setAttribute(a === sa ? 'shapA' : 'shapB', new THREE.BufferAttribute(a, 4, true)); // 1.0 = 127 / 4000 m, see skin.ts
   g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); return g;

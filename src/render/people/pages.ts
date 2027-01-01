@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { MAGIC, PartData, readBlock } from './format';
 import sailorUrl from './sailor.bin?url';
 import merUrl from './mer.bin?url';
+import drifterUrl from './drifter.bin?url';
+import folkUrl from './folk.bin?url';
 
 /**
  * Loads baked people and keeps their texture pages.
@@ -9,7 +11,7 @@ import merUrl from './mer.bin?url';
  * All sets share two texture arrays (relief and paint, one layer per page), so a head from one set, a hat from another and
  * boots from a third are still drawn in one go. Files are only fetched when somebody needs them, after the first screen.
  */
-const FILES: Record<string, string> = { sailor: sailorUrl, mer: merUrl };
+const FILES: Record<string, string> = { sailor: sailorUrl, drifter: drifterUrl, folk: folkUrl, mer: merUrl };
 export type SetName = keyof typeof FILES;
 interface Loaded { base: number; pages: number; parts: Map<string, PartData>; pictures: Blob[]; }
 const sets = new Map<string, Loaded>(), asked = new Map<string, Promise<void>>(), waiting = new Set<() => void>(); let pages = 0;
@@ -22,6 +24,8 @@ export function setPages(r: THREE.WebGLRenderer, tier: number) { const s = tier 
 /** Asks for a set; `then` runs once it can be drawn (at once if it is there already). */
 export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); setTimeout(() => { asked.delete(name); if (waiting.size) want(name); }, 15000); /* no network: everybody stays a stand-in, and we ask again later */ })); }
 export const ready = (name: SetName) => sets.has(name) && !!PAGES.uPaint.value;
+/** Is there such a file at all? */
+export const known = (name: string) => name in FILES;
 /** Forget a wish from `want`. */
 export const unwant = (then: () => void) => waiting.delete(then);
 /** A part and the page it is painted on. */

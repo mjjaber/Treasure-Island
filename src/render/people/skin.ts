@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeMat } from '../materials';
+import { B } from '../bones';
 import { PAGES } from './pages';
 
 /**
@@ -13,7 +14,7 @@ export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0],
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], /** small metal things: a plain mirror would only show them black and white */ brass: [0.46, 0.4, 0, 0], shell: [0.6, 0, 0, 0.3], dull: [0.1, 0, 0, 0],
   /* shimmering: the third number below 0 says how strongly (only understood by src/render/mer/surface.ts) */ scale: [0.5, 0, -1, 0], nacre: [0.46, 0, -0.8, 0], fin: [0.4, 0, -0.6, 0], sheen: [0.45, 0, -0.35, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
@@ -21,7 +22,11 @@ export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glo
 const HEAD_V = /* glsl */ `
 uniform mat4 uB[NB]; uniform vec4 uFace; attribute vec4 tang,slot,info,skin; attribute vec3 shapA,shapB; varying vec4 vTg; varying vec2 vUv; flat varying vec4 vSl; varying vec3 vIn; vec3 tgo;`;
 const VERT = /* glsl */ `
-  c4=vec4(1.,1.,1.,0.); p+=(shapA*uFace.x+shapB*uFace.y)*.03175; mat4 b=uB[int(skin.x+.5)]; if(skin.z>.5) b=b*(1.-skin.z/255.)+uB[int(skin.y+.5)]*(skin.z/255.);
+  c4=vec4(1.,1.,1.,0.); p+=(shapA*uFace.x+shapB*uFace.y)*.03175; float wb=skin.z/255.;
+  #ifdef DRIFT
+  if(uWreck.x>.5) wb=step(.5,wb); vPc=uPc[int((wb>.5?skin.y:skin.x)+.5)]; fPc=vPc;
+  #endif
+  mat4 b=uB[int(skin.x+.5)]; if(wb>.002) b=b*(1.-wb)+uB[int(skin.y+.5)]*wb;
   p=(b*vec4(p,1.)).xyz; mat3 b3=mat3(b); n=normalize(b3*n); tgo=b3*tang.xyz; vUv=uv; vSl=slot; vIn=vec3(info.x,info.y,info.z/255.);
   #ifndef HI
   tint*=info.y<.5?.35+.65*info.z/255.:1.;
@@ -85,5 +90,19 @@ export interface Skin { uPal: { value: THREE.Vector4[] }; uMat: { value: THREE.V
 export const newSkin = (): Skin => ({ uPal: { value: PALETTE.map(() => new THREE.Vector4(0.5, 0.5, 0.5, 0)) }, uMat: { value: PALETTE.map(() => new THREE.Vector4(0.1, 0, 0, 0)) }, uFace: { value: new THREE.Vector4() } });
 export function dye(s: Skin, d: Partial<Record<Tint, Dye>>) { for (const k of Object.keys(d) as Tint[]) { const q = d[k]!, i = SLOT[k]; s.uPal.value[i].set(q.c.r, q.c.g, q.c.b, q.glow ?? 0); s.uMat.value[i].set(...(FEEL[q.feel] as unknown as [number, number, number, number])); } }
 /** GLSL that comes after that of sailors, for people with a surface of their own. */
-export interface Ext { uniforms?: Record<string, { value: unknown }>; vhead?: string; vert?: string; fhead?: string; frag?: string; flat?: string; cut?: string; alpha?: string; }
-export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin, x: Ext = {}) { return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length) }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s, ...x.uniforms } as never, vhead: HEAD_V + (x.vhead ?? ''), vert: VERT + (x.vert ?? ''), wvert: WVERT, fhead: HEAD_F + (x.fhead ?? ''), frag: FRAG + (x.frag ?? ''), flat: FLAT + (x.flat ?? ''), cut: x.cut, alpha: x.alpha, transparent: !!x.alpha, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }
+export interface Ext { uniforms?: Record<string, { value: unknown }>; vhead?: string; vert?: string; fhead?: string; frag?: string; flat?: string; cut?: string; alpha?: string; defs?: Record<string, string>; wvert?: string; }
+export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin, x: Ext = {}) { return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length), ...x.defs }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s, ...x.uniforms } as never, vhead: HEAD_V + (x.vhead ?? ''), vert: VERT + (x.vert ?? ''), wvert: WVERT + (x.wvert ?? ''), fhead: HEAD_F + (x.fhead ?? ''), frag: FRAG + (x.frag ?? ''), flat: FLAT + (x.flat ?? ''), cut: x.cut, alpha: x.alpha, transparent: !!x.alpha, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }
+/**
+ * Drifters have a lamp in the chest that lights them from inside, cloth that is torn right through (paint with shade 0),
+ * cracks that open with every blow, and when they are beaten they come apart bone by bone (see wreck.ts).
+ */
+export interface Ember { /** light of the lantern */ uHeart: { value: THREE.Color }; /** x 1 = every piece for itself, y 0..1 dissolved, z 0..1 cracked */ uWreck: { value: THREE.Vector3 }; /** piece that each bone belongs to */ uPc: { value: number[] }; }
+const DRIFT_V = /* glsl */ `uniform vec3 uWreck; uniform float uPc[NB]; varying vec3 vHt; varying float vPc; flat varying float fPc;`, DRIFT_W = `vHt=(M*uB[${B.swing}]*vec4(0.,1.14,-.03,1.)).xyz;`;
+const DRIFT_F = /* glsl */ `uniform vec3 uHeart,uWreck; varying vec3 vHt; varying float vPc; flat varying float fPc;`;
+const DRIFT_CUT = /* glsl */ `if(texture(uPaint,vec3(vUv,vIn.x)).a<.13) discard; if(uWreck.x>.5){ if(abs(vPc-fPc)>.02) discard; if(uWreck.y>0.&&texture2D(uNoise,vUv*5.).g<uWreck.y*.95-.02) discard; }`;
+const DRIFT_FRAG = /* glsl */ `{ float sd=texture(uPaint,vec3(vUv,vIn.x)).a*2.; em*=sd*sd*.8/(1.+1.1*uNight); em=mix(em,vec3(dot(em,vec3(.4,.4,.3)))*1.25,.55*smoothstep(1.25,1.95,sd)); } /* a hot core, and soot around it */
+  { float hurt=uWreck.z; if(hurt>.1&&feel.x<.35){ vec2 q=vUv*7.; float c=abs(texture2D(uNoise,q).g-.5)+abs(texture2D(uNoise,q*2.7+.4).r-.5)*.3,k=smoothstep(.02+.03*hurt,.004,c); alb*=1.-.75*k; em+=uHeart*k*1.5*hurt; }
+  if(uWreck.y>0.) em+=uHeart*smoothstep(.09,0.,texture2D(uNoise,vUv*5.).g-uWreck.y*.95)*1.6;
+  vec3 d=vHt-vW; float q=dot(d,d),k=dot(n,d)*inversesqrt(q+1e-4),thin=feel.z*.45; k=max(k*.85+.15,0.)+thin*max(-k,0.); em+=alb*uHeart*k*(.35+.65*ao)*.06/(q+.05)*smoothstep(1.3,0.,q); } /* light through the gaps, and through thin cloth */`;
+const DRIFT_FLAT = /* glsl */ `{ ivec4 sl=ivec4(vSl+.5); vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); alb+=(uPal[sl.y].rgb*uPal[sl.y].a*pt.r+uPal[sl.z].rgb*uPal[sl.z].a*pt.g+uPal[sl.w].rgb*uPal[sl.w].a*pt.b)*pt.a*.8; }`;
+export const drowned = (e: Ember): Ext => ({ defs: { DRIFT: '1' }, uniforms: e as never, vhead: DRIFT_V, wvert: DRIFT_W, fhead: DRIFT_F, frag: DRIFT_FRAG, flat: DRIFT_FLAT, cut: DRIFT_CUT });

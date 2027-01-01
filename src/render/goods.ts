@@ -1,3 +1,4 @@
+import { FOLK_GOODS } from './people/props';
 import { pearlGoods } from './pearls';
 import { bell, mixHex, Ring, Sculpt, tone, V3 } from './sculpt';
 import { lampProp, loop } from './sailor';
@@ -178,6 +179,7 @@ function heart(g: Sculpt, k: number, glow: number, boss: boolean) {
 const iron = (g: Sculpt, r: number) => { g.mat('metal', MET).color(0x3c3c46).ball(0, 0, 0, r, r, r, 16); g.color(0x2c2c34).tube(loop((a) => [Math.sin(a) * r * 1.002, 0, Math.cos(a) * r * 1.002], 20), [[r * 0.02, r * 0.05]], 4, { loop: true, up: [0, 1, 0] }); };
 
 export const GOODS: Record<string, (g: Sculpt) => void> = {
+  ...FOLK_GOODS,
   sword, pistol, scatter, shovel, spyglass, bucket, plank, fruit, squeezebox, crate, keg, pearl, moonpearl: pearlGoods(false), nightpearl: pearlGoods(true), airbag, maw, bottle, idol, relic: urn, soup: soupPot, relic2: choir, chest0: chests[0], chest1: chests[1], chest2: chests[2], chest3: chests[3], chest4: chests[4],
   core: (g) => heart(g, 1.15, 0x7affb0, false), bosscore: (g) => heart(g, 1.55, 0xff8a5a, true),
   lantern: (g) => { lampProp(g, 0, -0.205, 0, 0.9, 0xffc860); g.mat('wood', 5).color(0x8a5a34).tube([[0, 0, 0.045], [0, 0, -0.045]], [0.012], 8); g.mat('metal', MET).color(IRON).tube([[0, 0, 0.042], [0, -0.02, 0.03], [0, -0.032, 0], [0, -0.02, -0.03], [0, 0, -0.042]], [0.0035], 5); },
