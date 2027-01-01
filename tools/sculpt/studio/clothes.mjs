@@ -11,4 +11,11 @@ for (let o = 0; o < 14; o++) { S['t' + o] = turn(o); S['n' + o] = near(o); S['m'
 for (const [k, v] of Object.entries({ sunset: { day: 0.765 }, night: { day: 0, lamps: [[0.9, 1.5, 1.2, 6, 1.7, 0.95, 0.42]] }, storm: { day: 0.5, storm: 1 } })) { S[k] = near(5, v); S[k + '2'] = near(10, v); S[k + '3'] = near(8, v); }
 // the lighter meshes, enlarged; and the lowest level
 S.mid = row([0, 1, 3, 8, 9, 11, 12], -0.4, { cam: [0, 1.3, 9], fov: 13.5 }); S.far = row([0, 1, 3, 8, 9, 11, 12], -0.4, { cam: [0, 1.3, 27], fov: 4.6 }); S.low = row([0, 1, 3, 8, 9, 11, 12], -0.4, { tier: 0, cam: [0, 1.15, 4.6], fov: 26 }); S.stand = row([0, 1, 3, 8, 9, 11, 12], -0.4); S.stand.chars.forEach((c) => (c.stand = true));
+// your own arms: what the camera sees while you play
+const own = (o, kind, play = [], more = {}) => ({ size: [1280, 640], cam: [0, 1.6, 3], at: [0, 1.5, -3], fov: 70, chars: [], own: { look: [SKIN[o], o, 0, 0, 0, BUILD[o]], kind, play, state: { ground: true } }, ...more });
+Object.assign(S, { oSword: own(5, 'sword'), oCut: own(5, 'sword', [[0.17, 0, 0, 'swing']]), oPistol: own(10, 'pistol'), oAim: own(10, 'pistol', [[0.6, 0, 1]]), oGlass: own(9, 'spyglass'), oLamp: own(8, 'lantern'), oLampN: own(8, 'lantern', [], { day: 0, lamps: [[0.3, 1.5, 2.3, 7, 1.7, 0.95, 0.42]] }), oShovel: own(4, 'shovel'), oDig: own(4, 'shovel', [[0.2, 0, 0, 'swing']]), oBucket: own(3, 'bucket'), oRod: own(1, 'rod'), oFruit: own(12, 'fruit'), oCrate: own(2, 'crate'), oGun: own(11, 'scatter'), oPlank: own(9, 'plank'), oRun: own(10, '', [[1.13, 6]]), oSwim: own(9, '', [[1.2, 1.5]]), oBox: own(13, 'squeezebox'), oHold: own(7, 'sword', [], { day: 0.765 }) });
+S.oSwim.own.state = { swim: true, speed: 1.5 };
+// shoes, hips and necks from close by
+const low = (os, y, d, yaws = [0.5]) => ({ size: [1700, 900], cam: [0, y + 0.25, -d], at: [0, y, 0], fov: 26, chars: os.flatMap((o, i) => yaws.map((w, k) => ({ look: [SKIN[o % 14], o, 1, 0, 0, 0], x: (i * yaws.length + k - (os.length * yaws.length - 1) / 2) * 0.62, yaw: w, seed: 10 }))) });
+Object.assign(S, { feet: low([5, 9, 12, 11], 0.3, 2.9), feet2: low([5, 12], 0.3, 2.9, [1.5, 3.1]), hips: low([5, 3, 4, 11], 0.98, 2.9), hips2: low([5, 3, 4, 10], 0.98, 2.9, [2.7]), necks: low([5, 3, 8, 9], 1.48, 2.6, [0.4]), necks2: low([5, 3, 8, 12], 1.48, 2.6, [2.7]) });
 export default S;

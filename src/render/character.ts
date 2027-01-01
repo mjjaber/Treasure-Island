@@ -9,7 +9,7 @@ import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
 import { Swoosh } from './swoosh';
 import { assemble, Recipe } from './people/assemble';
-import { ready, unwant, wantAll } from './people/pages';
+import { ready, unwant, want } from './people/pages';
 import { dye, newSkin, personMat } from './people/skin';
 import { personJoints, recipe } from './people/wardrobe';
 import { standIn } from './people/standin';
@@ -59,7 +59,7 @@ export class Character {
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
-  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => { if (this.rec!.sets.every(ready)) this.dress(); else wantAll(this.rec!.sets, this.arrive); };
+  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => { const left = this.rec!.sets.filter((n) => !ready(n)); if (left.length) for (const n of left) want(n, this.arrive); else this.dress(); };
 
   constructor(look: Look | number, scale = 1, role: Role = '') {
     this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.rec = typeof look === 'number' ? null : recipe(look, role); this.fig = typeof look === 'number' ? drifter(look) : this.rec ? standIn(this.rec, personJoints(this.rec.shape)) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
@@ -114,7 +114,7 @@ export class Character {
     const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.size, u = this.mesh.userData; if (this.trader) this.root.scale.setScalar(this.size * Math.max(0.001, smooth(74, 66, d))); // traders grow in at the edge of sight
     if (this.rec && !this.asked) { this.asked = true; this.arrive(); }
     if (this.baked) { // three baked models: close up, across a deck, and far away
-      const q = quality.hi ? [6, 25] : [0, 5], want = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (want === this.lod) return; const g = body(PEOPLE[want], this.key, () => assemble(this.rec!, want as 0 | 1 | 2) ?? EMPTY); if (!g) return; this.lod = want; u.near = want === 0; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, want > 0)!; return; }
+      const q = quality.hi ? [6, 25] : [0, 5], lod = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (lod === this.lod) return; const g = body(PEOPLE[lod], this.key, () => assemble(this.rec!, lod as 0 | 1 | 2) ?? EMPTY); if (!g) return; this.lod = lod; u.near = lod === 0; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, lod > 0)!; return; }
     const fine = quality.hi && d < 45 && u.far ? body(near, this.key, this.fig.near) : null, n = !!fine && d < (u.near ? 21 : 18); if (u.far && n === u.near) return;
     const g = n ? fine : body(far, this.key, this.fig.far); if (!g) return; u.far = true; u.near = n; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, !n)!;
   }

@@ -12,7 +12,7 @@ export const MAGIC = 0x31504c53;
 export const UNIT = 16000, MORPH = 4000;
 export interface PartHead {
   name: string; /** page within the set */ page: number; /** corners used by the near, mid and far mesh, and by the close one of your own arms if there is one: each is the start of the next finer */ verts: [number, number, number, number?]; /** triangles */ tris: [number, number, number, number?];
-  slots: string[]; mirror?: boolean; morph?: boolean; /** garments that can hide triangles of this part, bit 0 first */ under?: string[]; /** special surface: 1 = eyeball */ kind?: number; /** worn on top: metres the middle mesh is pushed outwards (the far one twice that) */ lift?: number; /** hair: the first axis of the surface follows the strands instead of the picture */ grain?: boolean; /** finer bones for your own arms: three more numbers per corner */ arms?: boolean;
+  slots: string[]; mirror?: boolean; morph?: boolean; /** garments that can hide triangles of this part, bit 0 first */ under?: string[]; /** how far (m) it sinks in under each of those */ give?: number[]; /** special surface: 1 = eyeball */ kind?: number; /** worn on top: metres the middle mesh is pushed outwards (the far one twice that) */ lift?: number; /** hair: the first axis of the surface follows the strands instead of the picture */ grain?: boolean; /** finer bones for your own arms: three more numbers per corner */ arms?: boolean;
 }
 export interface SetHead { name: string; pages: number; parts: PartHead[]; }
 export interface PartData extends PartHead {

@@ -4,7 +4,7 @@ import { around, flat, sixWays } from '../unwrap';
 import { B } from '../../../src/render/bones';
 import { spine } from '../body';
 import { EYE_Y, headSkin, neckSkin } from './head';
-import { beltC, beltY, shirtOuter, vestBody, vestShell, worn } from './clothes';
+import { beltC, beltY, shirtOuter, underCoat, underJacket, vestBody, vestShell, worn } from './clothes';
 
 /** A hanging strip of cloth: the middle line, half widths along it, and which way its flat side looks. Thin, slightly curled, with two soft folds. */
 function strip(P: V3[], w: number[], face: V3, thick = 0.28, seed = 1): Sdf {
@@ -34,7 +34,7 @@ const kerchiefF: Sdf = (() => {
   const k = egg(KN, [1.35, 1.25, 1.1]), tails = [strip([add(KN, [0.5, -0.5, 0]), on(2.2, 140.6, 1.0), on(3.0, 136.2, 0.7), on(3.5, 132.4, 0.9)], [0.7, 1.7, 2.2, 0.9], [0.15, 0.2, -1], 0.24, 2), strip([add(KN, [-0.5, -0.5, 0]), on(-1.9, 140.4, 1.1), on(-2.6, 136.8, 0.9)], [0.7, 1.7, 0.9], [-0.2, 0.2, -1], 0.24, 5)], roll = folds([1, 0.1, 0.6], 1.5, 12, 3.3, 0.7);
   return (x, y, z) => { const mid = 147.2 + 0.17 * z + 0.9 * smooth(2, 7, Math.abs(x)), n = neckSkin(x, y, z); let d = Math.hypot(Math.max(0, Math.abs(y - mid) - 1.1), n - 1.2) - 0.95 + 0.45 * smooth(-4, -1, z) + 0.5 * smooth(2.8, 5, Math.abs(x)) - 0.2 * roll(x, y * 1.4, z); d += 0.14 * Math.sin((y - mid) * 3.1 + 0.5 * x); if (z < 0) { d = smin(d, k(x, y, z) + 0.12 * bump(x - KN[0], 0.35) * smooth(0, -1, z - KN[2]), 0.35); d = smin(d, Math.min(tails[0](x, y, z), tails[1](x, y, z)), 0.2); } return d; }; })();
 export function kerchief(): Part { return {
-  name: 'kerchief', lift: 0.5, depth: 0.5, lo: [-11, 130, -15], hi: [11, 154, 12], cell: 0.19, tris: [520, 190, 60], texel: 6, fine: 2, slots: ['sash', 'white', 'dark', 'dark'], near: [neckSkin, headSkin, vestShell],
+  name: 'kerchief', lift: 0.5, depth: 0.5, lo: [-11, 130, -15], hi: [11, 154, 12], cell: 0.19, tris: [420, 150, 44], texel: 6, fine: 2, slots: ['sash', 'white', 'dark', 'dark'], near: [neckSkin, headSkin, vestShell],
   layers: [{ f: kerchiefF, paint: (o, x, y, z) => { worn(o, x, y, z, 0.45, 0.25); o.gloss = 0.1; } }], keep: (x, y, z) => z < 0.5 && (neckSkin(x, y, z) > 0.5 || y < 145), /* behind, it lies under the collar */
   bind: (x, y, z) => (y < KN[1] - 1 ? [B.chest, B.beard, 0.35 * smooth(KN[1] - 1, KN[1] - 9, y)] : spine(Math.min(y, 148)) && [B.chest, B.head, 0.25 * smooth(144, 151, y) * (z < 20 ? 1 : 0) * (x < 99 ? 1 : 0)]),
   charts: [around([0, 147, 1.5], 7, 180, { where: (_x, y) => y > 143.5 }), flat([0, 0, -1], [0, 1, 0], { where: (_x, y) => y < 146 }), ...sixWays({ scale: 0.6 })] }; }
@@ -47,7 +47,7 @@ const sashF: Sdf = (() => {
   return (x, y, z) => { const c = beltC(x, y, z), t = y - beltY(x, z); let d = smax(Math.abs(c - 0.55 - 0.25 * bell(t, 2.5)) - 0.5 - 0.42 * wraps(x, y, z), Math.abs(t) - 3.5, 0.5); if (z < 0 && x > 2) { d = smin(d, k(x, y, z) + 0.3 * bump(y - HIP[1] - 0.45 * (x - HIP[0]) - 0.5, 0.5) + 0.22 * bump(y - HIP[1] + 0.7 * (x - HIP[0]) + 1.0, 0.4) - 0.12 * Math.sin((x - HIP[0]) * 3.2 + y), 0.4); d = smin(d, Math.min(tails[0](x, y, z), tails[1](x, y, z)), 0.2); } return d; }; })();
 /** Knotted around the waist, in place of the belt or under it. */
 export function sash(): Part { return {
-  name: 'sash', lift: 0.8, depth: 0.5, lo: [-21, 71, -18], hi: [21, 108, 17], cell: 0.22, tris: [640, 260, 80], texel: 4.6, fine: 2, slots: ['sash', 'trim', 'dark', 'dark'], near: [vestShell],
+  name: 'sash', lift: 0.8, depth: 0.5, lo: [-21, 71, -18], hi: [21, 108, 17], cell: 0.22, tris: [500, 180, 50], texel: 4.2, fine: 2, slots: ['sash', 'trim', 'dark', 'dark'], give: { coat: 0.6, jacket: 0.8 }, under: { coat: underCoat, jacket: underJacket }, near: [vestShell],
   layers: [{ f: sashF, paint: (o, x, y, z) => { worn(o, x, y, z, 0.5, 0.25); o.gloss = 0.1; const low = z < 0 && x > 5 ? Math.max(x > 9.6 ? smooth(77, 76.6, y) * smooth(75.4, 75.8, y) : smooth(84.6, 84.2, y) * smooth(83, 83.4, y), 0) : 0; o.b = 0.85 * low; } }], keep: (x, y, z) => beltC(x, y, z) > 0.12 || y < 98,
   bind: (x, y, z) => (y < 97 && z < -4 && x > 4 ? (y > 90 ? [B.hips, B.thighR, 0.55 * smooth(97, 90, y)] : [B.thighR, B.hips, 0.45 - 0.2 * smooth(90, 76, y)]) : [B.hips, B.waist, 0.5]),
   charts: [around([0, 102, 0.6], 15.5, 90, { bias: 0.25, where: (x, y) => y > 97.5 && y < 107 && x < 99 }), flat([0.35, 0, -1], [0, 1, 0]), flat([-0.35, 0, 1], [0, 1, 0], { scale: 0.6 }), ...sixWays({ scale: 0.6, bias: -0.1 })] }; }

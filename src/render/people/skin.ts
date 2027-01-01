@@ -73,7 +73,7 @@ const FRAG = /* glsl */ `
     alb*=vC.rgb;
     #endif
   }
-  if(!gl_FrontFacing){ n=-gn; gn=-gn; red=0.; feel=vec4(.05,0.,.3,0.); if(sl.y==${SLOT.lining}){ alb=uPal[${SLOT.lining}].rgb*(.55+.45*ao); ao=.35+.4*vIn.z; } else ao*=.3; } /* the inside of a coat is its lining; the inside of a cuff or an armhole is dark, so that no gap ever shows the sky */ }`;
+  if(!gl_FrontFacing){ n=-gn; gn=-gn; red=0.; feel=vec4(.05,0.,.3,0.); if(sl.y==${SLOT.lining}){ alb=uPal[${SLOT.lining}].rgb*(.55+.45*ao); ao=.35+.4*vIn.z; } else ao=.2+.3*vIn.z; } /* the inside of a coat is its lining; the inside of a cuff or an armhole is dark, so that no gap ever shows the sky */ }`;
 const FLAT = /* glsl */ `
   { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } if(!gl_FrontFacing&&sl.y==${SLOT.lining}&&vIn.y<.5) base=uPal[${SLOT.lining}].rgb*.6; else if(!gl_FrontFacing) base*=.25; alb*=sqrt(base); }`;
 

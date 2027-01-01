@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AB, B, FORE, HK, UPPER } from '../bones';
+import { smooth } from '../../core/math';
 import type { Look } from '../sailor';
 import { assemble, levelOf, PLAIN, Recipe } from './assemble';
 import { buildOf, setsFor, wornBy } from './outfits';
@@ -23,6 +24,7 @@ export function ownArms(l: Look, fine: boolean): { g: THREE.BufferGeometry; dyes
   const r = recipeOf(l), level = fine ? 3 : 0, g = assemble(r, level); if (!g) return null; const P = g.attributes.position as THREE.BufferAttribute, K = g.attributes.skin as THREE.BufferAttribute, p = P.array as Float32Array, k = K.array as Uint8Array; let v = 0;
   for (const name of r.parts) { const d = part(name)!.d, n = d.verts[levelOf(d, level)]!; for (const m of d.mirror ? [1, -1] : [1]) for (let i = 0; i < n; i++, v++) {
     const s = d.pos[i * 3] * m < 0 ? -1 : 1, b = s > 0 ? AB.n : 0; let y = (p[v * 3 + 1] - WRIST[1]) * HK; const far = FORE + UPPER * 0.72; if (y > far) y = far + (y - far) * 5; // the shoulder end is drawn out of the picture
-    p[v * 3] = (p[v * 3] - s * WRIST[0]) * HK; p[v * 3 + 1] = y; p[v * 3 + 2] = (p[v * 3 + 2] - WRIST[2]) * HK; if (d.own) { k[v * 4] = d.own[i * 3] + b; k[v * 4 + 1] = d.own[i * 3 + 1] + b; k[v * 4 + 2] = d.own[i * 3 + 2]; } else { k[v * 4] = (MINE[k[v * 4]] ?? AB.fore) + b; k[v * 4 + 1] = (MINE[k[v * 4 + 1]] ?? AB.fore) + b; }
+    const thin = HK * (1 - 0.2 * smooth(0.02, 0.2, y)); // so close to the eye a wide sleeve would hide what the hand does
+    p[v * 3] = (p[v * 3] - s * WRIST[0]) * thin; p[v * 3 + 1] = y; p[v * 3 + 2] = (p[v * 3 + 2] - WRIST[2]) * thin; if (d.own) { k[v * 4] = d.own[i * 3] + b; k[v * 4 + 1] = d.own[i * 3 + 1] + b; k[v * 4 + 2] = d.own[i * 3 + 2]; } else { k[v * 4] = (MINE[k[v * 4]] ?? AB.fore) + b; k[v * 4 + 1] = (MINE[k[v * 4 + 1]] ?? AB.fore) + b; }
   } } return { g, dyes: r.dyes };
 }

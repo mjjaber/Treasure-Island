@@ -51,7 +51,7 @@ export class Hands {
   watch: (() => HandState) | null = null;
   /** Direct override, used by the test studio. */
   state: HandState | null = null;
-  private ho = new THREE.Group(); private item: THREE.Mesh | null = null; private extra: THREE.Mesh | null = null; private arms: THREE.Mesh | null = null; private bones = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private lookNow: Look = [0, 0, 1, 1, 0, 0]; private lookKey = ''; private builtKey = '';
+  private ho = new THREE.Group(); private skin: ReturnType<typeof newSkin> | null = null; private item: THREE.Mesh | null = null; private extra: THREE.Mesh | null = null; private arms: THREE.Mesh | null = null; private bones = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private lookNow: Look = [0, 0, 1, 1, 0, 0]; private lookKey = ''; private builtKey = '';
   private kind = ''; private want = ''; private low = 1; private o: Pose = { p: [0, 0, 0], d: [0, 0, -1], s: [0, 1, 0], k: [1, 1, 1], R: hold(), L: hold() }; private from: number[] | null = null; private fromT = 0; private shift: V[] = [[0, 0, 0], [0, 0, 0]]; private at: V[] = [[...AWAY], [-AWAY[0], AWAY[1], AWAY[2]]]; private ori = [new THREE.Quaternion(), new THREE.Quaternion()];
   private t = 0; private act = ''; private actT = 9; private nCut = 0; private sinceCut = 9; private job = ''; private jobT = 9; private eatT = 9; private shotT = 9; private phase = 0; private walk = 0; private stroke = 0; private swimK = 0; private drawT = 0; private aimK = 0; private zoomK = 0; private squeeze = 0; private run = 0; private dash = 0; private air = 0;
   private sway = new Spring(190, 20, 0.3); private dip = new Spring(170, 15, 0.4); private kick = new Spring(210, 17, 1); private dangle = new Spring(70, 5, 0.8); private fell = 0; private trail = new Swoosh([0.93, 0.98, 1], 0.2, 1.15); private cutN = 0; private cutS = 1; private fan = new THREE.Vector3(); private tipWas = new THREE.Vector3();
@@ -75,7 +75,7 @@ export class Hands {
   private dress() {
     const l = this.lookNow, key = (this.lookKey || '-') + quality.hi; if (key === this.builtKey) return; const q = armsReady(l) ? ownArms(l, quality.hi) : null; if (!q && (this.baked || this.plainKey === key)) return; // still loading: go on with the pair we have
     if (this.arms) { this.ho.remove(this.arms); this.arms.geometry.dispose(); (this.arms.material as THREE.Material).dispose(); } const tint = { value: new THREE.Color(1, 1, 1) };
-    if (q) { const s = newSkin(); dye(s, q.dyes); this.arms = new THREE.Mesh(q.g, personMat(this.bones, tint, s)); this.baked = true; this.builtKey = key; } else { this.arms = new THREE.Mesh(armsGeo(l, quality.hi ? 1 : 0.62), figureMat(this.bones, tint)); this.plainKey = key; }
+    if (q) { const s = (this.skin = newSkin()); dye(s, q.dyes); this.arms = new THREE.Mesh(q.g, personMat(this.bones, tint, s)); this.baked = true; this.builtKey = key; } else { this.arms = new THREE.Mesh(armsGeo(l, quality.hi ? 1 : 0.62), figureMat(this.bones, tint)); this.plainKey = key; }
     this.arms.frustumCulled = false; this.ho.add(this.arms);
   }
   private baked = false; private plainKey = '';

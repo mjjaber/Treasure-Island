@@ -25,8 +25,6 @@ export function setPages(r: THREE.WebGLRenderer, tier: number) { const s = tier 
 /** Asks for a set; `then` runs once it can be drawn (at once if it is there already). */
 export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); setTimeout(() => { asked.delete(name); if (waiting.size) want(name); }, 15000); /* no network: everybody stays a stand-in, and we ask again later */ })); }
 export const ready = (name: SetName) => !!sets.get(name)?.done;
-/** Asks for several sets; `then` may run a few times before all of them are there, so it has to check `ready` itself. */
-export function wantAll(names: SetName[], then: () => void) { const left = names.filter((n) => !ready(n)); if (!left.length) then(); for (const n of left) want(n, then); }
 /** Forget a wish from `want`. */
 export const unwant = (then: () => void) => waiting.delete(then);
 /** A part and the page it is painted on. */

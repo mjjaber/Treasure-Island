@@ -22,7 +22,8 @@ export interface Part {
   /** which way strands run, for hair: light then lies across them as a band */ grain?: (x: number, y: number, z: number) => V3;
   /** other things that throw shade on this part */ near?: Sdf[];
   /** worn on top of other clothes: how far (cm) it is pushed outwards on the middle mesh (a third of it near, twice as much far away), because coarse triangles of two layers would cut through each other */ lift?: number;
-  /** parts that hide this one when worn together: triangles deep inside them are dropped */ under?: Record<string, Sdf>;
+  /** parts that hide this one when worn together: triangles that lie wholly where it is negative are dropped */ under?: Record<string, Sdf>; /** how far (cm) what is left of it sinks in under each of those, so that two coarse meshes do not cut through each other */ give?: Record<string, number>;
+  /** legs: below this height each side is shaded as if the other were not there, because they move apart */ apart?: number;
   /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball */ kind?: number;
 }
 export const blank = (): Paint => ({ b: 0, c: 0, d: 0, shade: 1, gloss: 0, edge: 0, deep: 0 });
