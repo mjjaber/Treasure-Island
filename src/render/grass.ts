@@ -55,14 +55,14 @@ export class Grass {
     for (let i = 0; i < N; i++) {
       // a sequence that fills the square evenly however early it is cut off
       const x = x0 + ((ox + i * 0.7548776662) % 1) * CELL, z = z0 + ((oz + i * 0.5698402910) % 1) * CELL, y = isl.height(x, z), d = r.next(), e = r.next(); if (y < 0.9) continue; g.sample(x, z, o);
-      const lush = noise2(x * 0.16, z * 0.16, seed + 21), dune = o.sand > 0.45 && y > 1.45 && noise2(x * 0.22, z * 0.22, seed + 5) > 0.6; let chance = o.grass * (0.72 + 0.5 * lush) + o.litter * 0.2 + (y > 2.5 ? o.rock * 0.1 * lush : 0); if (dune) chance = Math.max(chance, 0.14 * o.sand); if (d > chance) continue;
+      const lush = noise2(x * 0.16, z * 0.16, seed + 21), dune = o.sand > 0.45 && y > 1.45 && noise2(x * 0.22, z * 0.22, seed + 5) > 0.6; let chance = o.grass * (0.72 + 0.5 * lush) + o.litter * 0.2 + (y > 2.5 ? o.rock * 0.1 * lush : 0); if (dune) chance = Math.max(chance, 0.14 * o.sand); if (d > chance || d > chance * (1 - isl.built(x, z))) continue;
       const hx = isl.height(x + 0.8, z), hz = isl.height(x, z + 0.8), nx = (y - hx) / 0.8, nz = (y - hz) / 0.8, l = Math.sqrt(1 + nx * nx + nz * nz), k = c.n++ * 4, pale = dune ? 1 : 0, s = (0.24 + 0.34 * lush * lush + 0.1 * e) * (0.55 + 0.45 * Math.min(1, o.grass * 1.3)) * (dune ? 1.9 : 1);
       a[k] = x; a[k + 1] = y - 0.02; a[k + 2] = z; a[k + 3] = s; b[k] = e * TAU; b[k + 1] = pack((o.r + (0.56 - o.r) * pale * 0.6) ** 2, (o.g + (0.62 - o.g) * pale * 0.6) ** 2, (o.b + (0.32 - o.b) * pale * 0.6) ** 2); b[k + 2] = i / N; b[k + 3] = Math.round((nx / l * 0.5 + 0.5) * 255) + Math.round((nz / l * 0.5 + 0.5) * 255) * 256;
     }
     const put = (k: number, x: number, z: number, s: number, flower: number) => { const t = k === 2 ? pack(o.r * o.r * 2.5, o.g * o.g * 2.1, o.b * o.b * 4) : pack(1, 1, 0.9); // clover takes after the ground
       const e = c.extra[k]; e.a.push(x, isl.height(x, z) - 0.01, z, s); e.b.push(r.range(0, TAU), 0, t, pack(...FLOWER[flower])); };
     for (let i = 0; i < MORE * 9; i++) { // flowers stand in patches of one colour
-      const x = x0 + r.next() * CELL, z = z0 + r.next() * CELL, e = r.next(), q = r.next(); g.sample(x, z, o); if (o.grass < 0.55) continue; const p = noise2(x * 0.09, z * 0.09, seed + 31), w = noise2(x * 0.045 + 9, z * 0.045, seed + 41), m = noise2(x * 0.13, z * 0.13, seed + 51); if (p > 0.6 && e < (p - 0.56) * 5) put(w > 0.5 ? 0 : 1, x, z, 0.8 + q * 0.5, w > 0.5 ? (w > 0.66 ? 1 : 0) : 2 + Math.floor(noise2(x * 0.03, z * 0.03, seed + 61) * 3.99)); else if (m > 0.63 && e < 0.6) put(2, x, z, 0.8 + q * 0.6, 0); }
+      const x = x0 + r.next() * CELL, z = z0 + r.next() * CELL, e = r.next(), q = r.next(); g.sample(x, z, o); if (o.grass < 0.55 || isl.built(x, z) > 0.1) continue; const p = noise2(x * 0.09, z * 0.09, seed + 31), w = noise2(x * 0.045 + 9, z * 0.045, seed + 41), m = noise2(x * 0.13, z * 0.13, seed + 51); if (p > 0.6 && e < (p - 0.56) * 5) put(w > 0.5 ? 0 : 1, x, z, 0.8 + q * 0.5, w > 0.5 ? (w > 0.66 ? 1 : 0) : 2 + Math.floor(noise2(x * 0.03, z * 0.03, seed + 61) * 3.99)); else if (m > 0.63 && e < 0.6) put(2, x, z, 0.8 + q * 0.6, 0); }
     c.a = a.slice(0, c.n * 4); c.b = b.slice(0, c.n * 4); return c;
   }
   update(x: number, z: number, yaw: number, half: number, under: boolean) {
