@@ -40,10 +40,13 @@ export function spots(h: Island): Partial<Soul>[] {
   { const p = [A0 + 0.95, A0 + 1.75, A0 + 1.3].map((a, i) => ({ x: P.x + Math.cos(a) * (6.8 + i * 1.4), z: P.z + Math.sin(a) * (6.8 + i * 1.4) })); at({ x: p[0].x, y: table?.y ?? h.height(p[0].x, p[0].z), z: p[0].z, yaw: 0 }, 0, 0, houseAngle(A0, 1), { round: { p, i: 0, t: 14 } }); }
   at(end && { ...end, yaw: Math.atan2(-D.dx, -D.dz) }, -0.3, 0, 0, { seat: 0.47 });
   for (const i of [0, 1]) { const a = (i / 4) * TAU + v; at(table, Math.cos(a), Math.sin(a), Math.PI / 2 - a, { seat: 0.46 }); } chat([4, 8, 9]);
-  at(bed, -0.22, 0, Math.PI / 2, { seat: 0.76 });
+  at(bed, 0.2, 0, -Math.PI / 2, { seat: 0.79 }); // head on the pillow
   at(boat, -1.2, 0.2, -Math.PI / 2); if (boat) S[11].y = h.height(S[11].x!, S[11].z!);
   return S.filter((s) => !home.has(s));
 }
+
+/** Shadow on or off. Whatever has cast one once is on the layer of the shadow pass (post.ts), and would be drawn there in full if it stayed on it. */
+const cast = (m: THREE.Mesh, on: boolean) => { m.castShadow = on; if (!on) m.layers.disable(1); };
 
 export class Townsfolk implements Scenery {
   group = new THREE.Group(); private havens: { h: Island; all: Soul[]; seats: THREE.Object3D[] }[] = []; private out = 12; private slow = false;
@@ -53,7 +56,7 @@ export class Townsfolk implements Scenery {
       for (const q of h.npcs) { const hut = q.role !== 'harbour', f = hut ? (q.role === 'keeper' ? 0.74 : 0.66) : 0, e = q.role === 'lamplighter' || q.role === 'outfitter' ? 0.3 : 0; // where the goods on the counter leave a gap
         soul({ id: q.id, who: q.name, role: q.role, x: q.x - Math.sin(q.yaw) * f + Math.cos(q.yaw) * e, y: q.y, z: q.z - Math.cos(q.yaw) * f - Math.sin(q.yaw) * e, yaw: q.yaw }); } // up to the counter: world.ts has them in the middle of the shop
       for (const [i, s] of spots(h).entries()) { s.id = h.id * 10 + 100 + i; s.role = ''; soul(s); s.who += tag; }
-      const tub = new THREE.Mesh(itemGeo('tub')!, M.base), m = all[h.npcs.length + 5]; tub.position.set(m.x, m.y, m.z); tub.castShadow = true; tub.visible = false; this.group.add(tub); this.havens.push({ h, all, seats: [tub] });
+      const seats: THREE.Object3D[] = []; for (const m of all) if (m.job === 'mend') { const tub = new THREE.Mesh(itemGeo('tub')!, M.base); tub.position.set(m.x, m.y, m.z); tub.castShadow = true; tub.visible = false; this.group.add(tub); seats.push(tub); } this.havens.push({ h, all, seats });
     }
   }
   setTier(t: number) { this.out = OUT[t] ?? 12; this.slow = t < 2; }
@@ -86,7 +89,7 @@ export class Townsfolk implements Scenery {
     if (s.speak > 0) c.say(0.3);
     // where to look: at the player who comes close, at the one who talks, or at the work
     const T = s.talk, mate = T ? T.of[T.who] ?? null : null, glance = Math.sin(x.t * 0.55 + s.id) > -0.3; if (trade || s.hail > 0 || s.speak > 0) c.regard = null; else if (s.d < 3.6 && glance) c.regard = null; else if (T && mate) { const o = mate === s ? T.of[(T.who + 1) % T.of.length] : mate; c.regard = o === s ? false : s.at.set(o.x, o.y + (o.seat ? o.seat + 0.78 : 1.6), o.z); } else c.regard = false;
-    c.hold(hold); c.update(dt, act, v, 0, s.seat); c.mesh.castShadow = s.d < 24; if (c.held) { c.held.visible &&= s.d < 32; c.held.castShadow = s.d < 12; }
+    c.hold(hold); c.update(dt, act, v, 0, s.seat); cast(c.mesh, s.d < 24); if (c.held) { c.held.visible &&= s.d < 32; cast(c.held, s.d < 12); }
   }
   /** A sweeper does a corner of the square, then walks on to the next. Returns true on the way. */
   private sweep(s: Soul, dt: number) {
