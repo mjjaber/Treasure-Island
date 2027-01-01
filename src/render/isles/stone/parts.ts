@@ -6,7 +6,7 @@ import { G, LIGHT_GLSL, rawMat, SHADE_GLSL } from '../../materials';
 import { lightBeam } from '../../town/beam';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import { brick as stone, hexa as block, lash as tie, plank, Skin, Stuff, vary } from '../stuff';
-import type { Kind, Pieces } from '../../../world/isles/stuff';
+import { wallTop, type Kind, type Pieces } from '../../../world/isles/stuff';
 import { join, tag } from '../stuff/mesh';
 import { rigOf } from '../stuff/move';
 import type { Kit } from '../kit';
@@ -55,7 +55,11 @@ export class Bits extends Stuff {
   override *rock(p: Pieces['rock']): Generator<unknown, void> { yield* super.rock(this.tier ? p : { ...p, cell: (p.cell ?? 0.45) * 2.1 }); }
   override draw<K extends Kind>(k: K, p: Pieces[K]): void | Generator<unknown, void> {
     const q = p as { k?: string; x: number; y?: number; z: number; yaw?: number; s?: number; col?: number }, y = q.y ?? this.ground(q.x, q.z), yaw = q.yaw ?? 0, S = q.s ?? 1;
-    if (k === 'plaque' && q.k === 'wood') return this.notice(q.x, y, q.z, yaw, S); if (k === 'junk' && q.k === 'boat') return this.boat(q.x, y, q.z, yaw, S, q.col ?? 0x4a7a80); if (k === 'junk' && q.k === 'crates') return this.crates(q.x, y, q.z, yaw, S, (p as { n?: number }).n ?? 3); if (this.tier) return super.draw(k, p);
+    if (k === 'plaque' && q.k === 'wood') return this.notice(q.x, y, q.z, yaw, S); if (k === 'junk' && q.k === 'boat') return this.boat(q.x, y, q.z, yaw, S, q.col ?? 0x4a7a80); if (k === 'junk' && q.k === 'crates') return this.crates(q.x, y, q.z, yaw, S, (p as { n?: number }).n ?? 3);
+    if (k === 'wall' && this.tier) { // mortar in the middle, so that the sea does not shine through the joints
+      const w = p as Pieces['wall'], g = new Skin(), c = Math.cos(yaw), n = Math.sin(yaw), m = Math.max(3, Math.round(w.len / 0.8)), top = (u: number) => wallTop(w, Math.min(1, Math.max(0, u))); for (let i = 0; i < m; i++) { const u = (i + 0.5) / m, h = Math.min(top(u), top(u - 0.5 / m), top(u + 0.5 / m)) - 0.36, d = (u - 0.5) * w.len; if (h > 0.1) brick(g, () => 0.5, q.x + d * c, y + h / 2 - 0.2, q.z - d * n, w.len / m, h + 0.4, (w.t ?? 0.6) * 0.5, yaw, tone(w.col ?? this.stone, 0.5), { b: 0, skip: 'bew' }); } this.stones(g, 0.1);
+    }
+    if (this.tier) return super.draw(k, p);
     if (k === 'junk') { if (['bones', 'tankards', 'bedroll', 'chair', 'net', 'books', 'tools'].includes(q.k!)) return; }
     if (k === 'wall') { const w = p as Pieces['wall'], g = new Skin(), c = Math.cos(yaw), n = Math.sin(yaw), R = new Rng(Math.round(q.x * 3 + q.z)), m = Math.max(2, Math.round(w.len / 1.6)); for (let i = 0; i < m; i++) { const u = ((i + 0.5) / m - 0.5) * w.len, h = w.h * (1 - R.range(0, 0.75) * (w.worn ?? 0.3)); brick(g, () => 0.5, q.x + u * c, y + h / 2 - 0.3, q.z - u * n, w.len / m, h + 0.6, w.t ?? 0.5, yaw, vary(this.stone, R.next(), R.next()), { skip: 'b' }); } this.stones(g, 0.5); return; }
     if (k === 'plaque') { const g = new Skin(), r = () => 0.5; brick(g, r, q.x, y + 0.02, q.z, 1.2 * S, 0.4 * S, 0.7 * S, yaw, this.stone, { b: 0, skip: 'b' }); brick(g, r, q.x, y + 0.75 * S, q.z, S, 1.3 * S, 0.26 * S, yaw, tone(this.stone, 1.08), { b: 0, skip: 'b', taper: 0.8 }); this.stones(g, 0.5); return; }
