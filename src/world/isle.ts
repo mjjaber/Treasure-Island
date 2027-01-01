@@ -19,6 +19,7 @@ export interface Isle {
   /** Change the ground: `x`, `z` are metres from the middle of the island, `h` the height so far; return the new height. Runs for every corner, before anything is placed. */
   shape?(x: number, z: number, h: number, i: Island): number;
   pal?: Partial<Palette>; woods?: Partial<Woods>; mood?: Mood; /** no palms, bushes or shells: only stones (sandbars) */ bare?: boolean;
+  /** The smoke of a volcano starts this high (metres); at the ground in its middle if left out. */ plume?: number;
   /** Place sites, sights, spots and secrets, before plants and rocks grow around them. */
   build?(i: Island, t: Tools): void;
 }
@@ -36,8 +37,8 @@ export interface Site { k: string; x: number; y: number; z: number; yaw: number;
 export interface Sight { id: string; name: string; text: string; x: number; y: number; z: number; r: number; }
 /** Something to use. `deed` names the action in src/player/deeds. */
 export interface Spot { x: number; y: number; z: number; r: number; label: string; icon: string; deed: string; /** hold the button this long (seconds) */ hold?: number; /** free number for the action */ n: number; }
-/** Air or ground that acts on whoever is in it. bounce: throws you up at `p` m/s. lift: carries you up at `p` m/s. push: blows along `yaw` at `p` m/s. heal: `p` health per second. */
-export interface Zone { k: 'bounce' | 'lift' | 'push' | 'heal'; x: number; z: number; r: number; y0: number; y1: number; p: number; yaw?: number; }
+/** Air or ground that acts on whoever is in it. bounce: throws you up at `p` m/s. lift: carries you up at `p` m/s. push: blows along `yaw` at `p` m/s. heal: `p` health per second. heat: lava; costs `p` health and throws you up and out, away from its middle. */
+export interface Zone { k: 'bounce' | 'lift' | 'push' | 'heal' | 'heat'; x: number; z: number; r: number; y0: number; y1: number; p: number; yaw?: number; }
 /** A sound that never stops: fall = falling water, lava = a deep rumble, wind = a whistle in stone, hiss = steam, hum = a low note, fire = a crackle. Heard within `r` metres; v is how loud (1). */
 export interface Noise { /** only after dark */ night?: boolean; k: 'crowd' | 'vent' | 'fall' | 'lava' | 'wind' | 'hiss' | 'hum' | 'fire'; x: number; y: number; z: number; r: number; v: number; }
 /** Treasure that a solved riddle brings to light, see `secret` in the deeds. */

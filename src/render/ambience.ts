@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { ISLES } from '../world/isle';
 import { Island, islands } from '../world/world';
 import { FU } from './florashade';
 import { tileUV } from './leafart';
@@ -37,7 +38,7 @@ void main(){ float d=length(vQ); if(d>1.) discard; vec2 u=vQ*.17+vA.z*7.3; float
   }
   private plume(isl: Island) {
     let m = this.smoke.get(isl); if (m) return m; const n = look.hi ? 20 : 9, g = quad(), r = new Rng(77), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([i / n, r.next(), r.next(), r.next()], i * 4); g.setAttribute('iS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
-    m = new THREE.Mesh(g, this.smokeM); m.position.set(isl.x, isl.height(isl.x, isl.z) + 1, isl.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 3; this.smoke.set(isl, m); this.group.add(m); return m;
+    m = new THREE.Mesh(g, this.smokeM); m.position.set(isl.x, ISLES[isl.name]?.plume ?? isl.height(isl.x, isl.z) + 1, isl.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 3; this.smoke.set(isl, m); this.group.add(m); return m;
   }
   update(x: number, z: number, dt: number, density: number, under: boolean) {
     let want = 0; const w = G.uWind.value, o = this.off.value; o.x += w.x * (0.5 + 1.6 * w.y) * dt; o.z += w.z * (0.5 + 1.6 * w.y) * dt;

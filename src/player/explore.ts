@@ -40,6 +40,7 @@ export class Explore {
     if (q.k === 'bounce') { if (b.ground && !swim) { b.vy = q.p + Math.min(3, Math.max(0, -fell) * 0.22); b.ground = false; sound.play('boing', b.x, b.y, b.z); } }
     else if (q.k === 'lift') { const top = sat((q.y1 - b.y) / 3); b.vy = damp(b.vy, q.p * top + (1 - top) * 0.5, 5 * sat(k * 3), dt); if (b.ground && q.p > 1) b.ground = false; }
     else if (q.k === 'push') { const s = q.p * sat(k * 3) * 4 * dt; this.vx += fx(q.yaw ?? 0) * s; this.vz += fz(q.yaw ?? 0) * s; if (swim) { b.vx += fx(q.yaw ?? 0) * s; b.vz += fz(q.yaw ?? 0) * s; } }
+    else if (q.k === 'heat') { if (b.vy <= 1 && !this.g.player.dead) { const x = b.x - q.x, z = b.z - q.z, l = hyp(x, z) || 1; sound.play('sizzle', b.x, b.y, b.z); this.g.player.hurt(q.p, (x / l) * 7, (z / l) * 7, 'lava'); b.vy = 10; b.ground = false; } }
     else if (this.g.player.hp < 100) this.g.player.hp = Math.min(100, this.g.player.hp + q.p * dt);
   }
 }
