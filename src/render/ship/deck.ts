@@ -62,7 +62,7 @@ export function gear(y: Yard) {
   const { F, s, g, rich } = y, d = s.deckY;
   const pin = (x: number, yy: number, z: number) => { if (rich) g.color(0xb9824e).mat('wood').push(x, yy, z).lathe([[0.014, -0.17], [0.018, 0], [0.032, 0.03], [0.03, 0.14], [0, 0.18]], 4).pop(); };
   for (const m of s.masts) {
-    for (const a of [-1, 1]) { const z = m.z + a * 0.44; for (const b of [-1, 1]) { g.paint('hull', 0.86).mat('wood').box(b * 0.5, d + 0.42, z, 0.12, 0.86, 0.12, 0.025); gold(g).ball(b * 0.5, d + 0.9, z, 0.06, 0.06, 0.06, rich ? 8 : 5); } g.paint('trim', 1).mat('wood').box(0, d + 0.74, z, 0.98, 0.09, 0.14, 0.025); for (let i = -1; i <= 1; i++) { pin(i * 0.3, d + 0.78, z); if (rich || i) coil(y, g, i * 0.3, d + 0.74, z + a * 0.085 - (a < 0 ? 0.06 : 0), 0.95, [ROPE, 0xa98a58, 0xcdb27c][i + 1]); } }
+    for (const a of [-1, 1]) { const z = m.z + a * 0.44; for (const b of [-1, 1]) { g.paint('hull', 0.86).mat('wood').box(b * 0.5, d + 0.42, z, 0.12, 0.86, 0.12, 0.025); gold(g).ball(b * 0.5, d + 0.9, z, 0.06, 0.06, 0.06, rich ? 6 : 5); } g.paint('trim', 1).mat('wood').box(0, d + 0.74, z, 0.98, 0.09, 0.14, 0.025); for (let i = -1; i <= 1; i++) { pin(i * 0.3, d + 0.78, z); if (rich || i) coil(y, g, i * 0.3, d + 0.74, z + a * 0.085 - (a < 0 ? 0.06 : 0), 0.95, [ROPE, 0xa98a58, 0xcdb27c][i + 1]); } }
     if (rich) flake(y, g, -0.05, d, m.z - 0.86, 0.3, ROPE, 5);
   }
   both([g, y.r], (sd) => {

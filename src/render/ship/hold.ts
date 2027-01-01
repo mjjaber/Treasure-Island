@@ -37,7 +37,7 @@ function sternWall(y: Yard) {
 export function holdThings(y: Yard) {
   const { F, s, i: g, rich } = y, fl = s.holdY; const wallX = (z: number, yy: number) => F.lining(z, yy).x;
   // ribs and knees
-  if (rich) both([g], () => { for (let z = -F.H + 3; z < F.H - 0.5; z += 1.4) { const tp = z > s.zq ? s.qdY - 0.2 : s.deckY - 0.2, pts: V[] = []; for (let i = 0; i <= 4; i++) { const yy = lerp(fl, tp, i / 4); pts.push([wallX(z, yy) - 0.035, yy, F.lining(z, yy).z]); } g.color(0x7d5636).mat('wood').tube(pts, [0.09, 0.085, 0.08, 0.085, 0.1], 4); if (z < s.hatch.z0 || z > s.hatch.z1) g.tube(smoothLine([[pts[4][0] - 0.05, tp - 0.42, z], [pts[4][0] - 0.12, tp - 0.14, z], [pts[4][0] - 0.44, tp - 0.01, z]], 2), taper(0.075, 0.05, 5), 5); } });
+  if (rich) both([g], () => { for (let z = -F.H + 3; z < F.H - 0.5; z += 1.4) { const tp = z > s.zq ? s.qdY - 0.2 : s.deckY - 0.2, pts: V[] = []; for (let i = 0; i <= 4; i++) { const yy = lerp(fl, tp, i / 4); pts.push([wallX(z, yy) - 0.035, yy, F.lining(z, yy).z]); } g.color(0x7d5636).mat('wood').tube(pts, [0.09, 0.085, 0.08, 0.085, 0.1], 4); if (z < s.hatch.z0 || z > s.hatch.z1) g.tube(smoothLine([[pts[4][0] - 0.05, tp - 0.42, z], [pts[4][0] - 0.12, tp - 0.14, z], [pts[4][0] - 0.44, tp - 0.01, z]], F.big ? 1 : 2), taper(0.075, 0.05, F.big ? 3 : 5), 5); } });
   stores(y); forward(y); lamps(y);
 }
 function stores(y: Yard) {
@@ -93,6 +93,6 @@ function forward(y: Yard) {
 }
 /** Lamps, the hatch and the stern windows light the hold in pools; between them it is dusk. Call it when all that lies below is made and nothing else. */
 export function dusk(y: Yard) {
-  const { s, F } = y, hm = (s.hatch.z0 + s.hatch.z1) / 2, L: number[][] = [[0, s.deckY - 0.5, s.hatch.z0 - 1.6, 0.55, 2.6], [0, s.deckY - 0.1, s.zq + 2, 0.55, 2.8], [0, s.deckY - 0.3, hm, 0.4, 3], [0, s.qdY - 0.5, F.H - 0.2, 0.25, 1.6], [F.lining(-F.H * 0.34, s.deckY - 0.5).x - 0.6, s.deckY - 0.5, -F.H * 0.34, 0.5, 1.5], [-0.5, s.holdY + 0.6, -F.H + 3.3, 0.35, 1.2]];
+  const { s, F } = y, hm = (s.hatch.z0 + s.hatch.z1) / 2, L: number[][] = [[0, s.deckY - 0.5, s.hatch.z0 - 1.6, 0.55, 2.6], [0, s.deckY - 0.1, s.zq + 2, 0.55, 2.8], [0, s.deckY - 0.3, hm, 0.4, 3], [0, s.qdY - 0.5, F.H - 0.2, 0.25, 1.6], [F.lining(-F.H * 0.34, s.deckY - 0.5).x - 0.6, s.deckY - 0.5, -F.H * 0.34, 0.5, 1.5], [-0.5, s.holdY + 0.6, -F.H + 3.3, 0.35, 1.2]]; if (F.big) L.push([0.35, s.deckY - 0.6, -F.H + 4.7, 0.7, 2.8]);
   for (const f of [y.g, y.i, y.m]) { const { pos, shade, n } = f as unknown as { pos: Float32Array; shade: Float32Array; n: number }; for (let i = 0; i < n; i++) { let k = 0.58; for (const [a, b, c, e, r] of L) { const u = pos[i * 3] - a, v = pos[i * 3 + 1] - b, w = pos[i * 3 + 2] - c; k += e * Math.exp(-(u * u + v * v + w * w) / r); } shade[i] *= Math.min(1.14, k); } }
 }
