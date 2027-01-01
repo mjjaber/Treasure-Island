@@ -18,6 +18,7 @@ voices({
   glasschord: (v) => NOTES.forEach((f, i) => { const t = 0.5 + i * 0.16; v.tone(t, 'sine', f, f, 0.12, 4.2 - i * 0.16, 0.03); v.tone(t, 'sine', f * 2.01, f * 2.01, 0.03, 2.4, 0.02); v.tone(1.6, 'sine', f / 2, f / 2, 0.05, 3.4, 0.8); }),
   ...Object.fromEntries(NOTES.map((f, i) => ['glassnote' + i, ring(f)])), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => ['glassray' + i, ring(220 * [1, 1.25, 1.5, 1.875, 2][i], 3.4, 0.24)])),
 });
+const DIARY: [string, string][] = [['The notebook of a patient man', 'Day 1. No lightning.\nDay 2. No lightning.\nDay 9. Ate the last biscuit. Named the jars.\nDay 15. A cloud! It was a gull.\nDay 22. Real clouds. Holding the rod up high to help.\n\nDay 22, later. IT WORKS. Hair very interesting. Going home to tell everyone.']];
 const STONES: [string, string][] = [
   ['Scratched on a pane', 'THE OLD EYE WANTS TO LOOK THE CRACKED EGG IN THE HEART.\nIt cannot bend. So its light must: four mirrors, one after the other, each handing it to the next.\nA mirror that has the light, glows. A mirror without it is only furniture.'],
   ['Scratched on a smaller pane', 'THE CHOIR\nSmall ones first, or they sulk. Then the next in size, then the next. The bass comes last and bows longest.\nBegin again at any time. They have nowhere to be.'],
@@ -27,6 +28,7 @@ export const chain = () => { let n = 0; while (n < MIRRORS.length && (memo[K + '
 
 export const GLASS_DEEDS: Record<string, Deed> = {
   glassread: (g, s, _i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); if (!mine) return; pages('glass', STONES); page(g, 'glass', s.n); },
+  glassnotes: (g, s, _i, mine) => { sound.play('clack', s.x, s.y + 1, s.z); g.view.parts.spark(s.x, s.y + 1.2, s.z, 9, 0.6, 0.8, 1); if (!mine) return; pages('glassnotes', DIARY); page(g, 'glassnotes', 0); },
   /** Turn a mirror by one notch. When all four hand the light on, the heart of the egg opens. */
   glassturn: (g, s, i, mine) => {
     const k = K + 'm' + s.n, before = chain(); memo[k] = ((memo[k] ?? START[s.n]) + 1) % SIDES; sound.play('glassgrind', s.x, s.y + 2, s.z); const n = chain(); if (n > before) { sound.play('glassray' + n, s.x, s.y + 3, s.z, 1.5); g.view.parts.spark(s.x, s.y + 3, s.z, 16, 0.7, 1, 1); }

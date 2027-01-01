@@ -1,7 +1,7 @@
 import type { Isle, Tools } from '../../isle';
 import { box, cyl, Island } from '../../world';
 import { blob, pile, put } from '../stuff';
-import { along, mix, P2, P3, road, sm } from './ground';
+import { along, from, mix, P2, P3, road, sm } from './ground';
 
 // ── the plan of Shatterglass: metres from the middle ──
 /** The open egg: a geode as big as a church. Middle, outer half sizes, height of its floor and of its middle; the crack looks south. */
@@ -35,6 +35,10 @@ export const bass = (h: number) => (h - 1.2) / 5.25;
 /** Which singer comes when: index into CHOIR by size. */
 export const ORDER = CHOIR.map((_, k) => k).sort((a, b) => CHOIR[a][2] - CHOIR[b][2]);
 export const STILL = { x: -15, z: 26, y: 4.3, r: 6.4 };
+/** The camp of somebody who counted lightning: a crooked rod, jars on a wire, a table [metres from the middle]. */
+export const CAMP = { x: 17.5, z: 61, yaw: 0.5 };
+/** Where the sand itself turned to glass and grew up in crooked pipes [x, z, size]. */
+export const PIPES: P3[] = [[-7, 75, 1.1], [13.5, 75.5, 0.8], [-3.5, 57, 1.35], [10.5, 50, 0.9], [-44, 52, 1.2], [44, 57, 1.3], [68, 20, 1.0], [71, -18, 1.25], [-66, 16, 1.0], [-64, -36, 1.3], [-30, -66, 1.1], [33, -66, 0.95], [-38, 24, 0.8]];
 export const SISTER = { x: 62, z: -50 };
 /** Pieces of the shell that lie where they fell [x, z, size, turn, tilt], and the fork that gives the choir its note. */
 export const PIECES: [number, number, number, number, number][] = [[10.5, 7.5, 2.5, 0.6, 0.34], [-9.5, 9, 1.9, 3.4, 0.24], [-17.5, 4.5, 2.9, 2.5, 0.42], [15.5, 13, 1.3, 1.2, 0.2], [-13.5, 15.5, 1.1, 5, 0.3]], FORK: P2 = [9, -62.5];
@@ -90,6 +94,11 @@ function build(i: Island, t: Tools) {
   { const [x, z] = W(-34, 62); t.sight('shore', 'The Soft Shore', 'Broken things, rounded by patience. Nobody has ever cut a foot here.', x, z, 9); t.trail([-22, 42], [-27, 52], [-32, 60]); }
   { const [x, z] = W(SISTER.x, SISTER.z); t.sight('sister', 'The Little Sister', 'Same egg, a thousand years behind. Please do not tap.', x, z, 6); t.riddle('the little egg', x - 6, z + 4, 4); t.solid(cyl(x, z, 0, H(SISTER.x, SISTER.z) + 3.5, 1.85)); t.keep(x, z, 4); t.spot({ x, z, r: 3.3, label: 'Listen to the egg', icon: 'use', deed: 'glassegg' }); put(i, t, 'rock', pile({ x: x + 4.5, z: z - 3, y: H(SISTER.x + 4.5, SISTER.z - 3), r: 2.6, h: 2.4, n: 6, seed: 5, moss: 0.1, cell: 0.5 })); put(i, t, 'rock', pile({ x: x - 3, z: z - 5, y: H(SISTER.x - 3, SISTER.z - 5), r: 2, h: 1.5, n: 5, seed: 8, moss: 0.1, cell: 0.5 })); }
   t.trail([45, 24], [56, 4], [58, -20], [57, -42]);
+
+  // ── pipes of melted sand, and the man who counted ──
+  for (const [a, b, q] of PIPES) { const [x, z] = W(a, b), y = H(a, b); t.solid(cyl(x, z, y - 1, y + 1.5 * q, 0.3 + 0.22 * q)); t.keep(x, z, 1.9); }
+  { const C = CAMP, at = (r: number, f: number) => { const q = from(C.x, C.z, C.yaw, r, f); return { p: W(q[0], q[1]), y: H(q[0], q[1]) }; }, a = at(0, 0), b = at(2.9, 0.4), c = at(1.5, 3.4); t.solid(cyl(a.p[0], a.p[1], a.y - 1, a.y + 8, 0.28)); t.solid(box(b.p[0], b.p[1], b.y - 0.5, b.y + 0.82, 1.05, 0.42, C.yaw)); for (const [r, f] of [[0, 0], [2.5, 0], [2, 3], [-1.5, 2.5]]) { const k = at(r, f); t.keep(k.p[0], k.p[1], 2.8); }
+    put(i, t, 'junk', { k: 'chair', x: b.p[0] + 0.5, z: b.p[1] + 1.15, yaw: C.yaw + 0.5 }); { const k = at(4.6, 1.6); put(i, t, 'junk', { k: 'crates', x: k.p[0], z: k.p[1], yaw: 1.2 }); } t.sight('camp', 'The Patient Man', 'He wanted to know how often it strikes. His notes stop on a very good page.', c.p[0], c.p[1], 6); t.spot({ x: b.p[0], z: b.p[1], r: 2, label: 'Read the notebook', icon: 'read', deed: 'glassnotes' }); t.lamp(b.p[0], b.y + 1.2, b.p[1], { c: [0.4, 0.55, 0.75], r: 7, size: 0 }); t.noise('hum', a.p[0], a.y + 2, a.p[1], 12, 0.3); t.trail([5, 60], [11, 61], [16, 58]); }
 }
 
 export const GLASS: Isle = {
