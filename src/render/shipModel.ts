@@ -117,7 +117,7 @@ export class ShipModel {
 
   pose(p: ShipPose) {
     const s = this.spec, t = G.uFogP.value.w as number, dt = this.clock < 0 ? 0 : clamp(t - this.clock, 0, 0.1), first = this.clock < 0; this.clock = t; const ease = (k: number) => (first ? 1 : 1 - Math.exp(-k * dt)), R = this.root.rotation, yaw = R.y;
-    const cam = _v.copy(G.uCam.value as THREE.Vector3).sub(this.root.position), d = cam.length(); this.stage(d, cam.applyAxisAngle(_y.set(0, 1, 0), -yaw)); const r = this.now; if (!r) return;
+    const cam = _v.copy(G.uCam.value as THREE.Vector3).sub(this.root.position), d = cam.length(); this.stage(d, cam.applyAxisAngle(_y.set(0, 1, 0), -yaw)); const r = this.now; if (!r) { this.damage(p, d); return; } // holes and water are made even before the ship is: the spare one in the view gets their shaders ready
     // helm, capstan, anchor
     this.wheelA += (p.wheel - this.wheelA) * ease(9); this.cap += (p.anchor - this.cap) * ease(5); const heave = Math.abs(p.anchor - this.cap); this.bars += ((heave > 0.012 ? 1 : 0) - this.bars) * ease(heave > 0.012 ? 5 : 1.6); this.move.uGear.value.set(-this.wheelA * 5, this.cap * 11, this.wheelA * 0.5, this.cap * 9); this.move.uGear2.value.set(this.bars, sat(this.cap * 4), -yaw, 0); this.move.uLife.value.x += ((p.hoard ?? 0) - this.move.uLife.value.x) * ease(2);
     // hanging things are little pendulums: they lag behind the roll and overshoot
