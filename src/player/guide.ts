@@ -1,8 +1,9 @@
 import { hyp } from '../core/math';
 import type { Item, Voyage } from '../sim/types';
 import { LOOT } from '../render/items';
+import { holdPays, percent } from '../sim/trade';
 import { DIRS } from '../sim/voyages';
-import { Island, islands } from '../world/world';
+import { Island, islands, nearestIsland } from '../world/world';
 
 /** Small helps for people who are new here. No browser parts, so the rule tests can use them. */
 
@@ -10,6 +11,18 @@ import { Island, islands } from '../world/world';
 export function loose(items: Item[], x: number, z: number) {
   const L = items.filter((i) => !i.holder && !i.space && !(i.voy && i.k === 'crate') && i.k !== 'soup' && LOOT[i.k]?.value && (i.fl || i.y > -1) && hyp(i.x - x, i.z - z) < (i.fl ? 150 : 90)).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z));
   return L.length ? { at: L[0], name: LOOT[L[0].k].name, n: L.length } : null;
+}
+
+/** Treasure on air bags out of sight, for instance what a ship left behind when she was fetched: where to go for it. */
+export function adrift(items: Item[], x: number, z: number) {
+  const L = items.filter((i) => i.bag && i.fl && !i.holder && LOOT[i.k]?.value).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)), at = L[0]; if (!at) return null;
+  const near = nearestIsland(at.x, at.z).name, n = L.filter((i) => hyp(i.x - at.x, i.z - at.z) < 120).length; return { at, near, n, text: n > 1 ? `${n} treasures float on air bags near ${near}.` : `It floats on an air bag near ${near}.` };
+}
+
+/** What a hold of n treasures is good for: a reason to sell now, or to stay out a little longer. */
+export function holdText(n: number, home: boolean, haven: string) {
+  const pay = holdPays(n), next = [3, 6, 9].find((k) => k > n), more = pay.n ? ` ${pay.name[0].toUpperCase() + pay.name.slice(1)} pays ${percent(pay)} more.` : next ? ` ${next} at once pay ${percent(holdPays(next))} more.` : '';
+  return (home ? 'The harbourmaster on the dock buys everything.' : `Sail to ${haven} and sell.`) + more;
 }
 
 /** Riddles count in paces of one metre: how far we are from the landmark the riddle starts at, and in which direction. */

@@ -3,6 +3,7 @@ import { reach } from './isles';
 /** Checks on the Reefborn: they are where they should be, keep their manners, lead the way and take presents. */
 import { sound } from '../src/core/audio';
 import { Beasts } from '../src/player/beasts';
+import { Dolphin } from '../src/player/dolphin';
 import { LOOT } from '../src/render/items';
 import type { Ev, PlayerS } from '../src/sim/types';
 import type { Sim } from '../src/sim/sim';
@@ -15,6 +16,7 @@ import { SeaLegs } from '../src/player/sealegs';
 import { toWorld } from '../src/sim/shipmath';
 import { spec } from '../src/sim/types';
 import { clearWay, FOLK, folkHomes } from '../src/world/folk';
+import { Rng } from '../src/core/rng';
 import { ground, islands } from '../src/world/world';
 
 interface Kit { ok: (c: unknown, m: string) => void; test: (n: string, f: () => void) => void; mk: () => { s: Sim; p: PlayerS }; run: (s: Sim, sec: number, f?: () => boolean | void) => Ev[]; }
@@ -36,6 +38,15 @@ export function folkTests({ ok, test, mk, run }: Kit) {
     const i = islands.find((k) => k.type === 'jungle')!; let low = 9; for (let a = 0; a < 6.28; a += 0.5) for (const r of [0.3, 0.6]) { const x = i.x + Math.cos(a) * i.r * r, z = i.z + Math.sin(a) * i.r * r, o = new THREE.Vector3(x, ground(x, z) + 1.6, z), d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize(), k = room(o, d, 3.6, null); low = Math.min(low, o.y + d.y * k - ground(o.x + d.x * k, o.z + d.z * k)); } ok(low > 0.2, `over the ground by ${low.toFixed(2)} m`); });
   test('a storm slides people about, but not down the hatch and not overboard', () => { for (const kind of ['cutter', 'brig'] as const) { const { s } = mk(kind), q = s.mine!, sp = spec(q); let far = 0; for (let n = 0; n < 24; n++) { const L = new SeaLegs(), z = -sp.L * 0.32 + (n / 23) * sp.L * 0.5, b = { x: (n % 2 ? 1 : -1) * 1.9, y: sp.deckY, z, vx: 0, vy: 0, vz: 0, ground: true, water: false } as unknown as Body, x0 = b.x; if (Math.abs(z - sp.hatch.z0) > 90) continue;
       for (let k = 0; k < 900; k++) { q.roll = 0.42 * Math.sin(k * 0.021 + n); q.pitch = 0.3 * Math.sin(k * 0.017 + n * 2); L.update(q, b, 1 / 30, false, 1.6); b.vx = damp(b.vx, L.vx, 13, 1 / 30); b.vz = damp(b.vz, L.vz, 13, 1 / 30); stepBody(b, 1 / 30, sp); far = Math.max(far, Math.abs(b.x - x0)); } ok(b.y > sp.deckY - 0.4, `${kind} ${n}: fell to ${b.y.toFixed(1)} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`); ok(Math.abs(b.x) < sp.B / 2, `${kind} ${n}: still aboard`); } ok(far > 0.5, 'they do slide'); } });
+  test('a dolphin that seeks treasure gets there, whichever way it faced and whatever lies in between', () => {
+    const r = new Rng(71), no = () => {}, all = deeps(), was = sound.play, dice = Math.random; sound.play = no as typeof sound.play; Math.random = () => r.next(); let n = 0; const lost: string[] = [];
+    // places where it used to follow the beach for ever, or push against a rock, and then anywhere near something to find
+    const from: [number, number][] = [[-467, 510], [-684, 105], [-680, 120], [176, -904], [-232, -342], [661, -179], [702, 367], [532, -569], [-345, 388], [331, 315], [-655, -591], [480, -208], [-394, -357], [143, -880], [-164, -815], [-746, 101], [356, 544]]; while (from.length < 320) { const q = r.pick(all), a = r.range(0, 6.28), d = r.range(20, 150), x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (ground(x, z) < -3.2) from.push([x, z]); }
+    for (const [x, z] of from) for (let k = 0; k < (n < 34 ? 2 : 1); k++) {
+      const g = { hud: { toast: no, station: no }, hint: no, mobs: [], ships: [], friends: {}, env: { t: 100 }, input: { mx: 0, my: 0, held: {}, take: () => false }, view: { cam: new THREE.PerspectiveCamera(), shake: 0, parts: { splash: no, add: no } }, player: { b: { x, y: -4, z, vx: 0, vy: 0, vz: 0, ground: false }, yaw: r.range(0, 6.28), pitch: 0, pad: {}, dead: 0, space: 0, carry: 0, swim: true }, salvage: { closest: (x: number, z: number, R: number, can: (q: (typeof all)[0]) => boolean) => all.filter((q) => q.k !== 'hoard' && hyp(q.x - x, q.z - z) < R && can(q)).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z))[0] } };
+      const d = new Dolphin(g as unknown as ConstructorParameters<typeof Dolphin>[0]); d.letGo = no; d.call(true); d.x = x; d.z = z; d.st = 'ride'; d.seek(); const G = d.goal; if (!G) continue; n++; for (let t = 0; t < hyp(G.x - x, G.z - z) / 4 + 25 && d.goal; t += 1 / 30) { g.env.t += 1 / 30; d.update(1 / 30); } if (d.goal || hyp(d.x - G.x, d.z - G.z) > 7) lost.push(`${x.toFixed(0)}, ${z.toFixed(0)}`);
+    } sound.play = was; Math.random = dice; ok(n > 200, `${n} rides`); ok(!lost.length, `${lost.length} of ${n} never arrive: ${lost.slice(0, 5).join('; ')}`);
+  });
   test('the sea monsters can be heard', () => {
     const { s } = mk('cutter'), q = s.mine!, B = new Beasts(), was = sound.play, heard: Record<string, number> = {}; sound.play = ((n: string) => { heard[n] = (heard[n] ?? 0) + 1; }) as typeof sound.play; Object.assign(q, { x: 430, z: -250 }); s.startKraken(q); let wrapped = 0;
     for (let i = 0; i < 30 * 45; i++) { q.water = 0; q.holes = 0; q.sink = 0; s.step(1 / 30); s.events.length = 0; if (s.mobs.some((m) => m.st === 'wrap')) wrapped += 1 / 30; B.step(1 / 30, s.mobs, q.x, q.z, s.env.t); } sound.play = was;
