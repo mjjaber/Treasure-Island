@@ -37,7 +37,7 @@ export class Dolphin {
   /** Close enough to take hold. */
   get near() { const b = this.g.player.b; return this.st === 'play' && this.s > 0.8 && Math.hypot(this.x - b.x, this.y - b.y - 1, this.z - b.z) < 3.5; }
 
-  private danger(x: number, z: number) { return this.g.mobs.some((m) => (m.type === 's' && m.st === 'rush' || m.type === 'm' || m.type === 'k' || m.type === 't') && hyp(m.x - x, m.z - z) < 70); }
+  private danger(x: number, z: number) { return this.g.mobs.some((m) => (m.type === 's' && m.st === 'rush' || m.type === 'm' || m.type === 'w' || m.type === 'k' || m.type === 't') && hyp(m.x - x, m.z - z) < 70); }
   /** Bring one now (also used by the tests). */
   call(close = false) {
     const p = this.g.player, b = p.b, a = p.yaw + (Math.random() < 0.5 ? 1 : -1) * (close ? 0.5 : 0.9 + Math.random() * 0.8); let d = close ? 7 : 34; while (d > 6 && ground(b.x + fx(a) * d, b.z + fz(a) * d) > -3) d -= 3;

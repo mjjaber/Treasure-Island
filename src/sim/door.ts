@@ -31,5 +31,5 @@ const word = (v: unknown, ok: RegExp) => (typeof v === 'string' && ok.test(v) ? 
 /** Where a guest stands and what they are doing there. */
 export function pose(q: PlayerS, a: unknown, ships: { id: number }[]) {
   if (!Array.isArray(a)) return; q.x = place(a[0]); q.y = place(a[1]); q.z = place(a[2]); q.yaw = num(a[3], -99, 99); q.pitch = num(a[4], -9, 9); q.space = ships.some((s) => s.id === a[5]) ? a[5] : 0;
-  q.anim = word(a[6], /^[a-z]{1,8}\d?$/) || 'idle'; q.tool = word(a[7], /^[a-z]{1,8}(\.[a-z]{1,8})?$/); q.hp = num(a[8], -999, 100); q.st = word(a[9], /^(fin|helm|sails|[cj]\d\d?)$/); q.sp = num(a[10], 0, 99); q.dead = !!a[11]; q.fi = Array.isArray(a[12]) ? a[12].slice(0, 10).map((v) => num(v)) : undefined;
+  q.anim = word(a[6], /^[a-z]{1,8}\d?$/) || 'idle'; q.tool = word(a[7], /^[a-z]{1,8}(\.[a-z]{1,8})?$/); q.hp = num(a[8], -999, 100); q.st = word(a[9], /^(fin|helm|sails|[chj]\d\d?)$/); q.sp = num(a[10], 0, 99); q.dead = !!a[11]; q.fi = Array.isArray(a[12]) ? a[12].slice(0, 10).map((v) => num(v)) : undefined;
 }

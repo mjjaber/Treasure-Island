@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import { clamp, damp, TAU, wrapPi } from '../core/math';
 import { crabModel } from './beasts';
 import { critterMat } from './critter';
+import { whaleMat } from './hunt';
 import { G } from './materials';
 import { add, Col, cross, curve, K, loft, mix, mul, P3, path, rgb, Skin, ss, steps, unit } from './skin';
 
@@ -128,7 +129,7 @@ const ARM = /* glsl */ `
 `;
 const armMat = (uniforms: Record<string, { value: unknown }>) => critterMat('octopus', ZERO, { vhead: 'attribute vec4 ani; varying vec4 vK; uniform vec3 uP[4]; uniform vec2 uFace; uniform float uRad,uHurt;', vert: ARM, frag: WET.frag, uniforms });
 /** One material of each sort used here. Drawing something tiny with them early on gets the shaders ready before a fight begins. */
-export const enemyMats = () => [critterMat('shark', ZERO, WET), critterMat('crab', ZERO), armMat({ uP: { value: [0, 1, 2, 3].map((i) => new THREE.Vector3(0, -60 - i * 0.01, 0)) }, uRad: { value: 0.01 }, uHurt: { value: 0 }, uFace: { value: new THREE.Vector2(0, -1) } })];
+export const enemyMats = () => [whaleMat(), critterMat('shark', ZERO, WET), critterMat('crab', ZERO), armMat({ uP: { value: [0, 1, 2, 3].map((i) => new THREE.Vector3(0, -60 - i * 0.01, 0)) }, uRad: { value: 0.01 }, uHurt: { value: 0 }, uFace: { value: new THREE.Vector2(0, -1) } })];
 /** Models to build ahead, so that the first fight does not begin with a stutter. */
 export const enemyModels: (() => unknown)[] = [crabGeo, () => sharkGeo(false), tentGeo, squidGeo, () => sharkGeo(true)];
 export class Tentacle {

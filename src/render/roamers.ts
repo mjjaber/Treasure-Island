@@ -139,7 +139,7 @@ export class Roamers {
   /** the kraken or the giant shark is about: gentle animals keep away */ private alarm = false;
   update(c: Ctx) {
     if (hyp(c.cam.x - this.cx, c.cam.z - this.cz) > 60) { this.visits = []; this.pod = []; this.skip = []; this.blow = null; if (this.jelly) this.jelly.on = false; this.was = false; } this.cx = c.cam.x; this.cz = c.cam.z; // teleported: start afresh
-    this.alarm = c.mobs.some((m) => m.type === 'k' || m.type === 't' || m.type === 'm');
+    this.alarm = c.mobs.some((m) => m.type === 'k' || m.type === 't' || m.type === 'm' || m.type === 'w');
     for (const h of this.herds.values()) h.begin(); this.updateVisits(c); if (this.tier > 0) { this.dolphins(c); this.flyers(c); this.whale(c); } for (const h of this.herds.values()) h.end();
   }
 }
