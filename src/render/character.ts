@@ -1,90 +1,136 @@
 import * as THREE from 'three';
-import { GB } from './geo';
-import { M, makeMat } from './materials';
-import { damp, lerp, TAU } from '../core/math';
-import { itemGeo } from './items';
-type V = [number, number, number];
-export const SKINS = [0xf2c8a0, 0xd9a070, 0xb07848, 0x80502f, 0x5a3824, 0xe8b08c];
-export const COATS = [0x2f7f86, 0xc0503c, 0x6a4a8c, 0xd99a36, 0x3f6a48, 0x34406c, 0xa8456c, 0x7a5a40];
-export const HAIRS = [0x3a2a24, 0x7a4a2c, 0xc8803c, 0xe8d8b0, 0x8a8a90, 0xb0402c];
-export const HATS = [{ name: 'Bare head', cost: 0 }, { name: 'Headscarf', cost: 0 }, { name: 'Wool cap', cost: 120 }, { name: 'Straw brim', cost: 200 }, { name: "Captain's hat", cost: 600 }, { name: 'Lantern helm', cost: 1100 }, { name: 'Crab crown', cost: 1800 }];
-/** [skin, coat, hair, hat, beard, build] */
-export type Look = [number, number, number, number, number, number];
-export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit' | 'cast' | 'reel' | 'show';
-const NB = 11;
-const J = { hip: 0.9, sh: 0.45, shx: 0.255, ua: 0.27, th: 0.43, thx: 0.11, hd: 0.55 };
+import { G, look as quality, M } from './materials';
+import { arm, B, Figure, figureMat, NB } from './rig';
+import { Look, Role, sailor } from './sailor';
+import { drifter, isCaptain } from './drifter';
+import { drift, Pose, Solver, Spring } from './motion';
+import * as V from './moves';
+import * as H from './haunt';
+import { gripOf, itemGeo } from './items';
+import { Swoosh } from './swoosh';
+import { clamp, damp, hyp, lerp, sat, smooth, wrapPi } from '../core/math';
 
-function person(l: Look) {
-  const g = new GB(); g.jit = 0.02; const skin = SKINS[l[0] % SKINS.length], coat = COATS[l[1] % COATS.length], hair = HAIRS[l[2] % HAIRS.length], fat = [1, 1.16, 0.92][l[5] % 3]; const dk = (h: number, k: number) => (((((h >> 16) & 255) * k) | 0) << 16) | ((((h >> 8) & 255) * k) << 8) | (((h & 255) * k) | 0);
-  g.b = 0; g.color(0x4a3c38).ball(0, 0.02, 0, 0.19 * fat, 0.14, 0.15 * fat, 1); g.color(0x8a5c34).cyl([0, 0.06, 0], [0, 0.13, 0], 0.2 * fat, 0.2 * fat, 9); g.color(0xe8c060).box(0, 0.095, -0.2 * fat, 0.09, 0.08, 0.04);
-  g.b = 1; g.color(coat).cyl([0, 0.08, 0], [0, 0.47, 0], 0.2 * fat, 0.235 * Math.sqrt(fat), 9); g.ball(0, 0.46, 0, 0.25 * Math.sqrt(fat), 0.09, 0.17, 1); g.color(0xf3e6c8); g.quad([-0.07, 0.5, -0.175], [0.07, 0.5, -0.175], [0.045, 0.12, -0.215 * fat], [-0.045, 0.12, -0.215 * fat]); g.quad([0.07, 0.5, -0.176], [-0.07, 0.5, -0.176], [-0.045, 0.12, -0.216 * fat], [0.045, 0.12, -0.216 * fat]); g.color(dk(coat, 0.72)).cyl([0, -0.16, 0.02], [0, 0.1, 0], 0.27 * fat, 0.2 * fat, 9, false); g.color(0xe8c060); for (const y of [0.18, 0.28, 0.38]) for (const a of [-1, 1]) g.ball(a * 0.1, y, -0.2 * fat, 0.02, 0.02, 0.02, 0); g.color(0x7a4c30).push(0, 0.28, 0, 0, 0, 0.75).cyl([0, -0.02, 0], [0, 0.04, 0], 0.25 * fat, 0.25 * fat, 9, false).pop(); g.color(skin).cyl([0, 0.46, 0], [0, 0.6, 0], 0.08, 0.075, 7);
-  // head
-  g.b = 2; g.color(skin).ball(0, 0.17, 0, 0.165, 0.185, 0.165, 2); g.ball(0, 0.15, -0.175, 0.035, 0.045, 0.05, 1); for (const a of [-1, 1]) g.ball(a * 0.165, 0.16, 0.01, 0.03, 0.05, 0.035, 0); g.color(0xffffff); for (const a of [-1, 1]) g.ball(a * 0.062, 0.2, -0.143, 0.032, 0.036, 0.022, 1); g.color(0x26222c); for (const a of [-1, 1]) g.ball(a * 0.06, 0.2, -0.162, 0.016, 0.02, 0.012, 0); g.color(hair); for (const a of [-1, 1]) g.push(a * 0.065, 0.25, -0.15, 0, 0, a * 0.2).box(0, 0, 0, 0.07, 0.018, 0.03).pop();
-  const bd = l[4] % 4; if (bd === 1) { g.ball(0, 0.05, -0.1, 0.13, 0.12, 0.09, 1); } else if (bd === 2) { for (const a of [-1, 1]) g.push(a * 0.055, 0.1, -0.165, 0, 0, a * -0.35).box(0, 0, 0, 0.1, 0.03, 0.035, 0.6).pop(); } else if (bd === 3) { g.ball(0, 0.05, -0.1, 0.14, 0.14, 0.1, 1); g.cyl([0, 0, -0.12], [0, -0.22, -0.14], 0.08, 0.01, 6); }
-  const ht = l[3] % HATS.length; if (ht === 0 || ht === 3) g.ball(0, 0.25, 0.035, 0.175, 0.13, 0.165, 1);
-  else if (ht === 4 || ht === 1) g.ball(0, 0.16, 0.1, 0.16, 0.16, 0.1, 1);
-  if (ht === 1) { g.color(0xd8483c).ball(0, 0.265, 0.01, 0.178, 0.11, 0.178, 1); g.cyl([0.05, 0.22, 0.17], [0.1, 0.05, 0.27], 0.04, 0.02, 4); } else if (ht === 2) { g.color(0x3f6a8c).cyl([0, 0.22, 0], [0, 0.4, 0.02], 0.182, 0.13, 9); g.color(0xf3e6c8).cyl([0, 0.21, 0], [0, 0.27, 0], 0.192, 0.19, 9); g.ball(0, 0.43, 0.02, 0.055, 0.055, 0.055, 1); } else if (ht === 3) { g.color(0xe8c878).cyl([0, 0.27, 0], [0, 0.295, 0], 0.36, 0.34, 11); g.cyl([0, 0.29, 0], [0, 0.42, 0], 0.18, 0.13, 9); g.color(0xc0503c).cyl([0, 0.295, 0], [0, 0.335, 0], 0.185, 0.178, 9, false); } else if (ht === 4) { g.color(0x3a3244).cyl([0, 0.26, 0], [0, 0.42, 0], 0.185, 0.17, 9); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + Math.PI / 6 + Math.PI / 3, x = Math.cos(a), z = Math.sin(a); g.push(x * 0.2, 0.35, z * 0.2, -a + Math.PI / 2, -0.25, 0).box(0, 0, 0, 0.44, 0.17, 0.035, 0.7).pop(); } g.color(0xe8c060).push(0, 0.38, -0.24).ball(0, 0, 0, 0.045, 0.05, 0.02, 0).pop(); g.color(0xf2a03c); g.cyl([0.16, 0.38, 0.05], [0.32, 0.62, 0.2], 0.05, 0.01, 4); } else if (ht === 5) { g.color(0xc08a48).cyl([0, 0.24, 0], [0, 0.36, 0], 0.19, 0.16, 9).ball(0, 0.36, 0, 0.16, 0.07, 0.16, 1); g.color(0xffd070, 1).ball(0, 0.34, -0.2, 0.065, 0.065, 0.05, 1); } else if (ht === 6) { g.color(0xe8604a).ball(0, 0.35, 0, 0.2, 0.1, 0.17, 1); for (const a of [-1, 1]) { g.cyl([a * 0.15, 0.37, -0.04], [a * 0.28, 0.5, -0.1], 0.03, 0.03, 4); g.ball(a * 0.29, 0.55, -0.12, 0.08, 0.06, 0.05, 1); for (let i = 0; i < 3; i++) g.cyl([a * 0.16, 0.32, 0.06 * (i - 0.5)], [a * 0.27, 0.22, 0.08 * (i - 0.5)], 0.018, 0.01, 3); } g.color(0x22242c); for (const a of [-1, 1]) g.ball(a * 0.06, 0.46, -0.1, 0.022, 0.03, 0.022, 0); }
-  for (const s of [-1, 1]) { const ub = s < 0 ? 3 : 5; g.b = ub; g.color(coat).ball(0, 0, 0, 0.095, 0.09, 0.095, 1).cyl([0, 0.02, 0], [0, -J.ua, 0], 0.085, 0.075, 7); g.b = ub + 1; g.cyl([0, 0.03, 0], [0, -0.19, 0], 0.075, 0.085, 7); g.color(0xf3e6c8).cyl([0, -0.17, 0], [0, -0.215, 0], 0.092, 0.088, 7); g.color(skin).ball(0, -0.27, -0.005, 0.06, 0.07, 0.065, 1); g.cyl([s * -0.03, -0.25, -0.03], [s * -0.05, -0.29, -0.085], 0.02, 0.018, 4);
-    const tb = s < 0 ? 7 : 9; g.b = tb; g.color(0x5a5060).cyl([0, 0.02, 0], [0, -J.th, 0], 0.105 * Math.sqrt(fat), 0.085, 7); g.b = tb + 1; g.ball(0, 0, 0, 0.085, 0.08, 0.085, 0); g.color(0x5c4030).cyl([0, -0.03, 0], [0, -0.36, 0], 0.105, 0.085, 7); g.color(0x7a5840).cyl([0, 0, 0], [0, -0.07, 0], 0.115, 0.11, 7); g.color(0x4a342a).box(0, -0.415, -0.045, 0.15, 0.09, 0.3, 0.9); }
-  return g.build({ bone: true });
-}
-/** Driftwood sailors with a stolen lantern burning in the ribs. v: 0..2 rank and file, 3 gunner, 4 captain */
-function drifter(v: number) {
-  const g = new GB(); g.jit = 0.1; const wood = [0xa89a84, 0x948a7c, 0xb5a288, 0x8f9488, 0x7f7a86][v % 5], dark = 0x5f564c, glow = v === 4 ? 0xff8a5a : 0x7affb0; const limb = (L: number, r: number) => { g.color(wood).tube([[0, 0.02, 0], [0.02, -L * 0.5, -0.02], [0, -L, 0]], [r, r * 0.72, r * 0.95], 5); g.color(dark).ball(0, 0, 0, r * 1.25, r * 1.2, r * 1.25, 0, 0.2); };
-  g.b = 0; g.color(wood).ball(0, 0, 0, 0.17, 0.1, 0.12, 0, 0.2); g.color(0x6a4438); for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; g.tri([Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.13], [Math.cos(a + 0.9) * 0.17, 0.02, Math.sin(a + 0.9) * 0.13], [Math.cos(a + 0.45) * 0.24, -0.3, Math.sin(a + 0.45) * 0.2]); g.tri([Math.cos(a + 0.9) * 0.17, 0.02, Math.sin(a + 0.9) * 0.13], [Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.13], [Math.cos(a + 0.45) * 0.24, -0.3, Math.sin(a + 0.45) * 0.2]); }
-  g.b = 1; g.color(dark).tube([[0, 0, 0.1], [0, 0.25, 0.13], [0, 0.52, 0.05]], [0.06, 0.05, 0.06], 5); for (let i = 0; i < 4; i++) { const y = 0.14 + i * 0.1, w = 0.2 + Math.sin(i * 0.9 + 0.4) * 0.05; for (const a of [-1, 1]) g.color(wood).tube([[0, y + 0.03, 0.12], [a * w, y, 0.06], [a * w * 0.9, y - 0.03, -0.12], [a * 0.05, y - 0.05, -0.19]], [0.032, 0.03, 0.026, 0.016], 4); } g.color(wood).tube([[-0.27, 0.47, 0], [0, 0.5, 0.03], [0.27, 0.47, 0]], [0.06, 0.07, 0.06], 5); g.color(glow, 1).ball(0, 0.27, -0.02, 0.085, 0.11, 0.085, 1); g.color(0x3a3a3c).cyl([0, 0.37, -0.02], [0, 0.42, -0.02], 0.09, 0.03, 5).cyl([0, 0.13, -0.02], [0, 0.17, -0.02], 0.07, 0.09, 5);
-  g.b = 2; g.color(wood).tube([[0, -0.02, 0], [0, 0.14, 0], [0.02, 0.3, 0.02], [0.06, 0.4, 0.05]], [0.09, 0.17, 0.15, 0.07], 7); g.color(0x2c2826); for (const a of [-1, 1]) g.ball(a * 0.07, 0.2, -0.135, 0.05, 0.055, 0.03, 0); g.color(glow, 1); for (const a of [-1, 1]) g.ball(a * 0.07, 0.2, -0.155, 0.026, 0.03, 0.02, 0); g.color(0x2c2826).push(0, 0.07, -0.15, 0, 0, 0.1).box(0, 0, 0, 0.15, 0.035, 0.03).pop(); g.color(0xe8dcc8); for (let i = 0; i < 4; i++) g.cyl([-0.1 + (i * 0.37) % 0.2, 0.28 + (i % 2) * 0.05, 0.1 - i * 0.05], [-0.13 + (i * 0.4) % 0.26, 0.32 + (i % 2) * 0.05, 0.12 - i * 0.05], 0.04, 0.02, 5);
-  if (v === 1) g.color(0x3f5c5c).ball(0, 0.33, 0.01, 0.18, 0.09, 0.18, 1); if (v === 2 || v === 3) { g.color(0x5c4438).cyl([0, 0.3, 0], [0, 0.33, 0], 0.3, 0.28, 8).cyl([0, 0.32, 0], [0, 0.46, 0], 0.16, 0.12, 8); } if (v === 4) { g.color(0xff7a5c); for (const a of [-1, 1]) { g.tube([[a * 0.08, 0.33, 0], [a * 0.22, 0.5, 0.02], [a * 0.2, 0.72, 0]], [0.045, 0.035, 0.012], 5); g.cyl([a * 0.21, 0.5, 0], [a * 0.38, 0.62, 0.03], 0.03, 0.01, 4); } g.cyl([0, 0.38, 0], [0.02, 0.66, 0.05], 0.045, 0.01, 5); }
-  for (const s of [-1, 1]) { const ub = s < 0 ? 3 : 5; g.b = ub; limb(J.ua, 0.055); g.b = ub + 1; limb(0.24, 0.05); g.color(dark); for (let i = -1; i <= 1; i++) g.cyl([i * 0.025, -0.23, 0], [i * 0.045, -0.35, -0.03], 0.02, 0.008, 4); const tb = s < 0 ? 7 : 9; g.b = tb; limb(J.th, 0.07); g.b = tb + 1; limb(0.38, 0.06); g.color(dark).box(0, -0.42, -0.05, 0.12, 0.08, 0.26, 0.8); }
-  return g.build({ bone: true });
-}
-const cache = new Map<string, THREE.BufferGeometry>();
-const P = () => ({ y: 0, hx: 0, hz: 0, tx: 0, ty: 0, tz: 0, nx: 0, ny: 0, lx: 0, lz: 0, le: 0.15, rx: 0, rz: 0, re: 0.15, llx: 0, lk: 0, rlx: 0, rk: 0, lls: 0.03 });
-type Pose = ReturnType<typeof P>;
-const KEYS = Object.keys(P()) as (keyof Pose)[];
-const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-const mk = (out: THREE.Matrix4, x: number, y: number, z: number, rx: number, ry: number, rz: number) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), one);
+export { COATS, HAIRS, SKINS } from './sailor';
+export type { Look, Role } from './sailor';
+export const HATS = [{ name: 'Bare head', cost: 0 }, { name: 'Headscarf', cost: 0 }, { name: 'Wool cap', cost: 120 }, { name: 'Straw brim', cost: 200 }, { name: "Captain's hat", cost: 600 }, { name: 'Lantern helm', cost: 1100 }, { name: 'Crab crown', cost: 1800 }];
+export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit' | 'cast' | 'reel' | 'show' | 'climb';
+
+type Move = (p: Pose, m: V.Mood, k: Solver) => void;
+/** What a body is doing: the movement, how long it takes to get into it, and for one-off actions when it ends. */
+interface Act { f: Move; in: number; len?: number; }
+const A = (f: Move, into = 0.2, len?: number): Act => ({ f, in: into, len });
+const SAILOR: Record<string, Act> = {
+  idle: A(V.idle, 0.24), air: A(V.air, 0.1), swim: A(V.swim, 0.3), helm: A(V.helm, 0.3), cannon: A(V.cannon, 0.3), dig: A(V.dig, 0.12), bail: A(V.bail, 0.14), dead: A(V.dead, 0.1), dance: A(V.dance, 0.2), wave: A(V.wave, 0.22), play: A(V.play, 0.25), fish: A(V.fish, 0.35), hoist: A(V.hoist, 0.2), climb: A(V.climb, 0.2), eat: A(V.eat, 0.12), cheer: A(V.cheer, 0.14), sit: A(V.sit, 0.45), cast: A(V.cast, 0.12), reel: A(V.reel, 0.25), show: A(V.show, 0.25), getup: A(V.getup, 0.06, V.GETUP),
+  aim: A(V.aim(false, false), 0.16), aim2: A(V.aim(true, false), 0.16), shot: A(V.aim(false, true), 0.07), shot2: A(V.aim(true, true), 0.07), carryS: A(V.carry(0.12), 0.2), carryM: A(V.carry(0.24), 0.2), carryL: A(V.carry(0.34), 0.24),
+  cut0: A(V.cut(0), 0.05, V.CUTS[0].len), cut1: A(V.cut(1), 0.05, V.CUTS[1].len), cut2: A(V.cut(2), 0.06, V.CUTS[2].len),
+};
+const DRIFTER: Record<string, Act> = { idle: A(H.shamble, 0.3), attack: A(H.wind(false), 0.1), attackB: A(H.wind(true), 0.14), slam: A(H.slam, 0.05, H.SLAM_LEN), aim: A(H.level, 0.16), dead: A(V.dead, 0.12) };
+const CARRY: Record<string, string> = { crate: 'carryL', keg: 'carryL', maw: 'carryL', chest0: 'carryL', chest1: 'carryL', chest2: 'carryL', chest3: 'carryL', chest4: 'carryL', relic: 'carryM', relic2: 'carryM', idol: 'carryM', pearl: 'carryM', core: 'carryS', bosscore: 'carryS', bottle: 'carryS', fruit: 'carryS', fish: 'carryS' };
+
+// Bodies are built the first time they are needed and shared by everyone with the same look.
+const near = new Map<string, THREE.BufferGeometry>(), far = new Map<string, THREE.BufferGeometry>();
+const bound = (g: THREE.BufferGeometry) => { g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2); return g; };
+const body = (map: Map<string, THREE.BufferGeometry>, key: string, make: () => THREE.BufferGeometry) => { let g = map.get(key); if (!g) map.set(key, (g = bound(make()))); return g; };
+const EMPTY = bound(new THREE.BufferGeometry());
+let born = 0;
+const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), MX = new THREE.Matrix4(), MY = new THREE.Matrix4();
 
 export class Character {
-  root = new THREE.Group(); mesh: THREE.Mesh; private B: THREE.Matrix4[] = Array.from({ length: NB }, () => new THREE.Matrix4()); private cur = P(); private tgt = P(); private L = new THREE.Matrix4(); private phase = Math.random() * 6; held: THREE.Mesh | null = null; private heldK = ''; private atk = 0; private glowT = 0; readonly uTint = { value: new THREE.Color(1, 1, 1) };
-  constructor(look: Look | number, scale = 1) {
-    const key = typeof look === 'number' ? 'd' + look : look.join(); let g = cache.get(key); if (!g) { g = typeof look === 'number' ? drifter(look) : person(look); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); cache.set(key, g); }
-    this.mesh = new THREE.Mesh(g, makeMat('rig', { bones: NB, defs: { TINT: '1' }, uniforms: { uB: { value: this.B }, uTint: this.uTint } })); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale);
+  root = new THREE.Group(); mesh: THREE.Mesh; held: THREE.Mesh | null = null; readonly uTint = { value: new THREE.Color(1, 1, 1) };
+  private fig: Figure; private key: string; private ghoul: boolean; private boss: boolean; private bones: THREE.Matrix4[]; private k: Solver; private heldK = ''; private trader: boolean; private sway = 1;
+  // pose: where we are, where we came from, where the action wants us
+  private cur = new Pose(); private from = new Pose(); private tgt = new Pose(); private act = ''; private t = 0; private mixT = 1; private mood: V.Mood; private one = ''; private oneT = 0; private combo = 0; private comboT = 9; private hurtT = 0; private lastA = ''; private deadT = 0;
+  // movement
+  private px = NaN; private py = 0; private pz = 0; private yaw = 0; private lv = 0; private lx = NaN; private lz = 0; private lyaw = 0; private stray = 0; private fresh = true;
+  // loose parts, face, blade
+  private tail = [new Spring(70, 7), new Spring(70, 7)]; private plume = new Spring(90, 7, 0.8); private chin = new Spring(110, 8, 0.7); private belt = new Spring(60, 3.2, 0.9); private hp = new THREE.Vector3(); private hv = new THREE.Vector3(); private cp = new THREE.Vector3(); private cv = new THREE.Vector3(); private blinkT = 1; private attend = 0; private trail: Swoosh | null = null;
+  /** Direction the body travels, for callers that know it better than we can guess: position and heading on whatever it stands on. */
+  via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
+
+  constructor(look: Look | number, scale = 1, role: Role = '') {
+    this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.fig = typeof look === 'number' ? drifter(look) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
+    this.mesh = new THREE.Mesh(EMPTY, figureMat(this.bones, this.uTint)); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale);
+    const s = (++born * 0.618034) % 1; this.mood = { t: 0, T: s * 50, dt: 0, seed: s * 9 + 1, v: 0, dx: 0, dz: -1, ph: s, turn: 0, acc: 0, vy: 0, look: 0, wheel: 0, deep: 0, held: '', habit: Math.floor(s * 97), land: 0 };
   }
-  hold(kind: string) { if (kind === this.heldK) return; this.heldK = kind; if (this.held) { this.root.remove(this.held); this.held = null; } const g = kind ? itemGeo(kind) : null; if (g) { this.held = new THREE.Mesh(g, M.base); this.held.matrixAutoUpdate = false; this.root.add(this.held); } }
-  swing() { this.atk = 1; }
-  hurt() { this.glowT = 1; }
-  /** speed: metres per second over ground; look: head pitch */
+  /** Fix the personal quirks (way of standing, rhythm of blinking). */
+  seed(n: number) { const s = (n * 0.618034) % 1; Object.assign(this.mood, { seed: s * 9 + 1, habit: n, T: s * 50, ph: s }); }
+
+  hold(kind: string) {
+    if (kind === this.heldK) return; this.heldK = kind; if (this.held) { this.root.remove(this.held); this.held = null; } const g = kind ? itemGeo(kind) : null;
+    if (g) { this.held = new THREE.Mesh(g, M.base); this.held.matrixAutoUpdate = false; this.held.castShadow = true; this.root.add(this.held); } this.sway = 0;
+  }
+  /** Cut with whatever is in the hand. Cuts that follow each other quickly alternate. */
+  swing() {
+    if (this.ghoul) { this.one = 'slam'; this.oneT = 0; return; } if (this.comboT > 1.1) this.combo = 0; this.one = 'cut' + (this.combo++ % 3); this.oneT = 0; this.comboT = 0; if (this.act.startsWith('cut')) this.act = '';
+  }
+  hurt() { this.hurtT = 1; }
+
+  /** speed: metres per second over ground; look: head pitch; wheel: helm -1..1, or seconds left to load at a gun */
   update(dt: number, a: Anim, speed: number, look = 0, wheel = 0) {
-    const p = this.tgt; Object.assign(p, BASE); this.phase += dt * (a === 'swim' ? 4 : 3.2 + speed * 1.75); const t = this.phase, s = Math.sin(t), c = Math.cos(t), w = Math.min(1, speed / 3), slow = Math.sin(t * 0.55);
-    p.nx = -look * 0.6; p.tx = -look * 0.15; p.lz = 0.14; p.rz = 0.14;
-    if (a === 'walk' || ((a === 'carry' || a === 'aim' || a === 'attack' || a === 'eat' || a === 'play') && speed > 0.4)) { p.llx = s * 0.75 * w; p.rlx = -s * 0.75 * w; p.lk = -Math.max(0, -c) * 1.1 * w; p.rk = -Math.max(0, c) * 1.1 * w; p.lx = -s * 0.65 * w; p.rx = s * 0.65 * w; p.le = 0.35 + 0.3 * w; p.re = 0.35 + 0.3 * w; p.y = Math.abs(c) * 0.05 * w; p.tx -= 0.08 * w; p.ty = s * 0.12 * w; }
-    else { p.y = slow * 0.008; p.lz = p.rz = 0.14 + slow * 0.02; p.lls = 0.07; }
-    if (a === 'air') { p.llx = 0.7; p.lk = -0.9; p.rlx = 0.1; p.rk = -0.5; p.lx = p.rx = 0.5; p.lz = p.rz = 0.9; }
-    if (a === 'swim') { p.hx = -1.15 + Math.min(0.5, speed * -0.05); p.llx = s * 0.5; p.rlx = -s * 0.5; p.lk = -0.3; p.rk = -0.3; p.lx = 2.2 + Math.sin(t * 0.5) * 0.9; p.rx = 2.2 + Math.sin(t * 0.5) * 0.9; p.lz = p.rz = 0.5 + Math.cos(t * 0.5) * 0.5; p.nx = 0.9; p.le = p.re = 0.3; }
-    if (a === 'helm') { p.lx = 1.25 + wheel * 0.35; p.rx = 1.25 - wheel * 0.35; p.lz = -0.1; p.rz = -0.1; p.le = p.re = 0.35; p.tz = wheel * 0.12; }
-    if (a === 'cannon') { p.lx = p.rx = 1; p.le = p.re = 0.5; p.tx = -0.35; p.llx = 0.3; p.rlx = -0.3; }
-    if (a === 'hoist') { p.lx = 1.9 + s * 0.6; p.rx = 1.9 - s * 0.6; p.le = p.re = 0.6; p.tx = 0.1 + s * 0.06; }
-    if (a === 'carry') { p.lx = p.rx = 1.05; p.lz = p.rz = -0.05; p.le = p.re = 0.55; p.tx = 0.12; }
-    if (a === 'dig') { const k = Math.sin(t * 1.1); p.tx = -0.55 + k * 0.3; p.lx = 1 + k * 0.5; p.rx = 0.8 + k * 0.6; p.llx = 0.35; p.lk = -0.4; p.rlx = -0.25; p.le = p.re = 0.4; }
-    if (a === 'aim' || a === 'fish' || a === 'cast' || a === 'reel' || a === 'show') { p.rx = 1.45 + look * 0.8; p.re = 0.12; p.rz = 0; p.ty = 0.12; } if (a === 'eat') { p.rx = 1.1; p.re = 1.7; p.rz = -0.3; }
-    if (a === 'attack') { p.rx = 0.8; p.re = 0.9; p.lx = 0.4; } if (a === 'wave') { p.rx = 2.7; p.rz = 0.35 + Math.sin(t * 2.6) * 0.35; p.re = 0.25; } if (a === 'cheer') { p.lx = p.rx = 2.8; p.lz = p.rz = 0.25 + s * 0.15; p.y = Math.abs(s) * 0.16; }
-    if (a === 'dance') { const b = t * 1.5; p.y = Math.abs(Math.sin(b)) * 0.1; p.hz = Math.sin(b) * 0.1; p.ty = Math.sin(b * 0.5) * 0.5; p.llx = Math.max(0, Math.sin(b)) * 1; p.lk = -p.llx * 1.1; p.rlx = Math.max(0, -Math.sin(b)) * 1; p.rk = -p.rlx * 1.1; p.lx = 0.5 + Math.sin(b) * 0.4; p.rx = 0.5 - Math.sin(b) * 0.4; p.lz = p.rz = 0.9; p.le = p.re = 1.1; }
-    if (a === 'play') { const k = Math.sin(t * 1.3); p.lx = p.rx = 0.75; p.le = p.re = 1.05; p.lz = -0.1 + k * 0.22; p.rz = -0.1 + k * 0.22; p.tz = k * 0.06; p.nx = 0.1; } if (a === 'sit') { p.y = -0.42; p.llx = p.rlx = 1.5; p.lk = p.rk = -1.5; p.lx = p.rx = 0.5; p.le = p.re = 0.6; }
-    if (a === 'dead') { p.hx = 1.5; p.y = -0.78; p.lz = p.rz = 1.1; p.llx = 0.1; p.rlx = -0.1; p.nx = 0; p.tx = 0; }
-    if (this.atk > 0) { this.atk = Math.max(0, this.atk - dt * 2.9); const k = 1 - this.atk, sw = k < 0.28 ? k / 0.28 : 1 - (k - 0.28) / 0.72; p.rx = k < 0.28 ? 2.5 * sw + 0.5 : lerp(0.3, 2.6, Math.pow(sw, 2.5)); p.re = 0.35; p.rz = k < 0.28 ? 0.5 : -0.35; p.ty = k < 0.28 ? -0.5 : 0.55; }
-    const C = this.cur, k = this.atk > 0 ? 26 : 13; for (const n of KEYS) C[n] = damp(C[n], p[n], k, dt);
-    if (this.glowT > 0) { this.glowT = Math.max(0, this.glowT - dt * 5); this.uTint.value.setRGB(1 + this.glowT * 2.5, 1 + this.glowT * 0.4, 1 + this.glowT * 0.4); }
-    this.solve();
+    dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = this.heldK;
+    // which action?
+    if (a === 'attack' && this.lastA !== 'attack' && !this.ghoul && !this.one.startsWith('cut') && this.comboT > 0.3) this.swing(); // others are only told "attack"
+    if (this.lastA === 'dead' && a !== 'dead' && this.deadT > 0.9 && !this.ghoul) { this.one = 'getup'; this.oneT = 0; } this.deadT = a === 'dead' ? this.deadT + dt : 0; if (a === 'dead') this.one = ''; if (this.one === 'getup' && speed > 0.6) this.one = ''; this.lastA = a;
+    const set = this.ghoul ? DRIFTER : SAILOR; let n: string = a; const hk = this.heldK, two = hk === 'scatter';
+    if (this.ghoul) n = a === 'attack' ? (this.boss ? 'attackB' : 'attack') : a === 'aim' || a === 'dead' ? a : 'idle';
+    else if (a === 'walk' || a === 'attack' || a === 'idle') n = 'idle'; else if (a === 'carry') n = CARRY[hk] ?? 'carryM'; else if (a === 'dig' && hk === 'bucket') n = 'bail'; else if (a === 'aim') n = hk === 'pistol' ? 'shot' : two ? 'shot2' : 'aim'; if (!set[n]) n = 'idle';
+    if (this.one) { this.oneT += dt; const o = set[this.one]; if (!o || this.oneT > o.len! || (a === 'swim' && this.one.startsWith('cut'))) this.one = ''; else n = this.one; }
+    if (n !== this.act) { this.from.copy(this.cur); this.act = n; this.t = this.one === n ? this.oneT - dt : 0; this.mixT = this.fresh ? 1 : 0; }
+    this.t += dt; m.t = this.t; const act = set[n], p = this.tgt.clear(); act.f(p, m, this.k); this.hurtT = Math.max(0, this.hurtT - dt * 4); m.land = Math.max(0, m.land - dt * 4.2); V.absorb(p, { ...m, land: Math.sin(Math.min(1, m.land) * Math.PI * 0.5) * m.land }, this.hurtT * this.hurtT);
+    this.k.torso(p); this.k.toBody(p, -1); this.k.toBody(p, 1); this.face(p, dt, n);
+    // glide from the pose we had when the action began into the new one, which keeps moving meanwhile
+    if (this.mixT < 1) { this.mixT = Math.min(1, this.mixT + dt / act.in); const e = this.mixT; this.cur.copy(this.from).mix(p, e * e * (3 - 2 * e)); } else this.cur.copy(p);
+    this.k.solve(this.cur); this.dangle(dt); this.k.finish(this.cur); this.carry(dt, n); this.fresh = false;
+    const q = this.hurtT; this.uTint.value.setRGB(1 + q * 1.6, 1 + q * 0.25, 1 + q * 0.2);
   }
-  private solve() {
-    const C = this.cur, B = this.B, L = this.L; mk(B[0], 0, J.hip + C.y, 0, C.hx, 0, C.hz); B[1].multiplyMatrices(B[0], mk(L, 0, 0, 0, C.tx, C.ty, C.tz)); B[2].multiplyMatrices(B[1], mk(L, 0, J.hd, 0, C.nx, C.ny, 0));
-    B[3].multiplyMatrices(B[1], mk(L, -J.shx, J.sh, 0, C.lx, 0, -C.lz)); B[4].multiplyMatrices(B[3], mk(L, 0, -J.ua, 0, C.le, 0, 0)); B[5].multiplyMatrices(B[1], mk(L, J.shx, J.sh, 0, C.rx, 0, C.rz)); B[6].multiplyMatrices(B[5], mk(L, 0, -J.ua, 0, C.re, 0, 0));
-    B[7].multiplyMatrices(B[0], mk(L, -J.thx, 0, 0, C.llx, 0, -C.lls)); B[8].multiplyMatrices(B[7], mk(L, 0, -J.th, 0, C.lk, 0, 0)); B[9].multiplyMatrices(B[0], mk(L, J.thx, 0, 0, C.rlx, 0, C.lls)); B[10].multiplyMatrices(B[9], mk(L, 0, -J.th, 0, C.rk, 0, 0));
-    if (this.held) { const k = this.heldK, fwd = k === 'pistol' || k === 'scatter' || k === 'spyglass' || k === 'rod'; if (BOTH.has(k)) this.held.matrix.multiplyMatrices(B[1], mk(L, 0, 0.18, -0.5, 0, 0, 0)); else this.held.matrix.multiplyMatrices(B[6], mk(L, 0, -0.27, -0.02, fwd ? -Math.PI / 2 : k === 'shovel' ? -2.3 : -0.35, 0, 0)); this.held.matrixWorldNeedsUpdate = true; }
+
+  /** Near or far model. The far one is also all that the lowest quality level draws. */
+  private detail() {
+    const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.root.scale.x, lim = this.mesh.userData.near ? 21 : 18, n = quality.hi && d < lim; if (n === this.mesh.userData.near) return; this.mesh.userData.near = n;
+    this.mesh.geometry = n ? body(near, this.key, this.fig.near) : body(far, this.key, this.fig.far);
   }
-  dispose() { (this.mesh.material as THREE.Material).dispose(); this.root.removeFromParent(); }
+
+  /** Speed, direction, turning and falling, worked out from where the body was last time. */
+  private motion(dt: number, a: string, speed: number) {
+    const m = this.mood, r = this.root.position, h = Math.max(dt, 0.001), own = !Number.isNaN(this.lx), x = own ? this.lx : r.x, z = own ? this.lz : r.z, yaw = own ? this.lyaw : this.root.rotation.y; if (Number.isNaN(this.px)) { this.px = x; this.py = r.y; this.pz = z; this.yaw = yaw; }
+    let dx = x - this.px, dz = z - this.pz; const d = hyp(dx, dz), vy = (r.y - this.py) / h, turn = wrapPi(yaw - this.yaw) / h; this.px = x; this.py = r.y; this.pz = z; this.yaw = yaw;
+    const v = damp(m.v, speed, speed > m.v ? 12 : 10, dt); m.acc = damp(m.acc, clamp((v - m.v) / h, -14, 14), 10, dt); m.v = v < 0.02 ? 0 : v; m.turn = damp(m.turn, clamp(turn, -7, 7), 9, dt);
+    // the way we travel, seen from the body; if the numbers do not add up (a moving deck, a jump cut) assume ahead
+    let bx = 0, bz = -1; if (speed > 0.4 && d / h > speed * 0.5 && d / h < speed * 1.8) { const c = Math.cos(yaw), s = Math.sin(yaw); dx /= d; dz /= d; bx = dx * c - dz * s; bz = dx * s + dz * c; } m.dx = damp(m.dx, bx, 10, dt); m.dz = damp(m.dz, bz, 10, dt); const l = hyp(m.dx, m.dz); if (l > 0.3) { m.dx /= l; m.dz /= l; }
+    const step = Math.abs(m.turn) > 0.5 ? Math.min(1.1, Math.abs(m.turn) * 0.3) : 0, go = Math.max(m.v, step); if (go > 0.1) m.ph = (m.ph + dt * (this.ghoul ? 0.62 + 0.24 * go : V.cadence(go))) % 1;
+    if (a === 'air') m.vy = Math.abs(vy) < 30 ? damp(m.vy, vy, 18, dt) : m.vy; else { if (this.act === 'air') m.land = sat(-m.vy / 9) * 0.9 + 0.12; m.vy = 0; } m.deep = a === 'swim' ? damp(m.deep, Math.max(0, -r.y), 4, dt) : 0;
+  }
+
+  /** Blinking, glances, and for traders a look at whoever comes by. */
+  private face(p: Pose, dt: number, n: string) {
+    const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
+    if (!this.trader && !this.ghoul) return; const c = G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
+    const w = this.attend, y = clamp(yaw, -1.05, 1.05), pit = clamp(Math.atan2(c.y - r.y - 1.58 * this.root.scale.x, d), -0.5, 0.5); b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
+  }
+
+  /** Coat tails, hair, beard and whatever swings from the belt. */
+  private dangle(dt: number) {
+    const m = this.mood, J = this.k.J, j = this.fig.j, b = this.cur.b, h = Math.max(dt, 0.008), t = m.T, wind = G.uWind.value, w0 = 0.05 + 0.05 * Math.min(2, wind.y), flat = Math.abs(b.hx) > 0.7, acc = (o: THREE.Vector3, v: THREE.Vector3, id: number): [number, number, number] => { P0.setFromMatrixPosition(J[id]); const nx = (P0.x - o.x) / h, ny = (P0.y - o.y) / h, nz = (P0.z - o.z) / h, ax = (nx - v.x) / h, ay = (ny - v.y) / h, az = (nz - v.z) / h; o.copy(P0); v.set(nx, ny, nz); return this.fresh ? [0, 0, 0] : [clamp(ax, -25, 25), clamp(ay, -25, 25), clamp(az, -25, 25)]; };
+    const hA = acc(this.hp, this.hv, B.hips), cA = acc(this.cp, this.cv, B.head), fwd = m.v * -m.dz, side = m.v * m.dx, drag = clamp(fwd * 0.085, -0.3, 0.6), gust = Math.sin(t * 2.3 + m.seed) * 0.6 + Math.sin(t * 3.7 + m.seed * 2) * 0.4;
+    const reach = (F: { z: number; y: number }) => Math.atan2(F.z - b.z, Math.max(0.2, j.hips[1] + b.y - F.y)); // how far a leg is behind us
+    for (const i of [0, 1]) { const F = i ? this.cur.FR : this.cur.FL, s = i ? 1 : -1, back = Math.max(0, reach(F)) * 0.55, lift = Math.max(0, this.k.J[i ? B.thighR : B.thighL].elements[6]), tx = flat ? -0.1 + 0.16 * Math.sin(t * 2.1 + i) : b.y < -0.5 ? -1.25 : -drag - back - 0.05 - b.hx * 0.7 + hA[2] * 0.02 + lift * 0.5 + w0 * gust * 0.5 - Math.max(0, hA[1]) * 0.012, tz = flat ? 0 : side * -0.04 * 1 + s * (0.03 + lift * 0.14 + Math.abs(m.turn) * 0.03) - b.hz * 0.6 - hA[0] * 0.02 + w0 * 0.5 * Math.sin(t * 1.9 + i); this.tail[i].step(dt, clamp(tx, -1.3, 0.25), clamp(tz, -0.5, 0.5)); const S = this.tail[i]; this.k.loose(i ? B.tailR : B.tailL, B.hips, [s * j.tail[0], j.tail[1], j.tail[2]], j.hips, S.x, S.z); }
+    const up = this.fig.plumeUp ? -1 : 1; this.plume.step(dt, clamp(up * (-drag * 0.55 + cA[2] * 0.022 + w0 * gust) - (up > 0 && !flat ? (b.hx + b.bx + b.nx) * 0.8 : 0), -0.9, 0.9), clamp(up * (-cA[0] * 0.022 - m.turn * 0.05) + w0 * Math.sin(t * 2.9), -0.6, 0.6)); this.k.loose(B.plume, B.head, j.plume, j.head, this.plume.x, this.plume.z);
+    const chest = this.fig.beardOn !== 'jaw'; this.chin.step(dt, clamp(-drag * 0.5 + cA[2] * 0.02 + w0 * gust * 0.7 - (chest ? b.hx + b.bx : b.hx + b.bx + b.nx) * 0.7 * (flat ? 0 : 1), -0.1, 0.7), clamp(-cA[0] * 0.02 + w0 * Math.sin(t * 2.2 + 1), -0.5, 0.5)); if (chest) this.k.loose(B.beard, B.chest, j.beard, j.chest, this.chin.x, this.chin.z); else this.k.loose(B.beard, B.jaw, j.beard, j.jaw, this.chin.x, this.chin.z);
+    const on = this.fig.swingOn === 'chest'; this.belt.step(dt, flat ? 0 : clamp(-drag * 0.5 + hA[2] * 0.03 - (on ? b.hx + b.bx : b.hx), -0.9, 0.9), flat ? 0 : clamp(-hA[0] * 0.03 - (on ? b.hz + b.bz : b.hz), -0.7, 0.7)); this.k.loose(B.swing, on ? B.chest : B.hips, j.swing, on ? j.chest : j.hips, this.belt.x, this.belt.z);
+  }
+
+  /** Put the thing we hold into the hand, or between both of them. */
+  private carry(dt: number, n: string) {
+    const o = this.held, J = this.k.J; if (o) {
+      const g = gripOf(this.heldK), r = arm(1); this.sway = Math.min(1, this.sway + dt * 7); const pop = 0.6 + 0.4 * this.sway * (2 - this.sway);
+      if (g.two) { // centre between the palms, upright like the chest
+        for (const s of [-1, 1] as const) { (s < 0 ? P1 : P2).set(-s * 0.02, -0.075, 0).applyMatrix4(J[arm(s).h]); } P0.copy(P1).add(P2).multiplyScalar(0.5); Q.setFromRotationMatrix(J[B.chest]); const w = P1.distanceTo(P2); MX.compose(P0, Q, ONE); const sx = g.stretch ? clamp(w / g.stretch, 0.7, 1.6) : 1; o.matrix.multiplyMatrices(MX, MY.makeTranslation(0, g.y, g.z)); o.matrix.scale(P1.set(pop * sx, pop, pop));
+      } else { MX.makeTranslation(-0.024, -0.08, -0.004); o.matrix.multiplyMatrices(J[r.h], MX); if (g.rx) o.matrix.multiply(MY.makeRotationX(g.rx)); o.matrix.multiply(MY.makeTranslation(0, g.y, g.z)); o.matrix.scale(P1.set(pop, pop, pop)); }
+      o.matrixWorldNeedsUpdate = true; o.visible = n !== 'swim' || !!g.two;
+      if (g.blade) { const c = n.startsWith('cut') ? V.CUTS[+n[3] % 3] : null, on = c ? this.t > c.from * 0.8 && this.t < c.to : n === 'slam' && this.t > 0.03 && this.t < 0.2; if (on && !this.trail) { this.trail = new Swoosh(this.ghoul ? (this.boss ? [1, 0.5, 0.25] : [0.35, 0.9, 0.6]) : [0.75, 0.88, 1]); this.root.add(this.trail.mesh); } if (on) { P1.set(0, 0.03, -g.blade * 0.48).applyMatrix4(o.matrix); P2.set(0, 0.13, -g.blade * 0.97).applyMatrix4(o.matrix); this.trail!.update(dt, P1, P2); return; } }
+    } this.trail?.update(dt, null);
+  }
+  /** Where the tip of the held thing is, in the world (for smoke, lines and sparks). */
+  tip(out: THREE.Vector3) { const g = gripOf(this.heldK); this.root.updateWorldMatrix(true, false); return this.held ? out.set(0, 0, -(g.blade ?? g.tip ?? 0.3)).applyMatrix4(this.held.matrix).applyMatrix4(this.root.matrixWorld) : out.setFromMatrixPosition(this.k.J[B.handR]).applyMatrix4(this.root.matrixWorld); }
+  dispose() { (this.mesh.material as THREE.Material).dispose(); this.trail?.dispose(); this.root.removeFromParent(); }
 }
-const BASE = P();
-const BOTH = new Set(['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'core', 'bosscore', 'relic', 'relic2', 'crate', 'keg', 'pearl', 'maw', 'squeezebox', 'bottle', 'idol']);
-export type { V };

@@ -52,7 +52,7 @@ export class Game implements Scene3 {
   get online() { return this.net.role !== 'solo'; }
   constructor(public view: View, public input: Input, public hud: Hud) {
     this.net = new Net({ open: (l) => this.linkOpen(l), msg: (l, m) => this.linkMsg(l, m), close: (l, w) => this.linkClose(l, w), status: (s) => this.status(s), voice: (id, s) => { let a = this.audio.get(id); if (!s) { a?.remove(); this.audio.delete(id); return; } if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.append(a); this.audio.set(id, a); } a.srcObject = s; void a.play().catch(() => {}); } });
-    this.player = new Player(this); this.hands = new Hands(view.cam); this.menus = new Menus(this);
+    this.player = new Player(this); this.hands = new Hands(view.cam); this.hands.watch = () => { const p = this.player; return { swim: p.swim, under: view.under, ground: p.b.ground, vy: p.b.vy, speed: p.speed, zoom: p.zoom, line: !p.fish ? '' : p.fish.st === 'bite' ? 'bite' : 'wait' }; }; this.menus = new Menus(this);
     hud.onTool = (t) => this.player.setTool(t); hud.onBtn = (b) => { if (b[0] === '+' || b[0] === '-') this.player.button(b.slice(1), b[0] === '+'); else if (b === 'bm') this.menus.pause(); else if (b === 'bc') this.menus.crew(); else if (b === 'bp') this.menus.chart(); else if (b === 'obj') this.menus.voyage(); else if (b === 'bs') this.sayMenu(); };
     input.onKey = (c) => this.key(c); document.addEventListener('visibilitychange', () => this.vis());
   }
