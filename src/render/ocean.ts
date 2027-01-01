@@ -64,6 +64,8 @@ void main(){
   private geo(front: number, rows: number) {
     const ang: number[] = [], half = 1.22; for (let i = 0; i <= front; i++) ang.push(-half + (i / front) * half * 2); const bk = 15; for (let i = 1; i < bk; i++) ang.push(half + (i / bk) * (Math.PI * 2 - half * 2)); ang.push(Math.PI * 2 - half);
     const rad = [0.01]; let r = 0.9; for (let i = 1; i < rows; i++) { rad.push(r); r *= 1 + 0.045 + 0.085 * Math.min(1, i / rows * 1.3); } const k = 2600 / rad[rows - 1]; for (let i = 1; i < rows; i++) rad[i] *= Math.pow(k, Math.pow(i / (rows - 1), 2));
+    rad.splice(1, 0, 0.14, 0.36); // short triangles by the camera: long ones crack when the near plane cuts them
+    rows = rad.length;
     const p: number[] = [], ix: number[] = [], W = ang.length; for (const q of rad) for (const a of ang) p.push(-Math.sin(a) * q, 0, -Math.cos(a) * q);
     for (let j = 0; j < rows - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; if (j > 0) ix.push(a, a + 1, a + W + 1); ix.push(a, a + W + 1, a + W); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;

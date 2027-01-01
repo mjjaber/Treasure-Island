@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "node tests/run.mjs",
-    "test:sim": "node tests/run.mjs sim"
+    "test:sim": "node tests/run.mjs sim",
+    "bench": "npm run build && node tests/bench.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.2",
