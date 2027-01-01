@@ -11,8 +11,8 @@ import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
 import { Swoosh } from './swoosh';
 import { assemble, Recipe } from './people/assemble';
-import { ready, unwant, want } from './people/pages';
-import { drowned, dye, Ember, SLOT, newSkin, personMat } from './people/skin';
+import { part as baked, ready, unwant, want } from './people/pages';
+import { drowned, dye, Ember, ink, SLOT, newSkin, personMat } from './people/skin';
 import { PIECE } from './people/wreck';
 import { personJoints, recipe } from './people/wardrobe';
 import { standIn } from './people/standin';
@@ -47,7 +47,10 @@ export const buildAtOnce = (on: boolean) => { workshop.eager = on; };
 /** Baked people, by level of detail. */
 const PEOPLE = [0, 1, 2].map(() => new Map<string, THREE.BufferGeometry>());
 const EMPTY = bound(new THREE.BufferGeometry());
-const SAILOR_SET = ['sailor'];
+/** The sets of baked parts a sailor is put together from. */
+const SAILOR_SET = ['sailor', 'heads'];
+/** Where on the pages a picture for the skin lies. */
+const sheet = (n: string) => { const p = baked(n); if (!p) return null; const U = p.d.uv; let a = 1, b = 1, c = 0, d = 0; for (let i = 0; i < U.length; i += 2) { a = Math.min(a, U[i]); c = Math.max(c, U[i]); b = Math.min(b, U[i + 1]); d = Math.max(d, U[i + 1]); } return { page: p.page, uv: [a, b, c, d] }; };
 let born = 0;
 const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), MX = new THREE.Matrix4(), MY = new THREE.Matrix4();
 
@@ -64,7 +67,7 @@ export class Character {
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
-  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => this.dress(); /** the lantern in a drifter */ ember: Ember | undefined; private glow0 = new THREE.Color();
+  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; /** the face, gliding after what it should show */ private mien = { smile: 0, worry: 0, strain: 0, puff: 0, crook: 0, brows: 0, squint: 0, wow: 0 }; private wowT = 0; private gazeT = 1; private gaze = [0, 0]; private readonly arrive = () => { const n = (this.rec!.sets ?? SAILOR_SET).filter((s) => !ready(s)); if (n.length) for (const s of n) want(s, this.arrive); /* all at once: each is a second of waiting */ else this.dress(); }; /** the lantern in a drifter */ ember: Ember | undefined; private glow0 = new THREE.Color();
 
   /** `who`: somebody from people/folk.ts; `shift` turns the colours of their clothes. */
   constructor(look: Look | number, scale = 1, role: Role = '', who = '', shift?: number) {
@@ -74,9 +77,11 @@ export class Character {
   }
   /** The baked parts have arrived: put them on. */
   private asked = false;
-  private dress() { if (this.baked || !this.rec || !(this.rec.sets ?? SAILOR_SET).every(ready)) return; this.baked = true; this.lod = -1; (this.mesh.material as THREE.Material).dispose(); this.mesh.material = personMat(this.bones, this.uTint, this.face3, this.ember && drowned(this.ember)); this.mesh.geometry = EMPTY; this.detail(); }
+  private dress() { if (this.baked || !this.rec || !(this.rec.sets ?? SAILOR_SET).every(ready)) return; this.baked = true; this.lod = -1; (this.mesh.material as THREE.Material).dispose(); this.mesh.material = personMat(this.bones, this.uTint, this.face3, this.ember && drowned(this.ember)); ink(this.face3, this.rec.ink ?? [], sheet); this.mesh.geometry = EMPTY; this.detail(); }
   /** Move the mouth for a while, as if talking. */
   say(seconds: number) { this.sayT = Math.max(this.sayT, seconds); }
+  /** Brows up, eyes wide, mouth open: something big has just happened. */
+  startle() { if (this.wowT < 0.3) this.wowT = 1.1; }
   /** Fix the personal quirks (way of standing, rhythm of blinking). */
   seed(n: number) { const s = (n * 0.618034) % 1; Object.assign(this.mood, { seed: s * 9 + 1, habit: n, T: s * 50, ph: s }); }
 
@@ -108,7 +113,7 @@ export class Character {
     if (this.mixT === 0) this.mixIn = Math.max(act.in, this.way(p) / (this.one.startsWith('cut') ? 14 : 8)); // a long way takes longer
     if (this.mixT < 1) { this.mixT = Math.min(1, this.mixT + dt / this.mixIn); const e = this.mixT * this.mixT * (3 - 2 * this.mixT); this.cur.copy(this.from).mix(p, e); this.cur.arc(this.from.L, p.L, -1, e); this.cur.arc(this.from.R, p.R, 1, e); } else this.cur.copy(p);
     this.k.dt = this.fresh ? 9 : dt; this.k.solve(this.cur); this.dangle(dt); this.k.finish(this.cur); this.carry(dt, n); this.fresh = false;
-    if (this.rec) this.face3.uFace.value.set(clamp(this.rec.mood + this.cur.b.sm, -0.8, 1.15), clamp(this.cur.b.wo, -1, 1), this.cur.b.lid, 0);
+    if (this.rec) { const e = this.mien; this.face3.uFace.value.set(clamp(this.rec.mood + this.cur.b.sm + e.smile, -0.9, 1.15), clamp(this.cur.b.wo + e.worry, -1, 1.1), this.cur.b.lid, sat(e.strain)); this.face3.uFace2.value.set(sat(e.puff), e.crook, e.brows, this.rec.shadow ?? 0); }
     if (this.ember) this.burn(1);
     const q = this.hurtT; this.uTint.value.setRGB(1 + q * 1.6, 1 + q * 0.25, 1 + q * 0.2);
   }
@@ -119,7 +124,7 @@ export class Character {
   /** Near or far model. The far one is also all that the lowest quality level draws. The near one is made in good time, well before it is needed. */
   private detail() {
     const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.size, u = this.mesh.userData; if (this.trader) this.root.scale.setScalar(this.size * Math.max(0.001, smooth(74, 66, d))); // traders grow in at the edge of sight
-    if (this.rec && !this.asked) { this.asked = true; for (const n of this.rec.sets ?? SAILOR_SET) want(n, this.arrive); }
+    if (this.rec && !this.asked) { this.asked = true; this.arrive(); }
     if (this.baked) { // three baked models: close up, across a deck, and far away
       const q = quality.hi ? [6, 25] : [0, 5], want = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (want === this.lod) return; const g = body(PEOPLE[want], this.key, () => assemble(this.rec!, want as 0 | 1 | 2, this.fig.j.sho[0]) ?? EMPTY); if (!g) return; this.lod = want; u.near = want === 0; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, want > 0)!; return; }
     const ready = quality.hi && d < 45 && u.far ? body(near, this.key, this.fig.near) : null, n = !!ready && d < (u.near ? 21 : 18); if (u.far && n === u.near) return;
@@ -139,16 +144,29 @@ export class Character {
 
   /** Blinking, glances, and for traders a look at whoever comes by. */
   private face(p: Pose, dt: number, n: string) {
-    const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
+    const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); if (!this.rec) b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
     if (this.rec && !this.ghoul) this.expression(b, dt, n);
     if (!this.trader && !this.ghoul) return; const g = this.regard, c = g || G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = g !== false && d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
     if (see) { this.ay = damp(this.ay, clamp(yaw, -1.05, 1.05), 7, dt); this.ap = damp(this.ap, clamp(Math.atan2(c.y - r.y - (1.58 + this.cur.b.y) * this.size, d), -0.5, 0.5), 7, dt); } const w = this.attend, y = this.ay, pit = this.ap; /* from one face to the next without a jump */ b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul && !g) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
   }
 
-  /** Smiles, frowns and talking. */
+  /** What the face does: effort, pain, joy, surprise, talking, and what sun, rain and salt water do to it. Everything glides, nothing snaps. */
   private expression(b: Pose['b'], dt: number, n: string) {
-    const m = this.mood, glad = n === 'cheer' || n === 'dance' || n === 'show' ? 0.9 : n === 'wave' || n === 'play' ? 0.7 : 0, grim = n.startsWith('cut') || n.startsWith('shot') || n === 'attack' ? 0.8 : n === 'hoist' || n === 'dig' || n === 'bail' ? 0.35 : 0; b.sm += glad - grim * 0.7 + 0.18 * drift(m.T * 0.5, m.seed + 9); b.wo += -grim + this.hurtT * 0.8 + 0.3 * drift(m.T * 0.4, m.seed + 12); b.jaw = Math.max(b.jaw, this.hurtT * 0.5, glad * 0.22);
-    if (this.sayT > 0) { this.sayT -= dt; const t = m.T * 1.0, syl = Math.abs(Math.sin(t * 9.3 + Math.sin(t * 3.1) * 1.4)) * (0.55 + 0.45 * Math.sin(t * 2.3 + 1)), on = smooth(0, 0.15, this.sayT); b.jaw = Math.max(b.jaw, syl * 0.42 * on); b.sm += (0.25 * Math.sin(t * 5.1) - 0.15) * on; b.brow += 0.3 * Math.sin(t * 1.9) * on; }
+    const m = this.mood, e = this.mien, r = this.root.position, T = m.T, hurt = this.hurtT, hit = n.startsWith('cut') || n === 'attack', aims = n.startsWith('aim') || n.startsWith('shot'), work = n === 'hoist' || n === 'dig' || n === 'bail' || n === 'reel' || n === 'climb' ? 1 : 0, dead = n === 'dead' ? 1 : 0, wave = 0.5 + 0.5 * Math.sin(T * 4.1 + m.seed);
+    const glad = n === 'cheer' || n === 'dance' || n === 'show' ? 0.85 : n === 'wave' || n === 'play' ? 0.6 : 0, under = n === 'swim' ? smooth(1.55, 2.0, m.deep) : 0;
+    // squinting: into the low sun, and into spray and rain
+    const S = G.uSunDir.value, a = this.root.rotation.y + b.hy + b.by + b.ny, sun = G.uSunCol.value, toSun = (-Math.sin(a) * S.x - Math.cos(a) * S.z) * smooth(0.95, 0.5, S.y) * smooth(0.02, 0.12, S.y), W = G.uStorm.value, storm = W.w * smooth(W.z * 1.1, W.z * 0.6, hyp(r.x - W.x, r.z - W.y)), bright = smooth(0.45, 0.95, toSun) * smooth(0.6, 2, sun.r) * (1 - storm) * (1 - under), wet = storm * (0.55 + 0.45 * Math.sin(T * 1.7 + m.seed) * Math.sin(T * 0.9));
+    const fast = smooth(4.5, 7, m.v) * (n === 'idle' ? 1 : 0), fall = n === 'air' ? smooth(-6, -11, m.vy) : 0; if (fall > 0.5) this.wowT = Math.max(this.wowT, 0.3); if (G.uFlash.value > 0.5) this.wowT = Math.max(this.wowT, 0.45); /* lightning */ this.wowT = Math.max(0, this.wowT - dt); const wow = this.wowT > 0 && !dead ? 1 : 0;
+    const go = (k: keyof typeof e, v: number, up: number, down = up) => { e[k] = this.fresh ? v : damp(e[k], v, v > e[k] ? up : down, dt); };
+    go('wow', wow, 18, 4); go('squint', Math.max(bright * 0.5, wet * 0.45, aims ? 0.42 : 0, under * 0.22) * (1 - wow), 5, 3);
+    go('strain', Math.max(hurt * 1.0, hit ? 0.85 : 0, work * (0.35 + 0.35 * wave), fast * 0.25, bright * 0.4, wet * 0.5, aims ? 0.3 : 0) * (1 - dead) * (1 - under), 14, 4);
+    go('smile', glad + 0.16 * drift(T * 0.5, m.seed + 9) - (hit ? 0.55 : 0) - work * 0.3 - wet * 0.3 - e.wow * 0.45 - hurt * 0.7 - under * 0.3, 7, 4); go('worry', 0.28 * drift(T * 0.4, m.seed + 12) + hurt * 0.9 + e.wow * 0.55 + wet * 0.25 - (hit ? 0.9 : 0) - (aims ? 0.5 : 0) - work * 0.2, 9, 4);
+    go('puff', under * (0.8 + 0.2 * Math.sin(T * 1.3 + m.seed)) + work * 0.25 * smooth(0.7, 1, Math.sin(T * 0.8 + m.seed * 3)), 5, 7); go('crook', 0.5 * drift(T * 0.23, m.seed + 21) + 0.25 * Math.sin(m.seed * 5), 2); go('brows', 0.6 * drift(T * 0.31, m.seed + 27), 2);
+    // where the eyes rest: short looks aside, then back; a blink goes with the longer ones
+    this.gazeT -= dt; if (this.gazeT < 0) { const q = drift(T * 3.7, m.seed + 31), v = drift(T * 2.9, m.seed + 37); if (this.gaze[0] || this.gaze[1]) { this.gaze = [0, 0]; this.gazeT = 1.2 + 2.6 * Math.abs(v); } else { this.gaze = [clamp(q * 0.9, -0.24, 0.24), clamp(v * 0.25, -0.07, 0.07)]; this.gazeT = 0.5 + 1.1 * Math.abs(q); } if (Math.abs(q) > 0.2 && this.blinkT > 0.3) this.blinkT = 0; } const calm = (1 - e.wow) * (n === 'idle' || n === 'sit' || n === 'swim' || n === 'helm' ? 1 : 0.3); b.ex += this.gaze[0] * calm; b.ey += this.gaze[1] * calm; b.ny += this.gaze[0] * 0.25 * calm;
+    b.lid = Math.max(b.lid, lerp(this.rec!.lid ?? 0.1, 0, e.wow), e.squint, hurt * 0.65); b.brow += e.wow * 1.4 - e.squint * 0.8 - (hit ? 0.5 : 0); b.jaw = Math.max(b.jaw, hurt * 0.5, glad * 0.2, e.wow * 0.55, hit ? 0.16 : 0, work * 0.1 * wave) * (1 - under);
+    if (this.sayT > 0) { // syllables, with a breath between the words; brows and head go along with what is said
+      this.sayT -= dt; const on = smooth(0, 0.15, this.sayT) * smooth(-0.55, -0.25, Math.sin(T * 2.6 + Math.sin(T * 1.1) * 2)), syl = Math.abs(Math.sin(T * 9.3 + Math.sin(T * 3.1) * 1.4)) * (0.55 + 0.45 * Math.sin(T * 2.3 + 1)), lips = Math.sin(T * 7.1 + Math.sin(T * 2.7)); b.jaw = Math.max(b.jaw, syl * 0.42 * on); b.sm += (0.3 * lips - 0.12) * on; b.brow += 0.5 * Math.sin(T * 1.9) * on; b.nx += 0.035 * syl * on; b.ny += 0.05 * Math.sin(T * 1.3) * on; }
   }
 
   /** Coat tails, hair, beard and whatever swings from the belt. */

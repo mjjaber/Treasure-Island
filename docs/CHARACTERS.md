@@ -14,10 +14,11 @@ node tools/sculpt/cli.mjs look shirt /tmp/a.png --low --wire          # the ligh
       --yaw 0,-35,-90   --pitch 10   --at 0,165,-9 --tall 14 (middle and height of the view, cm)   --cell 0.1 (finer)   --size 800
 node tools/sculpt/cli.mjs bake sailor head.a,shirt                    # 2-25 s per part; same input = same bytes
 node tools/sculpt/cli.mjs pack sailor                                 # always last; writes the .bin
+node tools/sculpt/preview/preview.mjs /tmp/out face,row --sheets my.mjs   # the same pictures without a browser, 3-10 s each
 node tools/sculpt/studio/studio.mjs /tmp/out close,bust,moves         # pictures with the real light and the real moves
 node tests/shots.mjs /tmp/out mine --scenes my.mjs --tier 2           # the real game (build first), see ART.md
 ```
-A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts). Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
+A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts), and `bake heads` (about 8 minutes; 62 parts) if you work on heads. Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
 
 ## Where things are
 | file | what |
@@ -33,6 +34,10 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 | `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... |
 | `src/render/people/pages.ts` | loading, texture pages, quality levels. **Register a new set in `FILES`** |
 | `src/render/people/format.ts` | the file format, shared by tool and game |
+| `parts/faces.ts` | the ten faces: one sculpture, a list of numbers for each face |
+| `locks.ts` `parts/hairs.ts` `parts/beards.ts` `parts/strips.ts` | hair: ribbons grown over the head, and the pictures of strands they wear |
+| `parts/hats.ts` `parts/trinkets.ts` | hats; eye patches, earrings, scars, tattoos |
+| `src/render/people/looks.ts` | the lists of the mirror menu (faces, hairstyles, beards, trinkets) and what an old save means |
 | `src/render/people/standin.ts` | who you see until the file has arrived |
 | `src/render/people/folk.ts` `habits.ts` `props.ts`, `src/render/folk.ts` | the people on land: who they are, what they do, what they hold, where |
 | `src/render/drifter.ts`, `src/render/people/wreck.ts` | the drowned |
@@ -62,6 +67,19 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 **Faces.** `morphs: [smile, worry]` move points for the two expressions. The mouth is sculpted slightly open and is shut by `shut` of the joints (`wardrobe.ts`); lids close by turning `blink`. A new head must keep the eyes at the same place (`EYE`), or needs its own joints. `headHull` has no nostrils: they are paint.
 
 **Hair** needs `grain` (the way the strands run), slot 1 = `hair`, and `under: { headscarf: ... }` like `hair.ts`. The head hides its scalp under `hair.short`; add new hair to `under` of `head.ts` too.
+
+## Heads (set `heads`)
+**A face is a row of numbers** in `FACES` of `faces.ts`: jaw, chin, nose, brow bone, cheekbones, lids, lips, ears, and `age`, `laugh`, `frown`, `stubble`, `freckles`, `spots`, `rosy`... 0 = the mate (`head.b`). Only the right half is sculpted (`half: true`); the halves meet exactly at x = 0, and `skew` in `looks.ts` makes them differ again in the game. To add a face: a line in `FACES`, a line in `FACE_LIST` (at the **end**: saves store the number), bake, pack. All faces share eyes, teeth, neck and chest (`eye.b`, `teeth.b`, `bust`), and the mouth is always in reach of the same jaw.
+
+**Four movements** (`morphs`): smile, worry, strain (teeth shown, nose and eyes screwed up), puffed cheeks. Uniforms: `uFace` = smile, worry, lid, strain; `uFace2` = puff, smile to one side, brows to one side, shadow of the beard. Where skin is pushed together its folds get deeper by themselves (`vIn.w`). `expression()` in `character.ts` decides, `mien` glides. `character.startle()` makes big eyes, `say(seconds)` talks, `hurt()` grimaces.
+
+**What is worn on a head fits every head.** Hair, beards, hats and trinkets are made on `head.b`. Each head stores how it differs (`fit`), and `assemble.ts` moves everything with a `.` in its name that hangs on a bone of the face (not `teeth`, `bust`, `eye`) along with it. So: sculpt on `skinOf('head.b')`, and look at it on the cook (round), the captain (narrow) and the bruiser (wide).
+
+**Hair is a list of locks** (`Lock` in `locks.ts`): a line, a width, a strip. `cut({...})` in `hairs.ts` plants roots `gap` cm apart and lets them `grow`: `flow` = where they want to go, `lift` = height over the skin along the way, `free` = height over the floor below which they just hang. Three layers: 0 closes the head and is all that is left far away, 1 is the haircut, 2 (thin strands) is only for close up. Nothing is see-through. Roots carry the movement of the face, so beards follow the jaw. Baking a hairstyle takes a second. Budget near by: hair 2000-3500 triangles, beard 400-3600 (the two long ones), then thinned with `SPARE` and `BROAD`. Short hair needs few locks: the scalp is painted, and the skin under a beard is darkened in the shader (`shadow`).
+
+**Hats** sit on `band()`, the same line for all. `HATTED` says what disappears under each: hair above the rim, and the skull (3 cm higher).
+
+**Scars and tattoos** are drawings on small flat sheets (`ink.*`), held against the head in the shader: `SCAR_INK` and `TATTOO_INK` in `wardrobe.ts` say where (metres from between the eyes) and how large. At most two at a time. Level 0 leaves them out.
 
 ## Adding an option, step by step
 1. Write the part in `tools/sculpt/parts/`, register it in `PARTS` and on a page of a set in `SETS`.
@@ -106,10 +124,13 @@ To add a neighbour: a line in `P`, the name at the end of `NEIGHBOURS`, a place 
 | black or white shards between two garments | the upper one is too close, or `under` is too generous: shrink it, add `lift` |
 | a web under a raised arm, a rip at the elbow | jump in `bind`, or not using `armBind` |
 | sky-coloured spots at the hairline | the scalp is hidden too close to the edge of the hair |
+| a hard edge in the colour on a round cheek | the light mesh is more than `depth` from the sculpture there: more `focus`, or `depth`. The bake looks further by itself, up to 2.6 × `depth` |
+| a plait looks like a twisted rag | rings were left out (`bends` in `locks.ts` drops those on a straight line): give its locks `whole: true` |
+| a lock stabs through a hat | its roots are dropped by `under`, its end is not: lower `stab` of the hair (cm) |
 | dark triangles | corners in a hole: make the hull calmer, or `focus` there |
 | bluish shine in a crease | `o.gloss` too high: wet-looking holes mirror the sky |
 | torn edges | a detail thinner than two `cell`s |
 | dark patches on a collar or cuff | its two sides have crossed on the light mesh: drop the unseen one with `keep` |
 | square holes | an early `return` in the sculpture that forgets a shape further out (`if (far from the shirt) return` cut off the collar), or distances that grow too fast |
 
-Talking: `character.say(seconds)` moves the mouth. Smile and brows follow the action (`expression()` in `character.ts`), on top of `mood` in the recipe.
+Talking: `character.say(seconds)` moves the mouth. Surprise: `character.startle()` for one, `view.startle(x, z, metres)` for everybody near an explosion, a find or the kraken; lightning and long falls do it by themselves. Smile and brows follow the action (`expression()` in `character.ts`), on top of `mood` in the recipe.

@@ -11,6 +11,8 @@ import { followShip, offsets } from '../src/sim/buoy';
 import { Body, stepBody } from '../src/player/physics';
 import { fx, fz, hyp, wrapPi, yawTo } from '../src/core/math';
 import { LOOT } from '../src/render/items';
+import { anybody, choose, complete, FACE_LIST, headOf, STYLES } from '../src/render/people/looks';
+import type { Look } from '../src/render/sailor';
 import { fishTests } from './fishing';
 import { isleTests } from './isles';
 import { deepTests } from './deeps';
@@ -73,6 +75,10 @@ test('a friend sees the ship on the same wave', () => { const { s, m } = gale('c
 test('storms are born over open water and cross the map', () => { let sum = 0; for (let k = 0; k < 6; k++) { const { s } = mk(); (s as unknown as { stormT: number }).stormT = 0; s.step(1 / 30); let t = 0; while (s.env.storm > 0 && t++ < 9000) { s.step(0.1); } ok(hyp(s.env.sx, s.env.sz) < 1250, 'stays on the chart'); ok(t < 9000, 'ends'); } { const { s } = mk(); for (let k = 0; k < 120; k++) { (s as unknown as { brew(): void }).brew(); for (let a = 0; a < 8; a++) sum += openAt(s.env.sx + Math.cos(a) * 120, s.env.sz + Math.sin(a) * 120) / 960; } } ok(sum > 0.58, `open ${sum.toFixed(2)}`); setStorm({ storm: 0, sx: 0, sz: 0 }); });
 fishTests({ ok, test, mk, run, has, onDeck }); isleTests({ ok, test }); deepTests({ ok, test, mk, run }); folkTests({ ok, test, mk, run }); peopleTests({ ok, test }); guideTests({ ok, test, mk, run }); taleTests({ ok, test, mk }); soupTests({ ok, test, mk }); qualityTests({ ok, test });
 test('loot slides about in a storm but never leaves the ship', () => { const { s } = mk('brig'); const m = s.mine!; Object.assign(m, { x: -510, z: 870, anchor: 0, anchorDown: false, sailT: 0.6 }); s.dev(['dev', 'storm']); const sp = spec(m), L = [s.spawnItem('chest2', 1, sp.deckY + 0.3, 2, m.id), s.spawnItem('crate', -1, sp.holdY + 0.3, 0, m.id), s.spawnItem('keg', 0, sp.qdY + 0.3, sp.L / 2 - 2, m.id)]; const from = L.map((i) => [i.x, i.z]), low = L.map((i) => i.y); let most = 0, bad = 0, drop = 0; run(s, 60, () => { m.sink = 0; m.water = 0; for (const [k, i] of L.entries()) { most = Math.max(most, Math.hypot(i.x - from[k][0], i.z - from[k][1])); if (Math.abs(i.x) > sp.B / 2 || Math.abs(i.z) > sp.L / 2) bad++; drop = Math.max(drop, low[k] - i.y); } return false; }); ok(!bad, 'inside the rails'); ok(most > 0.6, `slid ${most.toFixed(1)} m`); ok(L.every((i) => s.items.includes(i) && i.space === m.id), 'still aboard'); void drop; });
+test('an old save keeps its face, whatever else is changed', () => {
+  for (let k = 0; k < 400; k++) { const old = [k % 6, k % 8, (k * 5) % 6, k % 7, k % 4, k % 3] as unknown as Look, a = headOf(old), l = complete(old); ok(l.length === 12 && l.slice(0, 6).join() === old.join(), 'nothing old is lost'); ok(JSON.stringify(headOf(l)) === JSON.stringify(a), 'same head'); l[0] = (l[0] + 1) % 6; l[2] = (l[2] + 1) % 6; ok(headOf(l).face === a.face && headOf(l).hair === a.hair, 'same after a new skin'); choose(l, 'scar', 2); ok(headOf(l).scar === 2 && headOf(l).face === a.face, 'one thing at a time'); }
+  for (const bad of [[], [1, 2], [NaN, -4, 99, 1, 2, 3, 1e9, -7, null, 'x', undefined, 3.7]]) { const h = headOf(bad as unknown as Look); ok(h.face in FACE_LIST && Number.isInteger(h.hair) && h.hair < STYLES.length && Object.values(h).every((v) => Number.isInteger(v) && v >= 0), 'nonsense still has a face'); } for (let i = 0; i < 50; i++) ok(JSON.stringify(headOf(anybody())).indexOf('null') < 0, 'anybody');
+});
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);
