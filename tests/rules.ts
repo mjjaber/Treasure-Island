@@ -111,7 +111,7 @@ export function rulesTests({ ok, test, mk, run, onDeck }: Kit) {
   });
 
   test('nobody is sent into The Maw by surprise', () => {
-    const wreck = DIVES.find((d) => hyp(d.x - MAWS.x, d.z - MAWS.z) < MAWS.r)!; let green = 0, told = 0, seen = 0; for (const h of H) for (let b = 0; b < 200; b++) for (const t of [1, 2, 3, 4, 7, 20]) for (const v of offers(h, b, { ...LV, tide: t })) if (v.where === wreck.name) { if (t < 4) green++; else { seen++; if (v.tier === 3 && /Gallowmaw/.test(v.text)) told++; } } ok(!green, `${green} contracts for beginners lead to ${wreck.name}`); ok(seen > 50 && told === seen, `${told} of ${seen} warn of the shark and are marked deadly`);
+    const wreck = DIVES.find((d) => hyp(d.x - MAWS.x, d.z - MAWS.z) < MAWS.r)!; let green = 0, told = 0, seen = 0; for (const h of H) { const was = seen; for (let b = 0; b < 200; b++) for (const t of [1, 2, 3, 4, 7, 20]) for (const v of offers(h, b, { ...LV, tide: t })) if (v.where === wreck.name) { if (t < 4) green++; else { seen++; if (v.tier === 3 && /Gallowmaw/.test(v.text)) told++; } } ok(seen - was > 50, `${h.name} keeps its word: ${seen - was} times`); } ok(!green, `${green} contracts for beginners lead to ${wreck.name}`); ok(told === seen, `${told} of ${seen} warn of the shark and are marked deadly`);
     const { s, p } = mk(); Object.assign(s.mine!, { x: MAWS.x, z: MAWS.z }); const g = s.mob('m', MAWS.x, MAWS.z, 0, { y: -1 }); const bites = (y: number) => { let n = 0; for (let k = 0; k < 90; k++) { Object.assign(p, { space: 0, x: g.x, z: g.z, y }); s.step(1 / 30); for (const e of s.events.splice(0)) if (e[0] === 'dmg' && +e[2] === 45) n++; } return n; }; ok(!bites(-11.5), 'it does not bite a diver ten metres below it'); ok(bites(-2) > 0, 'but it does bite');
   });
 
