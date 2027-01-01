@@ -16,8 +16,9 @@ const nail = (g: Forge, x: number, y: number, z: number) => g.color(0x2c2422).ma
 
 // ── what shows from far away: repairs, odd timbers, washing, the things that hang over the side ──
 export function mended(y: Yard) {
-  repairs(y); splint(y); if (y.ghost) return; const r = y.roll(3), sd = r() < 0.5 ? 1 : -1; frame(y); oddRail(y); overboard(y, sd); lines(y, r() < 0.5 ? 1 : -1); awning(y, r() < 0.5 ? 1 : -1); fishnet(y, -y.side);
+  repairs(y); splint(y); if (y.ghost) return; frame(y); oddRail(y);
 }
+export function wares(y: Yard) { if (y.ghost) return; const r = y.roll(3), a = [0, 1, 2].map(() => (r() < 0.5 ? 1 : -1)); overboard(y, a[0]); lines(y, a[1]); awning(y, a[2]); fishnet(y, -y.side); }
 /** Boards, plates and half a door, nailed over old holes. Every ship has hers in other places. */
 function repairs(y: Yard) {
   const { F, g, rich } = y, r = y.roll(1), n = F.big ? 13 : 10, busy = [...F.gaps.map((q) => [q.z0 - 0.35, q.z1 + 0.35])], sign = F.big ? 1.55 : 2.55; for (let i = 0, k = 0; i < n && k < 60; k++) {

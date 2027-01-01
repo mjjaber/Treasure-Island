@@ -7,7 +7,7 @@ import { decks, gear, spar } from './deck';
 import { hangings, machines } from './movers';
 import { garland, jibs, rigging, sail } from './rig';
 import { cabin, holdShell, holdThings } from './hold';
-import { clutter, mended } from './clutter';
+import { clutter, mended, wares } from './clutter';
 import { below } from './below';
 import { trophies } from './trophies';
 import { colours } from './flag';
@@ -44,7 +44,7 @@ export function draw(q: Make, rich: boolean): Job<Plan> {
   const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge() }; if (!rich) for (const k of PARTS) y[k].coarse = true;
   const j: Job<Plan> = { steps: [], n: 0 }, out = { cut: { g: [], m: [], i: [] } } as unknown as Plan, add = (f: () => void, ...ends: ('g' | 'm' | 'i')[]) => j.steps.push(() => { f(); for (const k of ends) out.cut[k].push(y[k].ni / 3); }), all = (L: (() => void)[], ...ends: ('g' | 'm' | 'i')[]) => L.forEach((f, i) => add(f, ...(i === L.length - 1 ? ends : [])));
   add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => holdThings(y), 'i', 'm');
-  add(() => hull(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); trophies(y); mended(y); }, 'g', 'm');
+  add(() => hull(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
   add(() => gear(y), 'g'); add(() => machines(y)); all(clutter(y), 'g', 'm');
   for (const k of PARTS) add(() => { out[k] = y[k].done(); }); add(() => { j.out = out; }); return j;
 }
