@@ -12,7 +12,7 @@ export interface Layer { f: Sdf; paint?: (o: Paint, x: number, y: number, z: num
 /** How a piece of the surface is flattened into the texture. `of` gives centimetres on the chart; `n` the direction it faces there. */
 export interface Chart { uv: (x: number, y: number, z: number) => [number, number]; n: (x: number, y: number, z: number) => V3; /** only used here */ where?: (x: number, y: number, z: number) => boolean; /** once around, in cm, if the chart is a rolled-off tube */ wrap?: number; /** preference against the other charts */ bias?: number; /** texels relative to the rest of the part */ scale?: number; }
 export interface Part {
-  name: string; layers: Layer[]; lo: V3; hi: V3; /** size of the sculpting cells, cm */ cell: number; /** triangles near, mid, far */ tris: [number, number, number];
+  name: string; layers: Layer[]; lo: V3; hi: V3; /** size of the sculpting cells, cm */ cell: number; /** triangles near, mid, far */ tris: [number, number, number]; /** an extra fine mesh for your own arms, seen from 40 cm */ close?: number;
   /** texels per cm */ texel: number; charts: Chart[]; /** colours: names of the palette in src/render/people/skin.ts */ slots: string[];
   /** where triangles matter more (1 = normal) */ focus?: Sdf; /** cut openings: false = no skin here */ keep?: (x: number, y: number, z: number) => boolean; /** loose pieces smaller than this share of the whole are thrown away (0.004 if not given; lower it for buttons) */ loose?: number;
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
