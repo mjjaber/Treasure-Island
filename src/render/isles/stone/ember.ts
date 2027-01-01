@@ -6,9 +6,9 @@ import { memo } from '../../../player/deeds';
 import { SONG } from '../../../player/deeds/stone/ember';
 import { LIGHT_GLSL, rawMat } from '../../materials';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
-import { burn, lively, plank, post, Skin, Stuff, vary } from '../stuff';
+import { burn, lively, plank, Skin, Stuff, vary } from '../stuff';
 import type { IsleArt, Kit } from '../kit';
-import { BRASS, Glass, IRON, murmur, part, ringFloor, ringWall, RUST, rusty, shine, slack, smoke, turn, WOOD, Bits, Carve, brick, hexa, lash } from './parts';
+import { BRASS, Glass, IRON, murmur, part, ringFloor, ringWall, RUST, rusty, shine, slack, smoke, turn, WOOD, Bits, Carve, brick, hexa, lash, post } from './parts';
 
 const site = (k: Kit, n: string) => k.sites(n)[0], BRICK = 0xb0563a, CLAY = 0xd8a070, HOT = 0xff8a2c, NIGHT = [0x3a7fc0, 0x58b8c8, 0xf0b040, 0xd85848, 0x62b878, 0x9a68c8, 0xe89ab8];
 const off = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));

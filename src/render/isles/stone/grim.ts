@@ -6,9 +6,9 @@ import { memo } from '../../../player/deeds';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import { MAT } from '../stuff/mats';
 import { dress, join } from '../stuff/mesh';
-import { burn, lively, plank, post, Skin, Stuff, vary } from '../stuff';
+import { burn, lively, plank, Skin, Stuff, vary } from '../stuff';
 import type { IsleArt, Kit } from '../kit';
-import { Board, board, bars, BRASS, cage, chain, DARK, face, figures, IRON, link, part, pier, ringFloor, ringWall, roll, RUST, rusty, shine, strokes, tally, turn, Bits, Carve, brick, hexa, lash } from './parts';
+import { Board, board, bars, BRASS, cage, chain, DARK, face, figures, IRON, link, part, pier, ringFloor, ringWall, roll, RUST, rusty, shine, strokes, tally, turn, Bits, Carve, brick, hexa, lash, post } from './parts';
 
 const BRONZE = 0x64897a, GHOST = 0x7affb4, CLOTHS = [0x8a8068, 0x7d7466, 0x96846a, 0x6f6c66];
 const oneSite = (k: Kit, n: string) => k.sites(n)[0];

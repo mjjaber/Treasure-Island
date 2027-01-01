@@ -5,7 +5,7 @@ import { sound } from '../../../core/audio';
 import { G, LIGHT_GLSL, rawMat, SHADE_GLSL } from '../../materials';
 import { lightBeam } from '../../town/beam';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
-import { brick as stone, hexa as block, lash as tie, plank, post, Skin, Stuff, vary } from '../stuff';
+import { brick as stone, hexa as block, lash as tie, plank, Skin, Stuff, vary } from '../stuff';
 import type { Kind, Pieces } from '../../../world/isles/stuff';
 import { join, tag } from '../stuff/mesh';
 import { rigOf } from '../stuff/move';
@@ -33,6 +33,8 @@ let poor = false;
 /** Stones of the kit, without bevels on the lowest level. */
 export const brick: typeof stone = (s, rnd, x, y, z, sx, sy, sz, yaw, hex, o = {}) => stone(s, rnd, x, y, z, sx, sy, sz, yaw, hex, poor ? { ...o, b: 0 } : o);
 export const hexa: typeof block = (s, c, b, hex, o) => block(s, c, poor ? 0 : b, hex, o);
+/** A post of peeled wood: grey at the top where the weather sits, dark and damp at its foot, one or two knots. */
+export const post = (g: Sculpt, R: Rng, x: number, y0: number, y1: number, z: number, r: number, lean = 0.02) => { const h = y1 - y0, c = mixHex(tone(0x86684a, R.range(0.84, 1.12)), 0x9a8f82, R.range(0, 0.5)), ox = R.range(-lean, lean) * h, oz = R.range(-lean, lean) * h, kn = R.range(0.35, 0.8), ka = R.range(0, TAU); g.push(x, 0, z, R.range(0, TAU)).mat('wood', 1).color(c).loft([{ y: y0, x: r * 1.14, col: tone(c, 0.45) }, { y: y0 + Math.min(h * 0.3, 1), x: r * 1.05, cx: ox * 0.3, col: tone(c, 0.8) }, { y: y0 + h * kn, x: r, cx: ox * 0.6, cz: oz * 0.5 }, { y: y1 - r * 0.7, x: r * 0.93, cx: ox, cz: oz }, { y: y1 - r * 0.12, x: r * 0.84, cx: ox, cz: oz, col: tone(c, 1.15), hard: true }, { y: y1, x: 0, cx: ox, cz: oz, col: mixHex(c, 0xb8a284, 0.5) }], 8, { along: true, shape: (q, i) => 1 + 0.05 * Math.sin(q * 3 + i) + (i === 2 ? 0.16 * Math.max(0, Math.cos(q - ka)) ** 6 : 0) }).pop(); };
 /** Turns of rope around a post; on the lowest level nobody sees them. */
 export const lash = (...a: Parameters<typeof tie>) => { if (!poor) tie(...a); };
 /** The modelling kit, thrifty on the lowest level: no bevels, no studs, every second bend of a pipe. */

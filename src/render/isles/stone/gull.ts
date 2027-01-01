@@ -6,10 +6,10 @@ import { memo } from '../../../player/deeds';
 import { looks } from '../../../player/deeds/stone/gull';
 import { G, LIGHT_GLSL, rawMat } from '../../materials';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
-import { burn, lively, plank, post, Skin, Stuff, vary } from '../stuff';
+import { burn, lively, plank, Skin, Stuff, vary } from '../stuff';
 import type { IsleArt, Kit } from '../kit';
 import type { Ctx } from '../../ctx';
-import { board, BRASS, IRON, murmur, part, ringFloor, ringWall, rusty, slack, strokes, turn, WOOD, words, Bits, Carve, brick, hexa, lash } from './parts';
+import { board, BRASS, IRON, murmur, part, ringFloor, ringWall, rusty, slack, strokes, turn, WOOD, words, Bits, Carve, brick, hexa, lash, post } from './parts';
 
 const site = (k: Kit, n: string) => k.sites(n)[0], BRONZE = 0x9c6f38, GREEN = 0x5f9a86, CHALK = 0xe9e4d8, STRAW = 0xc9a663, TWIG = 0x7a5c42, LINEN = [0xf2ede2, 0xc9503f, 0x3f78b0, 0xeebb4c, 0xf2ede2, 0x6aa884, 0xe8a0a8];
 /** How much larger the great gull is than it was drawn: 26 m from tip to tip. */

@@ -8,9 +8,9 @@ import { memo } from '../../../player/deeds';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import { MAT } from '../stuff/mats';
 import { dress } from '../stuff/mesh';
-import { burn, lively, plank, post, Skin, Stuff, vary } from '../stuff';
+import { burn, lively, plank, Skin, Stuff, vary } from '../stuff';
 import type { IsleArt, Kit } from '../kit';
-import { barrel, Board, board, BRASS, face, figures, flatWall, IRON, part, ringWall, rusty, shine, soot, strokes, Tilt, turn, words, Bits, Carve, brick, hexa, lash } from './parts';
+import { barrel, Board, board, BRASS, face, figures, flatWall, IRON, part, ringWall, rusty, shine, soot, strokes, Tilt, turn, words, Bits, Carve, brick, hexa, lash, post } from './parts';
 
 /** Burnt wood, and what still glows in it. */
 const CHAR = 0x231d1b, EMBER = 0xff6a1e, T = TOOTH;
