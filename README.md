@@ -2,7 +2,7 @@
 
 Home of **Saltlight**, a co-op pirate adventure that runs in a browser, on phones first.
 
-Crew a ship with up to three friends, sail between islands, dig up treasure, dive on wrecks, fight sharks, raiders and the kraken, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names, art and music are original; every model, texture and sound is made by the code when the game starts, so the whole download is about 400 KB.
+Crew a ship with up to three friends, sail between islands, ride out storms with waves as tall as houses, dig up treasure, dive on wrecks and coral gardens, hold on to a dolphin's fin, fight sharks, raiders and the kraken, go fishing, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names, art and music are original; every model, texture and sound is made by the code when the game starts, so the whole download is about 400 KB.
 
 ## Put it online
 
@@ -24,7 +24,10 @@ Take a contract from a trader, raise the anchor, let out the sails, follow the r
 | Interact | Yellow button | `E` |
 | Change tool | Satchel | `1` to `8`, wheel, `Q` |
 | Jump, swim up, swim down | Arrow buttons | `Space`, `C` |
-| Put down what you carry | Button above the yellow one | `R` |
+| Put down what you carry; under water, send it up on an air bag | Button above the yellow one | `R` |
+| Sprint | Push the thumb all the way forward | `Shift` |
+| On a dolphin: find treasure, let go | Seek, Let go | `R`, `E` |
+| Creel: the fish you caught | In the pause menu | `B` |
 | Chart, contract, call out, crew | Top buttons | `M`, `Tab`, `T`, `P` |
 | Change view | View, at the wheel | `V` |
 
@@ -36,6 +39,13 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 
 - Two ships, the cutter and the brigantine: sails, wind, anchor, wheel, cannons, holes to patch and water to bail
 - Twenty islands: three havens with traders and a tavern, two forts, jungles, atolls, a volcano and sandbars
+- A sea made from a real wave spectrum: calm in harbours, and up to seventy feet from trough to crest in the worst storms, with sea legs to match
+- Coral gardens full of fish, with whales, rays, turtles and glowing jellyfish
+- Dolphins that let you hold their fin and will take you to treasure if you ask
+- The Reefborn, four people of the sea with their own homes, who talk, trade, sing, and want things
+- Treasure on the sea floor: giant clams with pearls, buried chests, and three guarded hoards
+- Fishing with a rod, rare fish, cook's orders, and a stove on board
+- An atlas that fills up as you find each island's places and secrets
 - Three companies to work for: treasure maps and riddles, bounties, and dives
 - Wrecks and sunken ruins to dive, sharks, the kraken, a giant shark, skeleton crews, raider ships, storms, fog and night
 - Cutlass, pistol, scattergun, shovel, spyglass, squeezebox, fishing rod and powder kegs
