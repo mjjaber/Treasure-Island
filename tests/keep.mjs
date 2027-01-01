@@ -1,5 +1,6 @@
-/** Bundles keep.ts for Node, with just enough of a browser around it. */
-import { build } from 'esbuild'; import { spawnSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { ROOT } from './lib.mjs';
+/** Bundles keep.ts for Node, with just enough of a browser around it. It runs before every publishing, on a machine without Playwright: that is why it does not use lib.mjs. */
+import { build } from 'esbuild'; import { spawnSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'saltlight-keep-')), file = path.join(tmp, 'keep.mjs'), js = `const kept = new Map(); globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.document = { addEventListener() {}, hidden: false }; globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k), clear: () => kept.clear() };`;
 await build({ entryPoints: [path.join(ROOT, 'tests/keep.ts')], bundle: true, platform: 'node', format: 'esm', outfile: file, external: ['peerjs'], logLevel: 'error', banner: { js }, alias: { three: path.join(ROOT, 'node_modules/three/build/three.module.js') } });
 const r = spawnSync('node', [file], { stdio: 'inherit' }); fs.rmSync(tmp, { recursive: true }); process.exit(r.status ?? 1);
