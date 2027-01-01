@@ -134,5 +134,5 @@ export const KETTLE: Isle = {
   shape, build,
   pal: { sand: 0x5a5256, sandWet: 0x332e33, grass: 0x7d8548, grass2: 0x55603a, rock: 0x5b4b48, rock2: 0x2c262c },
   woods: { palms: 12, trees: 52, giants: 0, kinds: [['pine', 4], ['cypress', 2], ['tree', 1]], lush: 0.6, tropic: 0.1, high: 12 },
-  mood: { haze: 1.35, fog: [0xc08a6a, 0.5], fogNight: [0x5a2a1c, 0.45], sun: 0.92, sky: 0.86, calls: [['kettlerumble', 2.2], ['gull', 1.5], ['kettledrip', 4]], callsNight: [['kettlerumble', 3], ['kettledrip', 5], ['owl', 1]] },
+  mood: { haze: 1.35, fog: [0xc08a6a, 0.5], fogNight: [0x5a2a1c, 0.45], sun: 0xffeede, sky: 0xffe9dc, calls: [['kettlerumble', 2.2], ['gull', 1.5], ['kettledrip', 4]], callsNight: [['kettlerumble', 3], ['kettledrip', 5], ['owl', 1]] },
 };
