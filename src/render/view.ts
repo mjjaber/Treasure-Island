@@ -8,6 +8,7 @@ import { applyMood } from './mood';
 import { Pals } from './pals';
 import { SEAT } from '../player/dolphin';
 import * as THREE from 'three';
+import { setPages } from './people/pages';
 import { G, initMaterials, initTextures, M, makeMat, rawMat, setLook } from './materials';
 import { Pipeline } from './post';
 import { makeSurf } from './surf';
@@ -57,7 +58,7 @@ export class View {
     this.scene.add(this.ocean.mesh, this.sky.group, this.props.group, this.weather.group, ...this.scenery.map((q) => q.group), this.parts.mesh, this.glows.mesh, this.cam); this.makeNpcs(); this.makeBits(); this.gov = new Governor(tier, (t) => this.applyTier(t), () => this.resize(), max); this.applyTier(tier); this.resize(); addEventListener('resize', () => this.resize()); progress(0.87, 'Sinking treasure'); await wait(); DeepsView.warm(tier); progress(0.9, 'Lighting lanterns'); await wait();
   }
   private surfN = 0;
-  applyTier(t: number): void { const T = TIERS[t]; if (T.hi && !this.pipe.on && !Pipeline.ok(this.r)) return this.applyTier(0); if (T.tex && this.surfN !== T.tex) { G.uSurf.value?.dispose(); G.uSurf.value = makeSurf(this.r, T.tex); this.surfN = T.tex; } this.ocean.setQuality(T.front, T.rows, T.hq); setLook(lookOf(t)); for (const q of [this.weather, ...this.scenery]) q.setTier(t, T); this.pipe.configure(T.hi, { shadow: T.shadow, radius: T.shR, msaa: T.msaa, rays: T.rays, every: T.shN }); this.sky.setTier(t, T, this.r); this.props.density = T.density; this.props.lodD = T.lodD; this.props.maxD = T.maxD; this.props.invalidate(); this.parts.budget = T.parts; }
+  applyTier(t: number): void { const T = TIERS[t]; if (T.hi && !this.pipe.on && !Pipeline.ok(this.r)) return this.applyTier(0); if (T.tex && this.surfN !== T.tex) { G.uSurf.value?.dispose(); G.uSurf.value = makeSurf(this.r, T.tex); this.surfN = T.tex; } setPages(this.r, t); this.ocean.setQuality(T.front, T.rows, T.hq); setLook(lookOf(t)); for (const q of [this.weather, ...this.scenery]) q.setTier(t, T); this.pipe.configure(T.hi, { shadow: T.shadow, radius: T.shR, msaa: T.msaa, rays: T.rays, every: T.shN }); this.sky.setTier(t, T, this.r); this.props.density = T.density; this.props.lodD = T.lodD; this.props.maxD = T.maxD; this.props.invalidate(); this.parts.budget = T.parts; }
   resize() { const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.gov.px()); this.r.setSize(w, h, false); this.pipe.resize(w * this.gov.px(), h * this.gov.px()); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.sky.px = this.gov.px(); }
   private makeNpcs() { const L: Record<string, [number, number, number, number, number, number]> = { mapwright: [0, 0, 1, 3, 0, 0], lamplighter: [3, 3, 4, 5, 1, 1], tidekeeper: [1, 5, 0, 2, 0, 2], shipwright: [2, 1, 5, 1, 1, 1], outfitter: [5, 2, 2, 4, 0, 2], keeper: [4, 7, 3, 0, 2, 1], harbour: [0, 4, 4, 4, 3, 0] }; for (const i of islands) for (const n of i.npcs) { const k = [...L[n.role]] as never as [number, number, number, number, number, number]; k[0] = (k[0] + i.id) % 6; k[2] = (k[2] + i.id * 2) % 6; const c = new Character(k, 1, n.role as never); c.seed(n.id); c.root.position.set(n.x, n.y, n.z); c.root.rotation.y = n.yaw; c.root.visible = false; this.scene.add(c.root); this.npcs.push({ c, i, x: n.x, z: n.z, id: n.id }); } }
   private makeBits() {
