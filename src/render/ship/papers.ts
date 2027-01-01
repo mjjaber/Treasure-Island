@@ -1,3 +1,4 @@
+import { mastAt } from './rig';
 import * as THREE from 'three';
 import { Forge, V } from './forge';
 import { Form, lerp } from './form';
@@ -52,7 +53,7 @@ export function papers(q: Make, uSeed: THREE.IUniform): THREE.Mesh {
   const B = board(F); put('name', 14, (u, v) => B((u - 0.5) * 2, v, 0.152));
   const P = plank(F, q.luck.n); put('sign', 2, (u, v) => P((u - 0.5) * 2, (v - 0.5) * 2, 0.07));
   // on the cabin door, and round the mast that the helmsman sees
-  const M = s.masts[s.masts.length - 1], my = s.deckY + 1.24, R = 0.225; put('want', 1, (u, v) => [0.19 - u * 0.37, s.deckY + 0.16 + v * 0.53 + u * 0.03, s.zq - 0.1]); put('chart', 5, (u, v) => { const a = (u - 0.5) * 2.1; return [Math.sin(a) * R, my + v * 0.33 + u * 0.03, M.z + Math.cos(a) * R]; }); const T = s.masts[0]; put('tally', 5, (u, v) => { const a = Math.PI + (u - 0.5) * 2; return [Math.sin(a) * R, s.deckY + 1.18 + v * 0.22, T.z + Math.cos(a) * R]; });
+  const last = s.masts.length - 1, my = s.deckY + 1.41, R = 0.226; /* above the first lashing of the mast, see rig.ts */ put('want', 1, (u, v) => [0.19 - u * 0.37, s.deckY + 0.16 + v * 0.53 + u * 0.03, s.zq - 0.1]); put('chart', 5, (u, v) => { const a = (u - 0.5) * 2.1; return [Math.sin(a) * R, my + v * 0.33 + u * 0.03, mastAt(s, last, my + v * 0.33) + Math.cos(a) * R]; }); put('tally', 5, (u, v) => { const a = Math.PI + (u - 0.5) * 2; return [Math.sin(a) * R, my + v * 0.22, mastAt(s, 0, my + v * 0.22) + Math.cos(a) * R]; });
   pictures(s).forEach(([z, yy, sd, tilt], i) => { const p = F.lining(z, yy), e = F.lining(z + 0.2, yy), dx = (e.x - p.x) / 0.2, w = PIC.w - 0.05, h = PIC.h - 0.05; put(`face${i}` as Area, 1, (u, v) => { const a = (u - 0.5) * w, b = (v - 0.5) * h, A = a * Math.cos(tilt) - b * Math.sin(tilt), Y = a * Math.sin(tilt) + b * Math.cos(tilt); return [sd * (p.x - 0.085 + dx * A * sd), yy + Y, p.z + A * sd]; }, 0.9); });
   const geo = g.done().paint([]), m = makeMat('base', { uniforms: { uSeed: uSeed as never, uInk: { value: tex } }, fhead: 'uniform sampler2D uInk;', cut: 'vec4 ik=texture2D(uInk,vT.xy); if(ik.a<.5) discard;', frag: 'gloss=0.;' }); m.fragmentShader = m.fragmentShader.replace('vec3 alb=vC.rgb;', 'vec3 alb=vC.rgb*ik.rgb;\n#ifdef HI\nalb*=ik.rgb;\n#endif\n'); const mesh = new THREE.Mesh(geo, m); mesh.castShadow = false; return mesh;
 }
