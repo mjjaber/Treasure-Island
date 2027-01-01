@@ -53,7 +53,7 @@ export const HUSHWATER: Isle = {
       if (h.k !== 'hermit') { t.solid(box(x, z, h.y - 0.4, h.y + h.h, h.w / 2, h.d / 2, h.yaw), box(x, z, h.y + h.h, h.y + h.h + 1.2, h.w * 0.46, h.d * 0.22, h.yaw)); return; }
       const wall = (lx: number, lz: number, hw: number, hd: number, y0 = h.y - 0.3, y1 = h.y + h.h) => { const [a, b] = local(o, lx, lz); t.solid(box(a, b, y0, y1, hw, hd, h.yaw)); }, w = h.w / 2, d = h.d / 2, door = 0.62; wall(0, 0, w, d, h.y - 0.35, h.y); wall(0, d, w, 0.1); wall(w, 0, 0.1, d); wall(-w, 0, 0.1, d); for (const e of [-1, 1]) wall(e * (w + door) * 0.5, -d, (w - door) / 2, 0.1);
       wall(-1.5, 1.2, 0.75, 0.5, h.y, h.y + 0.8); wall(1.9, 1, 0.55, 1.1, h.y, h.y + 0.5); wall(-2.25, -1.6, 0.4, 0.4, h.y, h.y + 1.1); const [bx, bz] = local(o, -1.5, 1.2); t.spot({ x: bx, z: bz, y: h.y, r: 2.2, label: 'Read the diary', icon: 'map', deed: 'hushdiary' });
-      t.sight('hermit', 'The house of Ansel Quill', 'One cup, one plate, one chair, and three ear trumpets. “Gone to listen. Back when it is quiet.”', x, z, 5, h.y); put(i, t, 'fire', { k: 'candles', x: bx + 0.25, z: bz - 0.45, y: h.y + 0.83, n: 2, r: 0.1, s: 0.8 });
+      t.sight('hermit', 'The house of Ansel Quill', 'One chair, three plates, dust on two of them. A note: “Gone to listen. Back when it is quiet.”', x, z, 5, h.y); put(i, t, 'fire', { k: 'candles', x: bx + 0.25, z: bz - 0.45, y: h.y + 0.83, n: 2, r: 0.1, s: 0.8 });
     });
 
     // boards to walk on
