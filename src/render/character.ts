@@ -35,7 +35,7 @@ const SAILOR: Record<string, Act> = {
   ...Object.fromEntries(V.CUTS.map((c, i) => ['cut' + i, A(V.cut(i), 0.05, c.len)])), block: A(V.block, 0.09),
 };
 const DRIFTER: Record<string, Act> = { idle: A(H.shamble, 0.3), attack: A(H.wind(false), 0.1), attackB: A(H.wind(true), 0.14), slam: A(H.slam, 0.05, H.SLAM_LEN), aim: A(H.level, 0.16), dead: A(V.dead, 0.12) };
-const CARRY: Record<string, string> = { crate: 'carryL', keg: 'carryL', maw: 'carryL', ambergris: 'carryL', chest0: 'carryL', chest1: 'carryL', chest2: 'carryL', chest3: 'carryL', chest4: 'carryL', relic: 'carryM', relic2: 'carryM', idol: 'carryM', pearl: 'carryM', core: 'carryS', bosscore: 'carryS', bottle: 'carryS', fruit: 'carryS', fish: 'carryS' };
+const CARRY: Record<string, string> = { crate: 'carryL', goose: 'carryL', keg: 'carryL', maw: 'carryL', ambergris: 'carryL', chest0: 'carryL', chest1: 'carryL', chest2: 'carryL', chest3: 'carryL', chest4: 'carryL', relic: 'carryM', relic2: 'carryM', idol: 'carryM', pearl: 'carryM', core: 'carryS', bosscore: 'carryS', bottle: 'carryS', fruit: 'carryS', fish: 'carryS' };
 
 // Bodies are built the first time they are needed and shared by everyone with the same look.
 const near = new Map<string, THREE.BufferGeometry>(), far = new Map<string, THREE.BufferGeometry>();

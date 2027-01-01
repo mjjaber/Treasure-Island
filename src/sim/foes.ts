@@ -50,7 +50,7 @@ export class Foes {
   }
   parried(m: Mob) { if (STEEL.includes(m.v) && ['wind', 'hit', 'swoop', 'up', 'leap'].includes(m.st)) this.to(m, 'stun'); }
   died(m: Mob) {
-    const S = this.S, F = FOES[m.v]; if (m.v === WISP) { for (const q of this.all(WISP)) if (q !== m && hyp(q.x - m.x, q.z - m.z) < 3.2) q.hp = Math.min(q.hp, 10); return; } const sea = m.v === COILER; F.loot.forEach((k, i) => { const a = (i / F.loot.length) * TAU, d = F.boss ? (sea ? 5 : 2) : 0.4; S.spawnItem(k, m.x + Math.cos(a) * d, sea ? 0 : Math.max(0, ground(m.x, m.z)) + 0.5, m.z + Math.sin(a) * d, 0, { keep: S.env.t + 900 }); });
+    const S = this.S, F = FOES[m.v]; S.jobs.beast(m); if (m.v === WISP) { for (const q of this.all(WISP)) if (q !== m && hyp(q.x - m.x, q.z - m.z) < 3.2) q.hp = Math.min(q.hp, 10); return; } const sea = m.v === COILER; F.loot.forEach((k, i) => { const a = (i / F.loot.length) * TAU, d = F.boss ? (sea ? 5 : 2) : 0.4; S.spawnItem(k, m.x + Math.cos(a) * d, sea ? 0 : Math.max(0, ground(m.x, m.z)) + 0.5, m.z + Math.sin(a) * d, 0, { keep: S.env.t + 900 }); });
     if (F.boss) { this.rest.set(m.v, 900); S.ev('banner', `${F.name} is beaten`, sea ? 'The ropes of it sink, one after the other' : 'It was sitting on quite a lot of gold'); S.ev('rew', 200, 'any', 60, F.name); if (m.voy) S.ev('fell', m.v); S.saga.felled(m.v); }
   }
   /** A ball or a shot, against all of it. */

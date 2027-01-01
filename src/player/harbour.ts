@@ -27,8 +27,8 @@ export function appraisal(g: Game, h: Island): string {
   const { sold, stay, loot, moored } = alongside(g.items, s, g.voyage), here = nearestIsland(s.x, s.z, (i) => i.type === 'haven') === h, pay = holdPays(loot), next = [3, 6, 9].find((n) => n > loot), due = sold.length - loot;
   // she lies out in the bay, and what is aboard would not be sold
   const far = leftBehind(g, h), out = !(here && moored) && inReach(s, h) && worthy(g, s).some((i) => !elsewhere(i, g.voyage, h.x, h.z));
-  if (here && due) L.push(`${due} crate${due > 1 ? 's' : ''} of spice, just as it was promised. Let me have ${due > 1 ? 'them' : 'it'}.`);
+  const gee = g.voyage?.cargo; if (here && due) L.push(gee ? 'So that is Gerald. He looks like an admiral already. Let me have him, and mind the beak.' : `${due} crate${due > 1 ? 's' : ''} of spice, just as it was promised. Let me have ${due > 1 ? 'them' : 'it'}.`);
   if (here && loot) L.push(`${loot} piece${loot > 1 ? 's' : ''} to sell.${pay.n ? ` I call that ${pay.name} and pay ${percent(pay)} more.` : ''}${next ? ` Bring me ${next} at once and I pay ${percent(holdPays(next))} more.` : ''}`);
   if (out) L.push('You have treasure aboard, but your ship lies too far out to unload. I can bring her round, treasure and all.'); else if (far) L.push(`Your ship is a long way off. I can send for her, but not for her treasure: that would be left afloat near ${far}.`);
-  if (here && stay.length) L.push(stay.length > 1 ? `The crates of spice I leave alone. Those are for ${g.voyage!.where}.` : `The crate of spice I leave alone. That one is for ${g.voyage!.where}.`); return L.join(' ') || full;
+  if (here && stay.length) L.push(gee ? `The goose stays aboard. He is expected in ${g.voyage!.where}.` : stay.length > 1 ? `The crates of spice I leave alone. Those are for ${g.voyage!.where}.` : `The crate of spice I leave alone. That one is for ${g.voyage!.where}.`); return L.join(' ') || full;
 }

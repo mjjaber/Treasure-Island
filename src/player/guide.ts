@@ -9,7 +9,7 @@ import { Island, islands, nearestIsland } from '../world/world';
 
 /** Treasure that lies or floats about and that nobody has picked up yet: the nearest piece and how many there are. What lies on the sea floor does not count, it may be out of reach. */
 export function loose(items: Item[], x: number, z: number) {
-  const L = items.filter((i) => !i.holder && !i.space && !(i.voy && i.k === 'crate') && i.k !== 'soup' && LOOT[i.k]?.value && (i.fl || i.y > -1) && hyp(i.x - x, i.z - z) < (i.fl ? 150 : 90)).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z));
+  const L = items.filter((i) => !i.holder && !i.space && !(i.voy && (i.k === 'crate' || i.k === 'goose')) && i.k !== 'soup' && LOOT[i.k]?.value && (i.fl || i.y > -1) && hyp(i.x - x, i.z - z) < (i.fl ? 150 : 90)).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z));
   return L.length ? { at: L[0], name: LOOT[L[0].k].name, n: L.length } : null;
 }
 
