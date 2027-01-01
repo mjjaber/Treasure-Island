@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Rng } from '../../../core/rng';
 import { lerp, smooth, TAU } from '../../../core/math';
-import { LIGHT_GLSL, rawMat, SHADE_GLSL } from '../../materials';
+import { sound } from '../../../core/audio';
+import { G, LIGHT_GLSL, rawMat, SHADE_GLSL } from '../../materials';
+import { lightBeam } from '../../town/beam';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import { Skin, Stuff, vary } from '../stuff';
 import { join, tag } from '../stuff/mesh';
@@ -141,3 +143,10 @@ export function soot(s: Stuff, x: number, z: number, r: number, f: (a: number, v
   const n = Math.round(Math.min(s.tier > 1 ? 88 : 48, 24 + r * 3)), m = Math.round(Math.min(s.tier > 1 ? 27 : 14, 4 + r)), P: number[] = [], C: number[] = [], I: number[] = [], c = new THREE.Color(col); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, v = j / m, X = x + Math.cos(a) * r * v, Z = z + Math.sin(a) * r * v; P.push(X, s.ground(X, Z) + 0.07, Z); C.push(c.r, c.g, c.b, Math.max(0, Math.min(1, f(a, v)))); } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); sootM ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false }); const M = new THREE.Mesh(g, sootM); M.matrixAutoUpdate = false; M.renderOrder = 1; s.k.add(M, false);
 }
+
+/** Sounds that come from a place now and then, while somebody is near enough to hear them. `every` in seconds. */
+export interface Murmur { k: string; x: number; y: number; z: number; every: number; r?: number; v?: number; /** only after dark, or only by day */ when?: 'night' | 'day' }
+export const murmur = (L: Murmur[]) => { const next = L.map(() => 0); return (c: Ctx) => { if (c.under) return; for (let i = 0; i < L.length; i++) { if (c.t < next[i] && next[i] - c.t < 300) continue; const m = L[i]; next[i] = c.t + m.every * (0.6 + 0.8 * Math.random()); if (m.when && (m.when === 'night') !== c.night > 0.45) continue; if (Math.hypot(c.cam.x - m.x, c.cam.z - m.z) < (m.r ?? 30)) sound.play(m.k, m.x, m.y, m.z, m.v ?? 1); } }; };
+/** The beam of a lighthouse that turns by itself, also when it is only seen from the sea. `SPIN` radians a second. */
+export const SPIN = 0.32;
+export function beacon(k: Kit, x: number, y: number, z: number, len: number, r0: number, r1: number) { const m = lightBeam(len, r0, r1), q = new THREE.Matrix4().makeTranslation(x, y, z), rot = new THREE.Matrix4(); m.matrixAutoUpdate = false; m.onBeforeRender = () => { m.matrixWorld.copy(q).multiply(rot.makeRotationY(G.uFogP.value.w * SPIN)); }; m.matrixWorldAutoUpdate = false; m.matrixWorld.copy(q); return k.add(m, false); }
