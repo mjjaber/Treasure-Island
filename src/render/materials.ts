@@ -3,6 +3,7 @@ import { MAP_HALF, heightMap, MAP_N } from '../world/world';
 import { giants, NG, NW, OPEN_N, openMap, sea, SEA_GLSL, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
 import { TIDE_GLSL } from './shore';
+import { SAIL_ALB, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
 
 /** Uniforms shared by every material; updated once per frame. */
 /** Stands in for the ground cover picture until that has been painted. */
@@ -76,6 +77,8 @@ uniform vec4 uLp[4]; uniform vec3 uLc[4];
 #endif
 /** Height of the water straight above or below the point being lit: storm waves lift and drop it by many metres. Set it before any of the functions below; 0 in calm seas. */
 float SEA=0.;
+/** Set to 1 for things below sea level that are not in the sea (the inside of a ship). */
+float dry=0.;
 vec3 tone(vec3 c){ c=c/(1.+max(max(c.r,c.g),c.b)*.22)*1.16; return clamp(c,0.,1.); }
 /** Linear light to whatever the current target wants. */
 vec3 outc(vec3 c){
@@ -96,7 +99,7 @@ vec3 lampsAt(vec3 wp,vec3 n){ vec3 l=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=uLp
 vec3 lightAt(vec3 wp,vec3 n){
   float nl=dot(n,uSunDir); float w=clamp(nl*.85+.15,0.,1.);
   vec3 l=mix(uAmbGnd,uAmbSky,n.y*.5+.5)+uSunCol*w+vec3(uFlash);
-  if(wp.y<SEA){ vec3 a=exp(max(wp.y-SEA,-26.)*vec3(.13,.045,.035)); l=l*a*vec3(.75,1.,1.02)+vec3(.0,.02,.03); }
+  if(wp.y<SEA&&dry<.5){ vec3 a=exp(max(wp.y-SEA,-26.)*vec3(.13,.045,.035)); l=l*a*vec3(.75,1.,1.02)+vec3(.0,.02,.03); }
   return l+lampsAt(wp,n); }
 `;
 /** Where the nearest ships are. wet() is the sea cut out to the shape of the hull; aboard() says whether something is on or in a ship, and so dry even when a wave stands higher than the deck. */
@@ -132,7 +135,7 @@ float caustic(vec3 wp){ vec2 u=(wp.xz+uSunDir.xz/max(uSunDir.y,.3)*(-wp.y))*.105
 vec3 shade(vec3 wp,vec3 n,vec3 gn,vec3 alb,float gloss,float ao,float trans){
   vec3 V=normalize(uCam-wp); float nl=dot(n,uSunDir); float sh=cloudLit(wp.xz); if(nl>-.2||trans>0.) sh*=sunLit(wp,trans>0.&&dot(gn,uSunDir)<0.?-gn:gn);
   vec3 sun=uSunCol*sh*1.32; float w=clamp(nl*.95+.05,0.,1.); vec3 amb=mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84;
-  vec3 wa=vec3(1.); if(wp.y<SEA){ float d=min(SEA-wp.y,30.); wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
+  vec3 wa=vec3(1.); if(wp.y<SEA&&dry<.5){ float d=min(SEA-wp.y,30.); wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
   vec3 l=amb*ao+sun*w*mix(ao,1.,.55)+vec3(uFlash);
   l+=sun*trans*(pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),4.)*.9+clamp(-nl,0.,1.)*.55);
   float fr=1.-max(dot(n,V),0.); fr*=fr; l+=uAmbSky*fr*fr*.45*ao; l+=lampsAt(wp,n)*mix(ao,1.,.5); vec3 c=alb*l;
@@ -143,7 +146,7 @@ vec3 veil(vec3 c,vec3 wp){
   vec3 d=wp-uCam; float L=length(d);
   if(uFogP.z>.5){ vec3 T=exp(-L*uFogP.x*vec3(2.1,.95,.8)); vec3 v=d/max(L,.01); return c*T+mix(uFogCol,uFogSun,clamp(v.y*.5+.5,0.,1.))*(1.-T); }
   // light bends down as it enters the sea, so even far away you look steeply into the shallows: they stay clear and turquoise
-  if(wp.y<SEA-.02){ float vy=d.y/max(L,.01),k=min(L,(SEA-wp.y)/sqrt(1.-(1.-vy*vy)*.565)); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.085))*(uAmbSky*.6+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.15,.14))); }
+  if(wp.y<SEA-.02&&dry<.5){ float vy=d.y/max(L,.01),k=min(L,(SEA-wp.y)/sqrt(1.-(1.-vy*vy)*.565)); vec3 T=exp(-k*vec3(.34,.075,.06)); c=c*T+mix(uShallow,uDeep,1.-exp(-k*.085))*(uAmbSky*.6+uSunCol*.5*max(uSunDir.y,.15))*(1.-exp(-k*vec3(.10,.15,.14))); }
   vec4 f=fogAt(wp); return mix(c,f.rgb,f.a); }
 /** One surface texture with its own scale; d1,d2 are the screen derivatives of uv. */
 vec4 surfTex(float l,vec2 uv,vec2 d1,vec2 d2){ float k=surfInfo(l).x; return textureGrad(uSurf,vec3(uv*k,l),d1*k,d2*k); }
@@ -173,17 +176,10 @@ export interface MatOpt {
   /** Fixed shine and see-through-to-sun amounts for the whole material. */
   gloss?: number; trans?: number;
 }
-const KIND_VHEAD: Partial<Record<Kind, string>> = { rig: 'uniform mat4 uB[NB]; attribute float bone;', sail: 'attribute vec2 suv; uniform vec4 uSail; uniform vec4 uSailC; varying vec2 vS;', fish: 'uniform float uRate,uAmp,uPhase,uBend,uTail;', tentacle: 'uniform vec3 uP[4]; uniform float uRad,uHurt;', terrain: 'attribute vec4 spl,colL,colR; attribute vec2 mor; uniform float uTerr; varying vec4 vSpl,vLow,vRock;' };
+const KIND_VHEAD: Partial<Record<Kind, string>> = { rig: 'uniform mat4 uB[NB]; attribute float bone;', sail: SAIL_VHEAD, fish: 'uniform float uRate,uAmp,uPhase,uBend,uTail;', tentacle: 'uniform vec3 uP[4]; uniform float uRad,uHurt;', terrain: 'attribute vec4 spl,colL,colR; attribute vec2 mor; uniform float uTerr; varying vec4 vSpl,vLow,vRock;' };
 const KIND_VERT: Partial<Record<Kind, string>> = {
   rig: 'mat4 b=uB[int(bone+.5)]; p=(b*vec4(p,1.)).xyz; n=mat3(b)*n;',
-  sail: `
-   // suv.x across (-1..1), suv.y 0 at the yard .. 1 at the boom. uSail: x=lowered, y=belly, z=flutter; battens fold like a fan
-   float lo=uSail.x; vS=suv; float top=uSailC.x+suv.x*1.1-abs(suv.x)*.15; float fold=(1.-lo);
-   p.y=top+(position.y-top)*max(lo,.07);
-   float pan=fract(suv.y*6.); float zig=abs(pan-.5)*2.; p.z+=fold*(zig-.5)*.9;
-   float bel=(1.-suv.x*suv.x)*(.35+.65*sin(3.14159*clamp(suv.y,0.,1.)))*(1.-zig*zig*.22);
-   float fl=sin(t*7.+suv.x*5.+suv.y*9.)*uSail.z*(.25+abs(suv.x))*.3;
-   p.z-=lo*(bel*uSail.y+fl); n=normalize(vec3(suv.x*uSail.y*.5,-.12-.35*cos(3.14159*suv.y)*uSail.y*.3+(pan-.5)*.5*(.3+fold),1.));`,
+  sail: SAIL_VERT,
   tentacle: `
    float tt=position.y; float it=1.-tt; vec3 c=uP[0]*it*it*it+3.*uP[1]*it*it*tt+3.*uP[2]*it*tt*tt+uP[3]*tt*tt*tt;
    vec3 tg=normalize(3.*(uP[1]-uP[0])*it*it+6.*(uP[2]-uP[1])*it*tt+3.*(uP[3]-uP[2])*tt*tt+vec3(0.,.001,0.));
@@ -253,7 +249,8 @@ varying vec4 vC; varying vec3 vW,vN,vO,vOn; varying vec4 vT; varying float vSea;
 varying vec4 vF;
 #endif
 ${kind === 'terrain' ? TIDE_GLSL : ''}
-${kind === 'sail' ? 'varying vec2 vS; uniform sampler2D uEmb; uniform vec3 uEmbC; uniform vec4 uSail;' : ''}${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
+${kind === 'sail' ? SAIL_FHEAD : ''}
+${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
 ${o.fhead ?? ''}
 void main(){
   ${o.cut ?? ''}
@@ -261,7 +258,7 @@ void main(){
   gl_FragColor=vec4(1.); return;
   #else
   vec3 alb=vC.rgb; float emb=0.; SEA=vSea;
-  ${kind === 'sail' ? 'vec2 sq=vec2(vS.x*.86+.57,1.5-vS.y*2.); emb=texture2D(uEmb,clamp(sq,0.,1.)).r*.92*step(.35,uSail.x);' : ''}
+  ${kind === 'sail' ? SAIL_EMB : ''}
   #ifndef HI
   ${kind === 'sail' ? 'alb=mix(alb,uEmbC*(.25+.3*(alb.r+alb.g+alb.b)),emb);' : ''}
   #ifdef DETAIL
@@ -272,8 +269,9 @@ void main(){
   gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),1.);
   #else
   float t=uFogP.w; vec3 gn=normalize(vN); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
-  ${kind === 'sail' ? 'alb=mix(alb,uEmbC*uEmbC,emb);' : ''}
+  ${kind === 'sail' ? SAIL_ALB : ''}
   ${kind === 'terrain' ? TERRAIN_FRAG : SURFACE_FRAG}
+  ${kind === 'sail' ? SAIL_FRAG : ''}
   ${o.frag ?? ''}
   gl_FragColor=vec4(outc(veil(shade(vW,n,gn,alb,gloss,ao,trans)+em,vW)),1.);
   #endif
@@ -290,7 +288,7 @@ const SURFACE_FRAG = /* glsl */ `
     vec4 s=surfTex(ly,uv,d1,d2); alb*=s.r*2.15; ao*=.72+.34*s.g; vec2 g=(s.ba-.5)*2.; gloss=max(gloss,surfInfo(ly).y*(.5+s.g));
     vec3 a=dFdx(vW),b=dFdy(vW); vec3 bp=cross(b,gn),ap=cross(gn,a); vec3 T=bp*d1.x+ap*d2.x,B=bp*d1.y+ap*d2.y; float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); n=normalize(gn+(T*g.x+B*g.y)*im*.8); }
   else { vec2 q=vO.xz+vO.y*vec2(.7,.43); alb*=.93+.14*texture2D(uNoise,q*.31).g; }
-  float ys=vW.y-SEA; if(ys<.55&&ys>-.6){ float wet=smoothstep(.55,.15,ys); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }`;
+  float ys=vW.y-SEA; if(ys<.55&&ys>-.6&&dry<.5){ float wet=smoothstep(.55,.15,ys); alb*=1.-.3*wet; gloss=max(gloss,wet*.3); }`;
 /**
  * Ground, layer by layer: sand, short grass, leaf litter, worn paths, and stone with strata on everything steep.
  * vSpl = share of (sand, grass, rock, path); the rest is leaf litter. vC = colour of what grows there, vLow = sand or soil, vRock = stone.

@@ -31,7 +31,7 @@ function make(p: { kind: ShipKind; label: string; blurb: string; L: number; B: n
   masts.forEach((m, i) => st.push({ type: 'sails', i, x: 0, y: p.deckY, z: m.z, yaw: 0, r: 1.55 }));
   const bz = p.zq + 0.4, bw = halfW(p, bz) * 0.76 - 0.45;
   const put = (type: StationType, x: number, z: number) => { S.push(cyl(x, z, p.holdY, p.holdY + 1.02, 0.44)); st.push({ type, i: 0, x, y: p.holdY, z, yaw: 0, r: 1.5 }); };
-  put('balls', -bw, bz - 2.6); put('planks', bw, bz - 2.6); put('food', -bw, bz - 1.2); put('stove', bw, bz - 1.2);
+  put('balls', -bw, bz - 2.6); put('planks', bw, bz - 2.6); put('food', -bw, bz - 1.2); st.push({ type: 'stove', i: 0, x: 0, y: p.deckY, z: -p.L / 2 + 1.02, yaw: 0, r: 1.9 });
   S.push(box(0, p.zq + 2.5, p.holdY, p.holdY + 0.85, 0.95, 0.6)); st.push({ type: 'map', i: 0, x: 0, y: p.holdY, z: p.zq + 1.6, yaw: Math.PI, r: 1.7 });
   const holes: ShipSpec['holes'] = []; for (let i = 0; i < p.nh / 2; i++) for (const side of [-1, 1] as const) { const z = lerp(-p.L * 0.27, p.L * 0.33, i / (p.nh / 2 - 1)) + side * 0.35, y = p.holdY + 0.55 + (i % 2) * 0.5; holes.push({ x: side * (inner({ ...p, masts, cannons } as never, z, y) + 0.3), y, z, side }); }
   return { ...p, masts, cannons, wheel, capstan, hatch, solids: S, stations: st, holes, spawn: { x: 1.2, y: p.deckY, z: p.capZ + 1.9 }, lantern: { x: 0, y: p.qdY + 3.1, z: p.L / 2 - 0.1 }, bow: { x: 0, y: p.deckY, z: -p.L / 2 } };

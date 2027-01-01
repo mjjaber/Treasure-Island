@@ -72,9 +72,9 @@ export class FishMenus {
       b.append(W, el('<p class="small gap">The board changes every morning, and every tavern has its own.</p>')); b.scrollTop = top;
     });
   }
-  /** The little stove in the hold. */
+  /** The little stove in the bow. */
   cook() {
-    const b = this.m.card('fcook', 'The stove', 'Below deck', 'creelcard'); this.m.live(() => {
+    const b = this.m.card('fcook', 'The stove', 'Up in the bow', 'creelcard'); this.m.live(() => {
       const L = this.creelList; b.innerHTML = ''; if (!L.length) { this.empty(b, 'A warm stove and nothing to put on it. That is the saddest thing on the ship.'); return; }
       b.append(el(`<p class="say">Pick one for the pan. You have ${Math.round(this.g.player.hp)} of 100 health.</p>`)); const G = el('<div class="tray"></div>'); L.forEach((c, i) => { const t = this.tile(c, `${kgText(c.g)} <em class="hp">${ic('heart')}+${mealHp(c, true)}</em>`); t.addEventListener('click', () => { sound.play('fuse'); this.do(['fcook', i]); }); G.append(t); }); b.append(G);
     });
