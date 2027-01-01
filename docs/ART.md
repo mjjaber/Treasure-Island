@@ -17,6 +17,7 @@ Design for level 2. Check 0 (must still look tidy and run without a GPU), 1 and 
 The phone budget for the whole frame at level 2 is about 260 draw calls and 700k triangles *including* the shadow pass, at 50 fps or better. Use instancing, merge static things, hide what is far or behind.
 Level 0 must stay under about 130k triangles and must not gain expensive per-pixel work.
 JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in vertex shaders, not by rewriting matrices of hundreds of things.
+Changing level makes up to a hundred shaders and the surface textures: `ahead.ts` prepares them a few at a time while the present level goes on being drawn, and the governor changes over when they are there. It finds every material made with `makeMat` or `rawMat`. Use those, and make a material once at the start rather than when its thing first appears.
 
 ## Building blocks
 - `geo.ts` **`GB`**: builds vertex-coloured meshes. `color(hex, a)`, `mat('wood')` picks the surface texture, `box/cyl/ball/lathe/tube/quad/tri`, `push/pop`, `grad` for baked darkening, `build({ smooth: 50 })` rounds the shading over edges flatter than 50 degrees (use it for anything organic or round). `color` alpha means: light it gives off (base, rig, tentacle), or how much it sways (sway).
