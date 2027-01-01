@@ -40,6 +40,11 @@ function drink(p: Pose, m: Mood, low: number) {
   hand(p, 1, lerp(0.17, 0.045, e), lerp(low, 0.315, e), lerp(-0.27, -0.235, e), { dx: lerp(0.05, -0.15, e), dy: 1 - 0.25 * tip, dz: 0.75 * tip, ux: 0.7, uy: -0.25, uz: 0.9, g: 0.8, qy: lerp(-0.7, -0.35, e) }); p.b.nx += 0.2 * tip - 0.05 * e; p.b.jaw = 0.12 * tip; p.b.lid = Math.max(p.b.lid, 0.45 * tip); p.b.ny *= 1 - e * 0.8;
   if (t > 3.1 && t < 4.4) p.b.sm += 0.5 * pulse(t, 3.1, 3.4, 4, 4.4); // that was good
 }
+/** Somebody with a pipe: takes it by the bowl now and then, draws on it and looks pleased. Smokers have no mug, the pipe would be in its way. */
+const puffing: Move = (p, m) => {
+  const cyc = 10 + (m.seed % 1) * 5, t = fr(m.T / cyc + m.seed) * cyc, e = pulse(t, 0.2, 1.1, 4.2, 5.2) * (1 - (m.say ?? 0)), draw = pulse(t, 1.4, 1.9, 2.5, 3.1) * e;
+  mixArm(p, 1, e, () => hand(p, 1, 0.085, 0.262, -0.205, { dx: -0.1, dy: 0.95, dz: 0.3, ux: 0.75, uy: -0.2, uz: 0.6, g: 0.72, qx: 0.75, qy: -0.75 })); p.b.nx -= 0.05 * e; p.b.ny *= 1 - e * 0.6; p.b.lid = Math.max(p.b.lid, 0.4 * draw); if (t > 3 && t < 5) p.b.sm += 0.35 * pulse(t, 3, 3.5, 4.4, 5);
+};
 const needles: Move = (p, m) => { const t = m.T * 7.5, c = Math.sin(t), pull = Math.max(0, Math.sin(m.T * 0.9 + m.seed)) ** 20; for (const s of S2) hand(p, s, s * (0.075 + 0.006 * c * s) + (s > 0 ? pull * 0.05 : 0), -0.15 + 0.012 * c * s + (s > 0 ? pull * 0.05 : 0), -0.29 + 0.01 * Math.cos(t) * s, { dx: -s * 0.55, dy: 0.5, dz: -0.65, ux: s * 0.55, uy: -0.35, uz: 0.8, g: 0.85 }); p.b.nx -= 0.24; p.b.lid = Math.max(p.b.lid, 0.25); p.b.by += 0.02 * Math.sin(m.T * 0.9); };
 const netmaking: Move = (p, m) => { const a = m.T * 2.1, w = 0.6 + 0.4 * Math.sin(m.T * 0.6), pull = smooth(0.2, 1, Math.sin(a)); hand(p, -1, -0.15, -0.13, -0.33, { g: 0.85, dx: 0.4, dy: 0.9 }); hand(p, 1, 0.05 + 0.1 * w * Math.cos(a), -0.15 + 0.13 * w * pull, -0.33 - 0.03 * Math.sin(a), { g: 0.9, dx: -0.5, dy: 0.5, dz: -0.6 }); p.b.nx -= 0.2; p.b.ny += 0.06 * Math.cos(a); p.b.by += 0.04 * Math.cos(a); };
 const angling: Move = (p, m) => { const t = m.T, bob = 0.02 * Math.sin(t * 1.1) + 0.05 * Math.max(0, Math.sin(t * 0.43 + m.seed)) ** 10, l = Math.hypot(0.55 + bob, 0.83), y = (0.55 + bob) / l, z = -0.83 / l; hand(p, 1, 0.07, -0.17, -0.31, { dx: 0, dy: y, dz: z, ux: 0.3, uy: 0.2, uz: 1, g: 1 }); hand(p, -1, 0.055, -0.17 - y * 0.15, -0.31 - z * 0.15, { dx: 0, dy: y, dz: z, ux: -0.6, uy: 0.1, uz: 1, g: 0.95 }); p.b.nx -= 0.08; p.b.lid = Math.max(p.b.lid, 0.18); };
@@ -75,7 +80,7 @@ const tally: Move = (p, m, k) => { chat(p, m, k); const t = fr(m.T / 7 + m.seed)
 const talkative = (f: Move, busy: Side | 0 = 0): Move => (p, m, k) => { f(p, m, k); gesture(p, m, busy); };
 /** Name, move, seconds to get into it. Put into the table of actions in character.ts. */
 export const HABITS: Record<string, { f: Move; in: number }> = {
-  rest: { f: talkative(sitting(0.16, () => {})), in: 0.5 }, sip: { f: talkative(sitting(0.12, (p, m) => drink(p, m, -0.16)), 1), in: 0.5 }, knit: { f: talkative(sitting(0.16, needles)), in: 0.5 }, mend: { f: talkative(sitting(0.26, netmaking)), in: 0.5 }, angle: { f: talkative(sitting(0.14, angling), 1), in: 0.5 },
+  rest: { f: talkative(sitting(0.16, () => {})), in: 0.5 }, sip: { f: talkative(sitting(0.12, (p, m) => drink(p, m, -0.16)), 1), in: 0.5 }, puff: { f: talkative(sitting(0.12, puffing)), in: 0.5 }, smoke: { f: (p, m, k) => { chat(p, m, k); puffing(p, m, k); }, in: 0.4 }, knit: { f: talkative(sitting(0.16, needles)), in: 0.5 }, mend: { f: talkative(sitting(0.26, netmaking)), in: 0.5 }, angle: { f: talkative(sitting(0.14, angling), 1), in: 0.5 },
   tune: { f: sitting(0.06, borrow(play)), in: 0.5 }, hail: { f: sitting(0.02, borrow(wave)), in: 0.35 }, snooze: { f: snooze, in: 0.5 },
   write: { f: counter(writing, 0.42, 0.34), in: 0.4 }, plane: { f: counter(planing, 0.34, 0.3), in: 0.4 }, rub: { f: counter(rubbing, 0.06, 0.3), in: 0.4 }, garment: { f: counter(garment, 0.04, 0.05), in: 0.4 }, shell: { f: counter(shell, 0.05, 0.12), in: 0.4 },
   sweep: { f: sweep, in: 0.4 }, paint: { f: paint, in: 0.4 }, chat: { f: chat, in: 0.4 }, tally: { f: tally, in: 0.4 },
