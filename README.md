@@ -47,8 +47,16 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 - Treasure on the sea floor: giant clams with pearls, buried chests, and three guarded hoards
 - Fishing with a rod, rare fish, cook's orders, and a stove on board
 - An atlas that fills up as you find each island's places and secrets
+- The main story, *The Map With No Edge*: a map torn in seven, seven pieces in seven different adventures, and the biggest treasure there is
 - Two tales with chapters, told by the tavern keepers: *The Ninth Lamp*, a voyage through a storm to a lighthouse that is on no chart, and *Soup for a Kraken*, in which somebody finally brings it lunch
-- Three companies to work for: treasure maps and riddles, bounties, and dives
+- Three companies to work for: treasure maps and riddles, bounties, and dives, and on every board three jobs with a grin: a lantern race, strange creatures to clear out, and a goose called Gerald
+- A great white whale to hunt with cannon and harpoon, or to spare
+- Seven strange foes, among them snapping chests, hat-stealing birds, a walking cairn and a sea serpent, besides the drowned and their captains
+- Swordplay with several cuts, blocking and parrying, and legendary weapons to find
+- Birds that ride on your shoulder, from a parrot to a phoenix
+- Ten cloaks that move like cloth, some of them glowing, and twelve dyes for every outfit
+- A sky that changes: northern lights, comets, odd moons, and fireworks over the harbours on feast nights and whenever you win something
+- Music by a small orchestra, with a piece for every moment
 - Wrecks and sunken ruins to dive, sharks, the kraken, a giant shark, skeleton crews, raider ships, storms, fog and night
 - Cutlass, pistol, scattergun, shovel, spyglass, squeezebox, fishing rod and powder kegs
 - Looks for your pirate and your ship, reputation with each company, all saved in the browser
