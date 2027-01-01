@@ -60,6 +60,7 @@ export interface Tools {
   zone(z: Zone): void;
   /** Make a place a landmark that treasure riddles can speak of: "from the stone arch, twelve paces north". Up to four on an island; `label` with its article. Draw it as a site. */ riddle(label: string, x: number, z: number, r?: number): void;
   /** Returns its number, for `secret(g, i, n)`. */ secret(loot: string, x: number, z: number, y?: number): number;
+  /** No grass and no flowers within `r`: under a floor, in a cave. `k`: how bare, 0..1 (default 1). */ bald(x: number, z: number, r: number, k?: number): void;
   noise(k: Noise['k'], x: number, y: number, z: number, r: number, v?: number): void;
   /** A lamp that shines at night. */ lamp(x: number, y: number, z: number, o?: { c?: [number, number, number]; r?: number; size?: number; day?: number }): void;
 }
