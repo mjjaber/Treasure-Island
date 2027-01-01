@@ -101,7 +101,7 @@ export class SeaLife implements Scenery {
   }
   update(c: Ctx) {
     this.prepare(c);
-    this.cm.copy(c.cam); const wet = c.under || (c.cam.y < 14 && -c.ground(c.cam.x, c.cam.z) < 9); // clear shallows show their fish to people on the pier too
+    this.cm.copy(c.cam); const wet = c.under || (c.cam.y < 14 && c.shore > -14 && -c.ground(c.cam.x, c.cam.z) < 9); // clear shallows show their fish to people on the pier too
     this.updateSchools(c, wet); this.updateLocals(c, c.under || c.cam.y < 9); this.bottom.update(c); this.roam.update(c);
   }
 }
