@@ -14,10 +14,11 @@ node tools/sculpt/cli.mjs look shirt /tmp/a.png --low --wire          # the ligh
       --yaw 0,-35,-90   --pitch 10   --at 0,165,-9 --tall 14 (middle and height of the view, cm)   --cell 0.1 (finer)   --size 800
 node tools/sculpt/cli.mjs bake sailor head.a,shirt                    # 2-25 s per part; same input = same bytes
 node tools/sculpt/cli.mjs pack sailor                                 # always last; writes the .bin
+node tools/sculpt/preview/preview.mjs /tmp/out face,row --sheets my.mjs   # the same pictures without a browser, 3-10 s each
 node tools/sculpt/studio/studio.mjs /tmp/out close,bust,moves         # pictures with the real light and the real moves
 node tests/shots.mjs /tmp/out mine --scenes my.mjs --tier 2           # the real game (build first), see ART.md
 ```
-A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts). Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
+A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts), and `bake heads` (about 8 minutes; 62 parts) if you work on heads. Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
 
 ## Where things are
 | file | what |
@@ -33,6 +34,10 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 | `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... |
 | `src/render/people/pages.ts` | loading, texture pages, quality levels. **Register a new set in `FILES`** |
 | `src/render/people/format.ts` | the file format, shared by tool and game |
+| `parts/faces.ts` | the ten faces: one sculpture, a list of numbers for each face |
+| `locks.ts` `parts/hairs.ts` `parts/beards.ts` `parts/strips.ts` | hair: ribbons grown over the head, and the pictures of strands they wear |
+| `parts/hats.ts` `parts/trinkets.ts` | hats; eye patches, earrings, scars, tattoos |
+| `src/render/people/looks.ts` | the lists of the mirror menu (faces, hairstyles, beards, trinkets) and what an old save means |
 | `src/render/people/standin.ts` | who you see until the file has arrived |
 
 ## Sculpting
@@ -61,10 +66,23 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 
 **Hair** needs `grain` (the way the strands run), slot 1 = `hair`, and `under: { headscarf: ... }` like `hair.ts`. The head hides its scalp under `hair.short`; add new hair to `under` of `head.ts` too.
 
+## Heads (set `heads`)
+**A face is a row of numbers** in `FACES` of `faces.ts`: jaw, chin, nose, brow bone, cheekbones, lids, lips, ears, and `age`, `laugh`, `frown`, `stubble`, `freckles`, `spots`, `rosy`... 0 = the mate (`head.b`). Only the right half is sculpted (`half: true`); the halves meet exactly at x = 0, and `skew` in `looks.ts` makes them differ again in the game. To add a face: a line in `FACES`, a line in `FACE_LIST` (at the **end**: saves store the number), bake, pack. All faces share eyes, teeth, neck and chest (`eye.b`, `teeth.b`, `bust`), and the mouth is always in reach of the same jaw.
+
+**Four movements** (`morphs`): smile, worry, strain (teeth shown, nose and eyes screwed up), puffed cheeks. Uniforms: `uFace` = smile, worry, lid, strain; `uFace2` = puff, smile to one side, brows to one side, shadow of the beard. Where skin is pushed together its folds get deeper by themselves (`vIn.w`). `expression()` in `character.ts` decides, `mien` glides. `character.startle()` makes big eyes, `say(seconds)` talks, `hurt()` grimaces.
+
+**What is worn on a head fits every head.** Hair, beards, hats and trinkets are made on `head.b`. Each head stores how it differs (`fit`), and `assemble.ts` moves everything with a `.` in its name that hangs on a bone of the face (not `teeth`, `bust`, `eye`) along with it. So: sculpt on `skinOf('head.b')`, and look at it on the cook (round), the captain (narrow) and the bruiser (wide).
+
+**Hair is a list of locks** (`Lock` in `locks.ts`): a line, a width, a strip. `cut({...})` in `hairs.ts` plants roots `gap` cm apart and lets them `grow`: `flow` = where they want to go, `lift` = height over the skin along the way, `free` = height over the floor below which they just hang. Three layers: 0 closes the head and is all that is left far away, 1 is the haircut, 2 (thin strands) is only for close up. Nothing is see-through. Roots carry the movement of the face, so beards follow the jaw. Baking a hairstyle takes a second. Budget near by: hair 2000-3500 triangles, beard 400-3600 (the two long ones), then thinned with `SPARE` and `BROAD`. Short hair needs few locks: the scalp is painted, and the skin under a beard is darkened in the shader (`shadow`).
+
+**Hats** sit on `band()`, the same line for all. `HATTED` says what disappears under each: hair above the rim, and the skull (3 cm higher).
+
+**Scars and tattoos** are drawings on small flat sheets (`ink.*`), held against the head in the shader: `SCAR_INK` and `TATTOO_INK` in `wardrobe.ts` say where (metres from between the eyes) and how large. At most two at a time. Level 0 leaves them out.
+
 ## Adding an option, step by step
 1. Write the part in `tools/sculpt/parts/`, register it in `PARTS` and on a page of a set in `SETS`.
 2. `look` until the clay is right from all sides, then `look --low --wire`, then `bake`, `pack`.
-3. In `recipe()` add its name to `parts` for the right option and give its slots a colour (`dyes`), then take the option out of the line that returns null. **Everything `recipe()` returns null for is drawn by the older model**, so the game is complete at every step: outfits 0 2 3 5 6, hats 2-6, beards, traders and drifters are still old.
+3. In `recipe()` add its name to `parts` for the right option and give its slots a colour (`dyes`), then take the option out of the line that returns null. **Everything `recipe()` returns null for is drawn by the older model**, so the game is complete at every step: outfits 0 2 3 5 6, traders and drifters are still old.
 4. Studio pictures, then the game at levels 0-3.
 
 Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain words for clothes (`coat`, `apron`). Variety comes cheaply from `FACES` in `wardrobe.ts` (jaw, chin, nose, hook, brow, cheek) before you need a new head.

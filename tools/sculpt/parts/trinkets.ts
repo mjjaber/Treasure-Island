@@ -1,4 +1,4 @@
-import { bell, clamp, curve, dice, noise, smooth, strokes, sub, unit, V3 } from '../kit';
+import { bell, clamp, curve, dice, noise, smooth, sub, unit, V3 } from '../kit';
 import { B } from '../../../src/render/bones';
 import { away, Lock, over } from '../locks';
 import type { Part } from '../part';
@@ -11,13 +11,14 @@ import { hand, headF, tube } from './hairs';
 const at = (x: number, y: number, f: number): V3 => [x * HEAD_K, EYE_Y + y * HEAD_K, -f * HEAD_K];
 
 // ───────── eye patch: a pad of stitched leather on a cord that goes round the head, under the hair ─────────
+/** The cord alone, from edge to edge of the pad. */
+function cord(s: 1 | -1): Lock[] { const p = curve([[2.3, 1.9, 9.9], [-0.4, 4.3, 9.9], [-3.6, 6.3, 7.6], [-6.3, 6.6, 2.6], [-6.6, 5.0, -4], [-3.4, 3.4, -9.2], [1.5, 2.2, -9.6], [6, 1.6, -5.2], [7.3, 1.3, 0.5], [6.6, 1.0, 4.6], [5.5, 0.75, 8.0]].map(([x, y, f]): V3 => at(s * x, y, f)), 30).map((q, i, a) => (i && i < a.length - 1 ? over(headF, q, 0.3) : q)); return [{ p, n: p.map((q) => away(headF, q)), w: [0.27], on: 'strip.ribbon', share: 1, u: 0, round: 1, across: 3, layer: 0, bind: () => [B.head, B.head, 0], root: [0, EYE_Y + 14, 0], v: [0, 1] }]; }
 /** `s` 1 = over their right eye, -1 = over the left. */
 function patch(s: 1 | -1): Part {
-  const c = at(s * (EYE[0] + 0.1), -0.05, EYE[2] + EYE_R + 0.45), n = unit([s * 0.3, 0.02, -1]), pad = (x: number, y: number, z: number) => { const dx = (x - c[0]) * s, dy = y - c[1], k = Math.hypot(dx / (dy > 0 ? 3.05 : 2.75), dy / (dy > 0 ? 2.25 : 2.6)) ; const d = (x - c[0]) * n[0] + dy * n[1] + (z - c[2]) * n[2], dome = -0.75 * k * k; return { d: d - dome, k }; };
-  const way: V3[] = [[2.2, 1.7, 9.8], [-0.4, 4.3, 9.9], [-3.6, 6.3, 7.6], [-6.3, 6.6, 2.6], [-6.6, 5.0, -4], [-3.4, 3.4, -9.2], [1.5, 2.2, -9.6], [6, 1.6, -5.2], [7.3, 1.3, 0.5], [6.6, 1.0, 4.6], [5.2, 0.8, 7.6]].map(([x, y, f]) => over(headF, at(s * x, y, f), 0.3) as V3), line = curve(way, 44), cord = strokes([{ p: line, r: [0.42], up: line.map((q) => away(headF, q)), flat: 0.55 }], 0.05, (_s, al) => 0.03 * Math.sin(al * 9)).f;
-  const f = (x: number, y: number, z: number) => { const q = pad(x, y, z), body = Math.max(Math.abs(q.d) - 0.14 - 0.06 * bell(q.k - 0.97, 0.06) + 0.05 * bell(q.k - 0.86, 0.035), (q.k - 1) * 2.1); return Math.min(body, cord(x, y, z)); };
-  return { name: s > 0 ? 'patch.r' : 'patch.l', lo: [-10, EYE_Y - 4, -14], hi: [10, EYE_Y + 11, 13], cell: 0.16, tris: [420, 150, 50], texel: 9, loose: 0.0005, slots: ['leather2', 'leather', 'dark', 'thread'], bind: () => [B.head, B.head, 0], charts: [flat([0, 0, -1]), around([0, EYE_Y + 3, 0], 9, 180, { scale: 0.55 }), flat([0, 1, 0], [0, 0, -1], { scale: 0.45 }), flat([0, -1, 0], [0, 0, -1], { scale: 0.45 })], focus: (_x, _y, z) => (z < -9 ? 1.5 : 0.7),
-    layers: [{ f, paint: (o, x, y, z) => { const q = pad(x, y, z), onPad = Math.abs(q.d) < 0.4 && q.k < 1.1, a = Math.atan2(y - c[1], (x - c[0]) * s), st = onPad ? bell(q.k - 0.86, 0.03) * smooth(0.2, 0.6, Math.sin(a * 24)) : 0; o.b = onPad ? 0.22 * smooth(0.5, 0.75, noise(x * 1.1, y * 1.1, 3)) + 0.4 * o.edge : 0.25; o.d = st * 0.8; o.b *= 1 - o.d; o.shade = 0.85 + 0.35 * (noise(x * 2.3, y * 2.3, z * 2.3) - 0.5) + 0.35 * o.edge - 0.35 * o.deep; o.gloss = 0.16 - 0.1 * o.deep; } }] };
+  const c = at(s * (EYE[0] + 0.1), -0.05, EYE[2] + EYE_R + 0.8), n = unit([s * 0.3, 0.02, -1]), pad = (x: number, y: number, z: number) => { const dx = (x - c[0]) * s, dy = y - c[1], k = Math.hypot(dx / (dy > 0 ? 3.05 : 2.75), dy / (dy > 0 ? 2.25 : 2.6)) ; const d = (x - c[0]) * n[0] + dy * n[1] + (z - c[2]) * n[2], dome = -0.95 * k * k; return { d: d - dome, k }; };
+  const f = (x: number, y: number, z: number) => { const q = pad(x, y, z), body = Math.max(Math.abs(q.d) - 0.14 - 0.06 * bell(q.k - 0.97, 0.06) + 0.05 * bell(q.k - 0.86, 0.035), (q.k - 1) * 2.1); return body; };
+  return { name: s > 0 ? 'patch.r' : 'patch.l', lo: [s > 0 ? -0.5 : -8.5, EYE_Y - 4, -14], hi: [s > 0 ? 8.5 : 0.5, EYE_Y + 4, -5], cell: 0.12, tris: [170, 60, 24], texel: 11, slots: ['leather2', 'leather', 'dark', 'thread'], bind: () => [B.head, B.head, 0], charts: [flat([0, 0, -1], [0, 1, 0], { bias: 0.5 }), flat([0, 0, 1], [0, 1, 0], { scale: 0.3 })],
+    layers: [{ f, paint: (o, x, y, z) => { const q = pad(x, y, z), a = Math.atan2(y - c[1], (x - c[0]) * s), st = bell(q.k - 0.86, 0.03) * smooth(0.2, 0.6, Math.sin(a * 24)); o.d = st * 0.8; o.b = (0.18 * smooth(0.5, 0.75, noise(x * 1.1, y * 1.1, 3)) + 0.35 * o.edge) * (1 - o.d); o.c = 0.5 * (1 - o.b - o.d); o.shade = 0.85 + 0.35 * (noise(x * 2.3, y * 2.3, z * 2.3) - 0.5) + 0.35 * o.edge - 0.35 * o.deep; o.gloss = 0.16 - 0.1 * o.deep; } }] };
 }
 
 // ───────── earrings ─────────
@@ -51,4 +52,4 @@ const PICTURES: Record<string, () => Part> = {
   'ink.chin': () => scar('chin', 3, 3.6, [[0.6, 1.35], [0.2, 0.5], [0.05, -0.4], [-0.45, -1.3]], 2, 0.2, 7),
   'ink.nose': () => scar('nose', 5, 2.4, [[-2.1, 0.45], [-0.8, 0.1], [0.5, 0.05], [2.0, -0.5]], 0, 0.22, 9),
 };
-export const TRINKETS: Record<string, () => Part> = { 'patch.r': () => patch(1), 'patch.l': () => patch(-1), 'ring.r': () => hand('ring.r', () => hoop(1)), 'ring.l': () => hand('ring.l', () => hoop(-1)), 'ring.pearl': () => hand('ring.pearl', () => pearl(-1), { slots: ['white', 'metal', 'white', 'dark'] }), ...PICTURES };
+export const TRINKETS: Record<string, () => Part> = { 'patch.r': () => patch(1), 'patch.l': () => patch(-1), 'cord.r': () => hand('cord.r', () => cord(1), { slots: ['hair', 'dark', 'leather2', 'dark'] }), 'cord.l': () => hand('cord.l', () => cord(-1), { slots: ['hair', 'dark', 'leather2', 'dark'] }), 'ring.r': () => hand('ring.r', () => hoop(1)), 'ring.l': () => hand('ring.l', () => hoop(-1)), 'ring.pearl': () => hand('ring.pearl', () => pearl(-1), { slots: ['white', 'metal', 'white', 'dark'] }), ...PICTURES };

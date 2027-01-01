@@ -17,8 +17,9 @@ const mod = (v: number, m: number) => ((Math.round(v) % m) + m) % m, or = (v: nu
 export interface HeadChoice { face: number; hair: number; beard: number; patch: number; rings: number; scar: number; tattoo: number; }
 /** What a Look means for the head. Old hair colours came with a style of their own (the third line). */
 export function headOf(l: Look): HeadChoice {
-  return { face: or(l[AT.face], mod(l[0] * 7 + l[1] * 3 + l[2] * 5 + l[5], FACE_LIST.length), FACE_LIST.length), beard: mod(l[4] || 0, BEARDS.length),
-    hair: or(l[AT.hair], [0, 1, 2, 1, 0, 2][mod(l[2], 6)], STYLES.length), patch: or(l[AT.patch], 0, PATCHES.length), rings: or(l[AT.rings], 0, RINGS.length), scar: or(l[AT.scar], 0, SCARS.length), tattoo: or(l[AT.tattoo], 0, TATTOOS.length) };
+  const n = (i: number) => or(l[i], 0, 1e6);
+  return { face: or(l[AT.face], mod(n(0) * 7 + n(1) * 3 + n(2) * 5 + n(5), FACE_LIST.length), FACE_LIST.length), beard: or(l[4], 0, BEARDS.length),
+    hair: or(l[AT.hair], [0, 1, 2, 1, 0, 2][mod(n(2), 6)], STYLES.length), patch: or(l[AT.patch], 0, PATCHES.length), rings: or(l[AT.rings], 0, RINGS.length), scar: or(l[AT.scar], 0, SCARS.length), tattoo: or(l[AT.tattoo], 0, TATTOOS.length) };
 }
 /** Writes down everything a shorter list leaves open (an old save), so that later changes of skin or hair colour do not change the face too. */
 export function complete(l: Look): Look { const h = headOf(l), q = [...l] as Look; for (const k of Object.keys(AT) as (keyof typeof AT)[]) q[AT[k]] = h[k]; return q; }
