@@ -18,7 +18,7 @@ export const CANDLEWOOD_ART: IsleArt = {
   },
   *near(k) {
     const s = slim(new Stuff(k), 0.32), lo = s.q * 0.8, F = new Flames(), M = k.sites('mother')[0]; fires.set(k, F); yield* s.all();
-    let g = new Sculpt(1); mother(g, M.x, M.y, M.z, s.tier > 1 ? 48 : 24, s.tier > 1 ? 38 : 12); s.put(g); yield; g = new Sculpt(s.q); ledge(s, g, M.x, M.y, M.z); s.put(g); yield; for (let n = 0; n < CW.flights.length; n++) { flightOf(s, CW.flights[n], 90 + n); yield; }
+    let g = new Sculpt(1); mother(g, M.x, M.y, M.z, s.tier > 1 ? 46 : 24, s.tier > 1 ? 34 : 12); s.put(g); yield; g = new Sculpt(s.q); ledge(s, g, M.x, M.y, M.z); s.put(g); yield; for (let n = 0; n < CW.flights.length; n++) { flightOf(s, CW.flights[n], 90 + n); yield; }
     for (const q of k.sites('sister')) { g = new Sculpt(s.q); g.push(q.x, q.y, q.z, q.yaw); sister(g, q.n, 50 + q.n); g.pop(); s.put(g); const c = crown(q.n), cs = Math.cos(q.yaw), sn = Math.sin(q.yaw); F.add([q.x + c[0] * cs + c[2] * sn, q.y + c[1] * 1.03 + 0.12, q.z - c[0] * sn + c[2] * cs], 0.42, 0.42, 0, 2.4); yield; }
     const top: V3 = [M.x + 0.4, M.y + CW.mother.h + 1.35, M.z - 0.1]; F.add(top, 2.3, 0.5, 1, 6.5); F.add([top[0], top[1] - 0.15, top[2]], 4.6, 0.44, 1, 17); F.build(k);
     g = new Sculpt(lo); const h = new Sculpt(lo), tops = k.sites('lampgate'); for (const q of tops) { lampgate(s, g, h, q); if (q.n % 3 === 2) yield; } for (const q of k.sites('lamppost')) lamppost(g, h, q); s.put(g); s.hang(h, (x, y, z) => { let b = 0, d = 1e9; for (const q of [...tops, ...k.sites('lamppost')]) { const e = Math.hypot(x - q.x, z - q.z); if (e < d) { d = e; b = q.y + (q.k === 'lamppost' ? 3.5 : 2.9); } } return swing(() => b)(x, y, z); }); yield;
