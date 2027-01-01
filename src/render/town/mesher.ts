@@ -102,7 +102,7 @@ export class Mesher {
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, k = 1) {
     const m = this.m, b = this.b, i = b.nv++; const X = m[0] * x + m[3] * y + m[6] * z + m[9], Y = m[1] * x + m[4] * y + m[7] * z + m[10], Z = m[2] * x + m[5] * y + m[8] * z + m[11];
     b.p[i * 3] = X; b.p[i * 3 + 1] = Y; b.p[i * 3 + 2] = Z;
-    const a = m[0] * nx + m[3] * ny + m[6] * nz, c = m[1] * nx + m[4] * ny + m[7] * nz, d = m[2] * nx + m[5] * ny + m[8] * nz, l = 127 / (Math.sqrt(a * a + c * c + d * d) || 1); b.n[i * 4] = a * l; b.n[i * 4 + 1] = c * l; b.n[i * 4 + 2] = d * l;
+    const a = m[0] * nx + m[3] * ny + m[6] * nz, c = m[1] * nx + m[4] * ny + m[7] * nz, d = m[2] * nx + m[5] * ny + m[8] * nz, q0 = Math.sqrt(a * a + c * c + d * d), l = q0 > 1e-12 ? 127 / q0 : 0; b.n[i * 4] = a * l; b.n[i * 4 + 1] = l ? c * l : 127; /* the tip of a fan has no direction of its own */ b.n[i * 4 + 2] = d * l;
     let g = k * this.k; if (this.ga) { const t = (Y - this.gy0) / (this.gy1 - this.gy0); if (t < 1) g *= 1 - this.ga * (t < 0 ? 1 : 1 - t); }
     if (this.mottle) g *= 1 + this.mottle * (Math.sin(X * 2.1 + Y * 1.3 + 1) * Math.sin(Z * 2.4 - Y * 1.7) + 0.6 * Math.sin(X * 5.7 - Z * 4.9 + Y * 6.1));
     g *= 255; const q = (f: number) => (f > 255 ? 255 : f < 0 ? 0 : f); b.c[i * 4] = q(this.cr * g); b.c[i * 4 + 1] = q(this.cg * g); b.c[i * 4 + 2] = q(this.cb * g); b.c[i * 4 + 3] = this.ca * 255;
@@ -135,9 +135,9 @@ export class Mesher {
     if (bev) { const E = BOX.edges, C = BOX.corners; for (let e = 0; e < 48; e += 4) this.quad(base + E[e], base + E[e + 1], base + E[e + 2], base + E[e + 3]); for (let c = 0; c < 24; c += 3) this.tri(base + C[c], base + C[c + 1], base + C[c + 2]); }
     return this;
   }
-  /** Board against a wall, looking to -z, with its front edges rounded off; it has no back. Half the corners of a box. */
+  /** Board against a wall, looking to -z, with its front edges rounded off; it has no back. Half the corners of a box. bev = 0: plain edges, for small things. */
   panel(x: number, y: number, z: number, sx: number, sy: number, sz: number, bev = 0.02) {
-    const a = sx / 2, b = sy / 2, z0 = z - sz / 2, z1 = z + sz / 2, e = Math.min(bev, a * 0.8, b * 0.8, sz * 0.9), k = this.vary(), flip = sx < sy, ou = this.r.next() * 6, ow = this.off(Math.min(sx, sy)), q = this.room(20, 22);
+    if (!bev) return this.box(x, y, z, sx, sy, sz, 0, 1, 1, 's'); const a = sx / 2, b = sy / 2, z0 = z - sz / 2, z1 = z + sz / 2, e = Math.min(bev, a * 0.8, b * 0.8, sz * 0.9), k = this.vary(), flip = sx < sy, ou = this.r.next() * 6, ow = this.off(Math.min(sx, sy)), q = this.room(20, 22);
     const P = (X: number, Y: number, Z: number, nx: number, ny: number, nz: number, d = 0) => this.v(x + X, y + Y, Z, nx, ny, nz, (flip ? Y + b : X + a) + ou + d * (flip ? Math.abs(nx) * 0 : 0), (flip ? X + a : Y + b) + ow + d, k);
     for (let c = 0; c < 4; c++) { const i = c === 1 || c === 2 ? 1 : -1, j = c > 1 ? 1 : -1; P(i * (a - e), j * (b - e), z0, 0, 0, -1); }
     const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let f = 0; f < 4; f++) { const A = C4[f], B = C4[(f + 1) % 4], nx = (A[0] + B[0]) / 2, ny = (A[1] + B[1]) / 2, ins = (c: number[], o: number): [number, number] => [c[0] * (nx ? a : a - o), c[1] * (ny ? b : b - o)]; const p0 = ins(A, e), p1 = ins(B, e); P(p0[0], p0[1], z0 + e, nx, ny, 0); P(p1[0], p1[1], z0 + e, nx, ny, 0); P(p1[0], p1[1], z1, nx, ny, 0, sz * 0.5); P(p0[0], p0[1], z1, nx, ny, 0, sz * 0.5); }

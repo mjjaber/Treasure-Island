@@ -15,8 +15,9 @@ export function sagLine(a: V3, b: V3, sag: number, n = 8): V3[] { const P: V3[] 
 export function rope(m: Mesher, a: V3, b: V3, sag = 0.1, r = 0.025, n = 6) { m.mat('bark').color(C.rope).tube(sagLine(a, b, sag, n), r, 5); }
 /** Coiled rope: a turned shape with one bulge per turn. */
 export function coil(m: Mesher, x: number, y: number, z: number, R = 0.3, rows = 3, r = 0.035) {
-  const P: [number, number][] = [[R + r * 0.3, 0]], h = r * 1.8; for (let i = 0; i < rows; i++) P.push([R + r - i * 0.004, h * (i + 0.5)], [R + r * 0.35 - i * 0.004, h * (i + 1)]); P.push([R - r * 0.9, h * rows - r * 0.3], [R - r, 0]);
-  m.push(x, y, z, m.r.next() * 6).mat('bark').color(C.rope).lathe(P, 11, 85); m.pop();
+  // turns of rope lying on each other: round on the outside, with a sharp groove between two turns
+  const P: [number, number][] = [[R - r * 0.1, 0]], h = r * 1.8; for (let i = 0; i < rows; i++) { const q = R + Math.sin(i * 2.3 + R * 30) * r * 0.22; P.push([q + r * 0.85, h * (i + 0.28)], [q + r * 0.85, h * (i + 0.72)], [q - r * 0.1, h * (i + 1)]); } P.push([R - r * 1.1, h * rows - r * 0.35], [R - r * 1.3, 0]);
+  m.push(x, y, z, m.r.next() * 6).mat('bark').color(C.rope).lathe(P, R > 0.2 ? 12 : 7, 62); m.pop();
 }
 /** A cluster of leaves; `up` leans them upwards. Goes into the cloth layer so that it moves. */
 export function leaves(m: Mesher, x: number, y: number, z: number, R: number, n: number, L = 0.2, cols = [C.leaf, C.leafD, C.leafL], up = 0.35, squash = 0.8, sway = 0.22) {
@@ -89,7 +90,7 @@ export function barrel(m: Mesher, s = 1, col = C.oak, band = C.iron, open = fals
 export function keg(m: Mesher, x: number, y: number, z: number, s: number, col = C.oak) { m.push(x, y, z - 0.5 * s, 0, Math.PI / 2, 0); barrel(m, s, col, C.iron); m.pop(); m.mat('metal').color(C.brass).tube([[x, y - 0.18 * s, z - 0.52 * s], [x, y - 0.18 * s, z - 0.68 * s], [x, y - 0.26 * s, z - 0.7 * s]], 0.028 * s, 5, 2).box(x, y - 0.12 * s, z - 0.64 * s, 0.03, 0.1, 0.03); }
 export function crate(m: Mesher, x: number, y: number, z: number, s: number, yaw = 0, open = false, col = C.oakL) {
   m.push(x, y, z, yaw, 0, 0, s).mat('wood'); const k = m.r.next() * 0.3; m.color(mixHex(col, C.drift, k)).box(0, 0.4, 0, 0.74, 0.76, 0.74, 0, 1, 1, open ? 'tb' : 'b'); if (open) m.color(0x3a2a20).box(0, 0.66, 0, 0.7, 0.02, 0.7, 0, 1, 1, 'bwens');
-  m.color(mixHex(C.oak, C.drift, k)); for (let f = 0; f < 4; f++) { m.push(0, 0, 0, (f * Math.PI) / 2); for (const b of [-1, 1]) m.panel(0, 0.4 + b * 0.345, -0.385, 0.84, 0.11, 0.05, 0.014); m.panel(0.36, 0.4, -0.38, 0.12, 0.6, 0.05, 0.014); m.panel(-0.36, 0.4, -0.38, 0.12, 0.6, 0.05, 0.014); if (f % 2 === 0) m.push(0, 0.4, 0, 0, 0, 0.72).panel(0, 0, -0.375, 0.86, 0.09, 0.04, 0.012).pop(); m.pop(); } if (!open) m.push(0, 0.79, 0, 0, Math.PI / 2).panel(0, 0, 0, 0.84, 0.84, 0.05, 0.016).pop(); m.pop();
+  m.color(mixHex(C.oak, C.drift, k)); for (let f = 0; f < 4; f++) { m.push(0, 0, 0, (f * Math.PI) / 2); for (const b of [-1, 1]) m.panel(0, 0.4 + b * 0.345, -0.385, 0.84, 0.11, 0.05, 0); m.panel(0.36, 0.4, -0.38, 0.12, 0.6, 0.05, 0); m.panel(-0.36, 0.4, -0.38, 0.12, 0.6, 0.05, 0); if (f % 2 === 0) m.push(0, 0.4, 0, 0, 0, 0.72).panel(0, 0, -0.375, 0.86, 0.09, 0.04, 0).pop(); m.pop(); } if (!open) m.push(0, 0.79, 0, 0, Math.PI / 2).panel(0, 0, 0, 0.84, 0.84, 0.05, 0.016).pop(); m.pop();
 }
 export function sack(m: Mesher, x: number, y: number, z: number, s: number, col = 0xd8c094, fill = 0) {
   m.push(x, y, z, m.r.next() * 6, 0, 0, s).mat('cloth').color(col); if (fill) { m.lathe([[0, 0], [0.24, 0.01], [0.3, 0.12], [0.29, 0.3], [0.24, 0.42], [0.29, 0.47], [0.26, 0.5], [0.2, 0.44]], 9, 70); m.mat('dirt').color(fill).ball(0, 0.4, 0, 0.22, 0.12, 0.22, 1, 0.1); } else { m.lathe([[0, 0], [0.25, 0.01], [0.31, 0.14], [0.28, 0.34], [0.13, 0.48], [0.07, 0.52], [0.12, 0.6], [0.1, 0.63], [0, 0.6]], 9, 75); m.mat('bark').color(C.rope).lathe([[0.06, 0.5], [0.095, 0.515], [0.06, 0.53]], 8); } m.pop();

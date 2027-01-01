@@ -58,7 +58,7 @@ function wall(m: Mesher, W: number, H: number, st: Style, o: { braces?: boolean;
   m.mat('wood').color(st.frame); for (const p of o.posts ?? [-W / 2 + 0.13, W / 2 - 0.13]) m.panel(p, H / 2, -0.035, 0.24, H, 0.14, 0.035); m.panel(0, H - 0.12, -0.05, W, 0.24, 0.17, 0.035); if (o.sill !== false) m.panel(0, 0.42, -0.045, W, 0.2, 0.15, 0.03);
   if (o.braces) for (const s of [-1, 1]) { const a = Math.atan2(H - 0.8, s * 1.05), L = Math.hypot(H - 0.8, 1.05); m.push(s * (W / 2 - 0.725), (H + 0.3) / 2, -0.02, 0, 0, Math.PI - a).panel(0, 0, 0, L, 0.18, 0.12, 0.025).pop(); }
   // where the plaster has come off you see the bricks
-  m.to('fine'); for (let i = 0; i < 2; i++) { const px = (m.r.next() - 0.5) * W * 0.8, py = 0.7 + m.r.next() * (H - 1.5); for (let q = 0; q < 5; q++) { m.mat('rock').color(mixHex(0xb8684a, 0xd8a078, m.r.next())).panel(px + ((q % 3) - 1) * 0.25 + (q > 2 ? 0.12 : 0), py + (q > 2 ? 0.1 : 0) - 0.05, -0.02, 0.22, 0.08, 0.05, 0.016); } }
+  m.to('fine'); for (let i = 0; i < 2; i++) { const px = (m.r.next() - 0.5) * W * 0.8, py = 0.7 + m.r.next() * (H - 1.5); for (let q = 0; q < 5; q++) { m.mat('rock').color(mixHex(0xb8684a, 0xd8a078, m.r.next())).panel(px + ((q % 3) - 1) * 0.25 + (q > 2 ? 0.12 : 0), py + (q > 2 ? 0.1 : 0) - 0.05, -0.02, 0.22, 0.08, 0.05, 0); } }
 }
 /** Rough stones around the foot of a wall. */
 function footing(m: Mesher, W: number) { m.to('trim'); let x = -W / 2; while (x < W / 2 - 0.1) { const w = Math.min(0.42 + m.r.next() * 0.42, W / 2 - x); block(m, x + w / 2, 0.12, -0.03, w - 0.025, 0.42 + m.r.next() * 0.1, 0.26, 0, 0.055, 0xa89e90, true); x += w; } }
