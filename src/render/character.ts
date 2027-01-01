@@ -31,7 +31,7 @@ const SAILOR: Record<string, Act> = {
   idle: A(V.idle, 0.24), air: A(V.air, 0.1), swim: A(V.swim, 0.3), helm: A(V.helm, 0.3), cannon: A(V.cannon, 0.3), dig: A(V.dig, 0.12), bail: A(V.bail, 0.14), dead: A(V.dead, 0.1), dance: A(V.dance, 0.2), wave: A(V.wave, 0.22), play: A(V.play, 0.25), fish: A(V.fish, 0.35), hoist: A(V.hoist, 0.2), climb: A(V.climb, 0.2), eat: A(V.eat, 0.12), cheer: A(V.cheer, 0.14), sit: A(V.sit, 0.45), cast: A(V.cast, 0.12), reel: A(V.reel, 0.25), show: A(V.show, 0.25), tow: A(V.tow, 0.35), getup: A(V.getup, 0.06, V.GETUP),
   aim: A(V.aim(false, false), 0.16), aim2: A(V.aim(true, false), 0.16), shot: A(V.aim(false, true), 0.07), shot2: A(V.aim(true, true), 0.07), carryS: A(V.carry(0.12), 0.2), carryM: A(V.carry(0.24), 0.2), carryL: A(V.carry(0.34), 0.24),
   ...HABITS,
-  cut0: A(V.cut(0), 0.05, V.CUTS[0].len), cut1: A(V.cut(1), 0.05, V.CUTS[1].len), cut2: A(V.cut(2), 0.06, V.CUTS[2].len),
+  ...Object.fromEntries(V.CUTS.map((c, i) => ['cut' + i, A(V.cut(i), 0.05, c.len)])), block: A(V.block, 0.09),
 };
 const DRIFTER: Record<string, Act> = { idle: A(H.shamble, 0.3), attack: A(H.wind(false), 0.1), attackB: A(H.wind(true), 0.14), slam: A(H.slam, 0.05, H.SLAM_LEN), aim: A(H.level, 0.16), dead: A(V.dead, 0.12) };
 const CARRY: Record<string, string> = { crate: 'carryL', keg: 'carryL', maw: 'carryL', chest0: 'carryL', chest1: 'carryL', chest2: 'carryL', chest3: 'carryL', chest4: 'carryL', relic: 'carryM', relic2: 'carryM', idol: 'carryM', pearl: 'carryM', core: 'carryS', bosscore: 'carryS', bottle: 'carryS', fruit: 'carryS', fish: 'carryS' };
@@ -93,8 +93,8 @@ export class Character {
     if (g) { this.held = new THREE.Mesh(g, M.base); this.held.matrixAutoUpdate = false; this.held.castShadow = true; this.root.add(this.held); } this.sway = 0;
   }
   /** Cut with whatever is in the hand. Cuts that follow each other quickly alternate. */
-  swing() {
-    if (this.ghoul) { this.one = 'slam'; this.oneT = 0; return; } if (this.comboT > 1.1) this.combo = 0; this.one = 'cut' + (this.combo++ % 3); this.oneT = 0; this.comboT = 0; if (this.act.startsWith('cut')) this.act = '';
+  swing(stroke = -1) {
+    if (this.ghoul) { this.one = 'slam'; this.oneT = 0; return; } if (this.comboT > 1.1) this.combo = 0; this.one = 'cut' + (stroke >= 0 ? stroke % V.CUTS.length : this.combo++ % 3); this.oneT = 0; this.comboT = 0; if (this.act.startsWith('cut')) this.act = '';
   }
   hurt() { this.hurtT = 1; }
 
@@ -102,11 +102,11 @@ export class Character {
   update(dt: number, a: Anim | (string & {}), speed: number, look = 0, wheel = 0) {
     dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = this.heldK; m.say = damp(m.say ?? 0, this.sayT > 0 ? 1 : 0, 4, dt);
     // which action?
-    if (a === 'attack' && this.lastA !== 'attack' && !this.ghoul && !this.one.startsWith('cut') && this.comboT > 0.3) this.swing(); // others are only told "attack"
+    if (a.startsWith('cut') && this.lastA !== a && !this.ghoul && this.one !== a) this.swing(+a[3]); // others are only told which stroke
     if (this.lastA === 'dead' && a !== 'dead' && this.deadT > 0.9 && !this.ghoul) { this.one = 'getup'; this.oneT = 0; } this.deadT = a === 'dead' ? this.deadT + dt : 0; if (a === 'dead') this.one = ''; if (this.one === 'getup' && speed > 0.6) this.one = ''; this.lastA = a;
     const set = this.ghoul ? DRIFTER : SAILOR; let n: string = a; const hk = this.heldK, two = hk === 'scatter';
     if (this.ghoul) n = a === 'attack' ? (this.boss ? 'attackB' : 'attack') : a === 'aim' || a === 'dead' ? a : 'idle';
-    else if (a === 'walk' || a === 'attack' || a === 'idle') n = 'idle'; else if (a === 'carry') n = CARRY[hk] ?? 'carryM'; else if (a === 'dig' && hk === 'bucket') n = 'bail'; else if (a === 'aim') n = hk === 'pistol' ? 'shot' : two ? 'shot2' : 'aim'; if (!set[n]) n = 'idle';
+    else if (a === 'walk' || a === 'attack' || a === 'idle' || a.startsWith('cut')) n = 'idle'; else if (a === 'carry') n = CARRY[hk] ?? 'carryM'; else if (a === 'dig' && hk === 'bucket') n = 'bail'; else if (a === 'aim') n = hk === 'pistol' ? 'shot' : two ? 'shot2' : 'aim'; if (!set[n]) n = 'idle';
     if (this.one) { this.oneT += dt; const o = set[this.one]; if (!o || this.oneT > o.len! || (a === 'swim' && this.one.startsWith('cut'))) this.one = ''; else n = this.one; }
     if (n !== this.act) { this.from.copy(this.cur); this.act = n; this.t = this.one === n ? this.oneT - dt : 0; this.mixT = this.fresh ? 1 : 0; }
     this.t += dt; m.t = this.t; const act = set[n], p = this.tgt.clear(); act.f(p, m, this.k); this.hurtT = Math.max(0, this.hurtT - dt * 4); m.land = Math.max(0, m.land - dt * 4.2); V.absorb(p, { ...m, land: Math.sin(Math.min(1, m.land) * Math.PI * 0.5) * m.land }, this.hurtT * this.hurtT);
