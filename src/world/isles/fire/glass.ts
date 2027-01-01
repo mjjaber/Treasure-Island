@@ -34,6 +34,8 @@ export const CHOIR: P3[] = (() => { const o = [2, 0, 4, 1, 5, 3]; return o.map((
 export const ORDER = CHOIR.map((_, k) => k).sort((a, b) => CHOIR[a][2] - CHOIR[b][2]);
 export const STILL = { x: -15, z: 26, y: 4.3, r: 6.4 };
 export const SISTER = { x: 62, z: -50 };
+/** Pieces of the shell that lie where they fell [x, z, size, turn, tilt], and the fork that gives the choir its note. */
+export const PIECES: [number, number, number, number, number][] = [[10.5, 7.5, 2.5, 0.6, 0.34], [-9.5, 9, 1.9, 3.4, 0.24], [-17.5, 4.5, 2.9, 2.5, 0.42], [15.5, 13, 1.3, 1.2, 0.2], [-13.5, 15.5, 1.1, 5, 0.3]], FORK: P2 = [9, -62.5];
 
 function shape(x: number, z: number, h: number): number {
   const d = Math.hypot(x, z); if (d < 74) { const dune = 4.5 + 0.55 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 1.6) + 0.4 * Math.sin(z * 0.16 + x * 0.05) - 1.1 * sm(44, 70, d); h = mix(dune, h, sm(56, 73, d)); }
@@ -49,7 +51,6 @@ function shape(x: number, z: number, h: number): number {
   return h;
 }
 
-const K = 'Shatterglass/';
 function build(i: Island, t: Tools) {
   const W = (x: number, z: number): P2 => [i.x + x, i.z + z], H = (x: number, z: number) => i.height(i.x + x, i.z + z);
   // ── great shards ──
@@ -60,6 +61,7 @@ function build(i: Island, t: Tools) {
   const C = W(EGG.x, EGG.z), N = 26; for (let k = 0; k < N; k++) { const a = ((k + 0.5) / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), x = c * (EGG.rx - 2.4), z = s * (EGG.rz - 2.4); if (s > 0 && Math.abs(x) < 3.9) continue; t.solid(box(C[0] + x, C[1] + z, EGG.floor - 2, EGG.floor + 15.5, 1.9, 1.95, -a)); } for (const s of [-1, 1]) t.solid(box(C[0] + s * 4.6, C[1] + EGG.rz - 2.6, EGG.floor - 2, EGG.floor + 15, 1.3, 1.8, s * 0.3));
   for (let k = 0; k < 16; k++) { const a = ((k + 0.5) / 16) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); t.solid(box(C[0] + c * 7.7, C[1] + s * 7.3, 21.6, 24.5, 2.9, 1.65, -a)); t.solid(box(C[0] + c * 11.6, C[1] + s * 11, 17.6, 21.6, 2.0, 2.4, -a)); }
   t.keep(...C, 19); { const [x, z] = W(2, -15); put(i, t, 'pool', { x, z, y: EGG.floor + 0.14, r: 3.6, edge: blob(3.7, 3.4, 3), tint: 0x8a6ae0, depth: 0.5, glow: 0.7, rim: 0.3 }); t.zone({ k: 'heal', x, z, r: 3.4, y0: 3, y1: 7, p: 4 }); t.sight('egg', 'The Open Egg', 'Dull as a potato outside. Somebody cracked it, and the sky fell in love.', x, z, 9); t.lamp(x, EGG.floor + 5, z, { c: [0.5, 0.3, 0.85], r: 17, size: 0, day: 0.55 }); t.lamp(i.x + 2, EGG.floor + 3, i.z - 25, { c: [0.25, 0.6, 0.6], r: 12, size: 0, day: 0.4 }); put(i, t, 'motes', { k: 'glints', x, y: EGG.floor, z, rx: 10, h: 15, n: 60, col: 0xd8c0ff, size: 0.09 }); t.noise('hum', x, EGG.floor + 3, z, 30, 1.1); put(i, t, 'beam', { x, y: 24, z, len: 20, w: 2.6, n: 6, r: 2.4 }); }
+  for (const [x, z, r] of PIECES) { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + 0.25 + r * 0.24, r * 0.86)); t.keep(a, b, r + 0.6); }
   // the heart: a door of crystal in the back wall, and what it keeps
   { const [x, z] = W(HEART[0], HEART[1] + 1.2); t.secret('moonpearl', x, z, EGG.floor); t.keep(x, z, 2); }
   // ── the fallen needle and the rim ──
@@ -77,11 +79,13 @@ function build(i: Island, t: Tools) {
   // ── the choir ──
   CHOIR.forEach(([x, z, h], k) => { const [a, b] = W(x, z), y = H(x, z); t.solid(cyl(a, b, y - 1, y + h * 0.9, 0.3 + h * 0.09)); t.keep(a, b, 1.6); t.spot({ x: a, z: b, r: 1.5, label: 'Touch the singer', icon: 'hand', deed: 'glasssing', n: k }); t.lamp(a, y + h * 0.6, b, { c: [0.28, 0.5, 0.52], r: 5, size: 0 }); }); { const [x, z] = W(9, -65); t.sight('choir', 'The Glass Choir', 'Six singers who never learned to stand in order. Hum something and they join in.', x, z, 8); t.riddle('the glass choir', i.x + 9, i.z - 64, 4); t.secret('pearl', i.x + 9, i.z - 69); put(i, t, 'plaque', { x: i.x + 1.5, z: i.z - 60.5, yaw: 0.5, s: 0.95, glow: 0x7fe8dc }); t.spot({ x: i.x + 1.5, z: i.z - 60.5, r: 1.8, label: 'Read the stone', icon: 'read', deed: 'glassread', n: 1 }); }
 
+  { const [a, b] = W(...FORK), y = H(...FORK); t.solid(cyl(a, b, y - 1, y + 2.4, 0.42)); t.keep(a, b, 1.4); }
+
   // ── still water, soft shore, little sister ──
   { const [x, z] = W(STILL.x, STILL.z); put(i, t, 'pool', { x, z, y: STILL.y - 0.1, r: STILL.r, edge: blob(STILL.r, STILL.r * 0.86, 5), tint: 0x58bcc4, depth: 1.1, glow: 0.45, rim: 0.26 }); t.sight('still', 'The Still', 'So quiet that the stars come down at night to check their hats.', x + 7.5, z + 1, 5.5); t.keep(x, z, STILL.r + 1); put(i, t, 'life', { k: 'butterfly', x: x - 4, z: z + 5, r: 5, n: 7, col: 0xbfe8ff }); }
   { const [x, z] = W(-34, 62); t.sight('shore', 'The Soft Shore', 'Broken things, rounded by patience. Nobody has ever cut a foot here.', x, z, 9); t.trail([-22, 42], [-27, 52], [-32, 60]); }
   { const [x, z] = W(SISTER.x, SISTER.z); t.sight('sister', 'The Little Sister', 'Same egg, a thousand years behind. Please do not tap.', x, z, 6); t.riddle('the little egg', x - 6, z + 4, 4); t.solid(cyl(x, z, 0, H(SISTER.x, SISTER.z) + 1.9, 1.7)); t.keep(x, z, 3.4); t.spot({ x, z, r: 2.9, label: 'Listen to the egg', icon: 'use', deed: 'glassegg' }); put(i, t, 'rock', pile({ x: x + 4.5, z: z - 3, y: H(SISTER.x + 4.5, SISTER.z - 3), r: 2.6, h: 2.4, n: 6, seed: 5, moss: 0.1, cell: 0.5 })); put(i, t, 'rock', pile({ x: x - 3, z: z - 5, y: H(SISTER.x - 3, SISTER.z - 5), r: 2, h: 1.5, n: 5, seed: 8, moss: 0.1, cell: 0.5 })); }
-  t.trail([45, 24], [56, 4], [58, -20], [57, -42]); void K;
+  t.trail([45, 24], [56, 4], [58, -20], [57, -42]);
 }
 
 export const GLASS: Isle = {
