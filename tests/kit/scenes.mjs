@@ -12,5 +12,5 @@ const V = {
   open: [5.5, 10.2, 0, { pitch: -0.06, run: 'Object.assign(kitMemo, { "kit.door": 1, "kit.press": 1, "kit.lever": 1, "kit.dial": 1, "kit.bell": saltlight.sim.env.t })' }],
 };
 const out = {}; for (const [k, [x, z, yaw, o]] of Object.entries(V)) { out[k] = at(x, z, yaw, o); out[k + '_n'] = at(x, z, yaw, { ...o, day: 0.95 }); out[k + '_d'] = at(x, z, yaw, { ...o, day: 0.735 }); } // prints what everything costs (as an "error", so that it shows up in the terminal)
-out.measure = at(-20, 0, 0, { run: 'setTimeout(() => console.error(JSON.stringify({ near: kitSize, far: kitFar, slow: kitSlow, cost: kitCost }).replaceAll("\\"", "")), 1200)' });
+out.measure = at(-20, 0, 0, { run: 'setTimeout(() => console.error(JSON.stringify({ near: kitSize, far: kitFar, slow: kitSlow, live: kitLive, cost: kitCost }).replaceAll("\\"", "")), 1200)' });
 export default out;

@@ -184,4 +184,3 @@ export const cave = (p: { line: P3[]; r: number; h: number; thick?: number; end?
 };
 /** Points of a closed, wavy outline for `pool` (offsets from its middle). */
 export const blob = (rx: number, rz: number, seed: number, wild = 0.22): [number, number][] => { const a = seed * 1.7, b = seed * 2.9; return Array.from({ length: 22 }, (_, k) => { const t = (k / 22) * TAU, q = 1 + wild * (0.6 * Math.sin(t * 2 + a) + 0.45 * Math.sin(t * 3 + b) + 0.2 * Math.sin(t * 5 + a + b)); return [Math.cos(t) * rx * q, Math.sin(t) * rz * q]; }); };
-export { sat };

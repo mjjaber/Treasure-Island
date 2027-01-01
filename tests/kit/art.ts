@@ -14,9 +14,9 @@ export const SHALLOWS_ART: Record<string, IsleArt> = {
     near(k) {
       const s = new Stuff(k), rig = rigOf(k), now = () => { let n = s.leaves.tris; for (const L of (s as unknown as { bags: Map<string, BufferGeometry[]> }).bags.values()) for (const g of L) n += count(g); for (const g of rig.geos) n += count(g); return Math.round(n); };
       slow.length = 0; let t = performance.now(), what = ''; const draw = s.draw.bind(s), tick = () => { slow.push([what, +(performance.now() - t).toFixed(1)]); t = performance.now(); };
-      s.draw = ((kind, p) => { what = kind + ((p as { k?: string }).k ? ' ' + (p as { k?: string }).k : ''); const name = what, a = now(), w = draw(kind, p); if (!w) { cost[name] = now() - a; return; } return (function* () { yield* w; cost[name] = now() - a; })(); }) as typeof s.draw;
+      s.draw = ((kind, p) => { what = kind + ((p as { k?: string }).k ? ' ' + (p as { k?: string }).k : ''); const name = what, a = now(), w = draw(kind, p); const add = () => { cost[name] = Math.max(cost[name] ?? 0, now() - a); }; if (!w) { add(); return; } return (function* () { yield* w; add(); })(); }) as typeof s.draw;
       for (const _ of s.all()) tick(); what = 'mesh'; for (const _ of s.done()) tick(); slow.sort((a, b) => b[1] - a[1]); slow.length = Math.min(slow.length, 14); Object.assign(globalThis, { kitSize: size(k.group) });
     },
-    live: lively,
+    live(k) { const f = lively(k), r = { ms: 0, frames: 0 }; Object.assign(globalThis, { kitLive: r }); return (c) => { const t = performance.now(); f(c); r.ms += performance.now() - t; r.frames++; }; },
   },
 };

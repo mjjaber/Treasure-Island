@@ -61,12 +61,13 @@ memo['gloam.door'] = 1;                                                      // 
 | `junk` | `bedroll crates jars books skull tankards net tools boat sign grave barrel chest basket bones chair anchor lantern` |
 | `plaque` `lever` `bell` `press` `dial` `door` | parts of riddles, moved by `memo[key]`: lever, press and door 0 or 1, dial = steps turned, bell = the moment it was rung (`c.t`). Start the key with the island's name |
 
-Your own things join the same few meshes: `s.put(sculpt)`, `s.stones(skin)` (dressed stone made with `brick`, `hexa`), `s.hang(sculpt, f)` (moves in the wind), `s.flame`, `s.puff`, `s.tuft` (grass at the foot of things), `s.leaves` with `leafCard`. However many pieces you place, the kit draws one mesh per material, about 18 in all. Budget for a whole island at level 2: under 45 draws and 110k triangles; a cave is about 9k, a cliff 4k, an arch 3k, a wall 1 to 2k.
+Your own things join the same few meshes: `s.put(sculpt)`, `s.stones(skin)` (dressed stone made with `brick`, `hexa`), `s.hang(sculpt, f)` (moves in the wind), `s.flame`, `s.puff`, `s.tuft` (grass at the foot of things), `s.leaves` with `leafCard`. However many pieces you place, the kit draws one mesh per material: all blocks together on one island are 15 draws and 140k triangles at level 2, 59k at level 0. Budget for a whole island: under 45 draws and 110k triangles at level 2, 20k at level 0, 6k for `far`. Triangles at level 2 (about a third at level 0): a 27 m cave 15k, a 24 m cliff 8k, a 12 m rope bridge 5k, 90 candles 4k, 9 m of planks 4k, a wall, arch, stack or stairs 3k, gate and column 2k, most junk 1k. A bigger `cell` makes rock cheaper. Work that takes longer than 8 ms goes into `s.later`, or is split with `yield`.
 Pools, lava, paving and caves clear the grass beneath them through `t.trail`. A material is compiled when it is first seen; all islands share the kit's materials, so this happens once.
 `tests/kit/` is a beach with everything on it, for looking only:
 ```
 npx vite build --config tests/kit/vite.config.ts --outDir /tmp/kit
-node tests/shots.mjs /tmp/pics cave,fire_n,lava_d --dist /tmp/kit --scenes tests/kit/scenes.mjs     # _n = night, _d = dusk
+node tests/shots.mjs /tmp/pics cave,fire_n,lava_d --dist /tmp/kit --scenes tests/kit/scenes.mjs     # _n = night, _d = dusk; `measure` prints what each block costs
+node tests/kit/walk.mjs     # walks over stairs, bridge, decks, cave and door with the game's own physics
 ```
 
 ## Looking at your work

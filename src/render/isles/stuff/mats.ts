@@ -126,7 +126,7 @@ void main(){ float t=uFogP.w,x=abs(vA.x),y=vA.y,ly=vA.z,sd=vA.w; vec2 u=vec2(vU.
   float sh=1.;
   #endif
   float nl=clamp(dot(n,uSunDir)*.5+.5,0.,1.),back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.); vec3 amb=mix(uAmbGnd,uAmbSky,.72)+lampsAt(vW,n)+uFlash;
-  vec3 deep=vC.rgb*(amb*.8+uSunCol*sh*(.3+.7*back)*.9),foam=(amb*.95+uSunCol*sh*(nl*nl*.85+.35*back))*vec3(.96,1.,1.02); vec3 col=mix(deep,foam,clamp(wh,0.,1.)); col+=uSunCol*sh*pow(max(dot(n,normalize(V+uSunDir)),0.),40.)*.5;
+  vec3 deep=vC.rgb*(amb*.8+uSunCol*sh*(.3+.7*back)*.9),foam=(amb*.95+uSunCol*sh*(nl*nl*.85+.35*back))*vec3(.94,1.,1.03)*mix(.50,.88,smoothstep(.34,.72,a1*.45+a2*.6)); vec3 col=mix(deep,foam,clamp(wh,0.,.94)); col+=uSunCol*sh*pow(max(dot(n,normalize(V+uSunDir)),0.),40.)*.5;
   #ifdef HI
   vec4 f=fogAt(vW); col=mix(col,f.rgb,f.a); gl_FragColor=vec4(outc(col)*a,a);
   #else
@@ -171,7 +171,7 @@ void main(){ float d=dot(vQ,vQ); if(d>1.) discard; vec2 u=vQ*.11+vR*1.7; vec4 a=
 const flame = () => rawMat({ ...PRE, vertexShader: LIGHT_GLSL + QUAD_VERT + /* glsl */ `
 attribute vec4 iA,iB,iC; varying vec2 vQ; varying vec4 vB,vC; varying float vF;
 void main(){ float t=uFogP.w,h=iA.w,k=iB.z; float fl=.86+.14*sin(t*11.+iB.x*50.)*sin(t*6.3+iB.x*91.)+.06*sin(t*23.+iB.x*17.); vec3 c=iA.xyz; vB=iB; vC=vec4(iC.rgb*iC.rgb,iC.a); vF=fl; vQ=position.xy; vec4 f=fogAt(c);
-  if(k>1.5){ vec3 d=normalize(uCam-c); c+=d*min(h*.35,.4); gl_Position=projectionMatrix*viewMatrix*vec4(turn(c,position.xy*h*(.94+.06*fl),0.,0.),1.); vB.w*=fl*(.16+.84*uNight)*(1.-f.a); }
+  if(k>1.5){ vec3 d=normalize(uCam-c); c+=d*min(h*.35,.4); gl_Position=projectionMatrix*viewMatrix*vec4(turn(c,position.xy*h*(.94+.06*fl),0.,0.),1.); vB.w*=fl*(.05+.95*uNight)*(1.-f.a); }
   else { float y=position.y*.5+.5; vec2 q=vec2(position.x*h*iB.y*.5,y*h*(k<.5?.9+.1*fl:fl)); vec3 w=turn(c,q,0.,1.); w.xz+=uWind.xz*(.25+.6*uWind.y)*y*y*h*(k<.5?.14:.3); w.x+=sin(t*3.1+iB.x*40.)*y*y*h*.05; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); vB.w*=1.-f.a; } }`, fragmentShader: LIGHT_GLSL + HEAT + /* glsl */ `
 uniform sampler2D uNoise; varying vec2 vQ; varying vec4 vB,vC; varying float vF;
 void main(){ float t=uFogP.w,k=vB.z; if(k>1.5){ float r=dot(vQ,vQ); if(r>1.) discard; float e=1.-r; vec3 c=mix(vec3(1.,.42,.10),vC.rgb,vC.a)*e*e*(.09+.22*exp(-r*9.)+.12*exp(-r*40.))*vB.w; gl_FragColor=vec4(outc(c),0.); return; }

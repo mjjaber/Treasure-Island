@@ -38,21 +38,23 @@ const hidden = (i: Island) => { const k = nearOf.get(i); return !!k && !!k.group
 
 /**
  * Draws the building blocks of the island kit. Everything of one material becomes one mesh, however many pieces there are, so an island that uses the
- * whole kit needs about 18 draws. Use it in `near`:
+ * whole kit needs about 15 draws. Use it in `near`:
  *   *near(k) { const s = new Stuff(k); yield* s.all(); s.draw('junk', { k: 'boat', x, z }); yield* s.done(); }, live: lively
  */
 export class Stuff {
   readonly tier: number; /** share of corners for Sculpt */ readonly q: number; /** the island's own stone and greens */ readonly stone: number; readonly green: number; readonly green2: number;
   /** leaves: cards, fronds and blades in world metres from the middle of the island go through `leafCard` and `tuft` */ readonly leaves: Fol; private bags = new Map<Bag, THREE.BufferGeometry[]>(); private P: number[][] = []; private F: number[][] = []; private O: number[][] = []; private B: number[][] = []; private far = false;
+  /** Work to spread over the next frames: `all` and `done` do one of these at a time. */ readonly later: (() => void)[] = [];
   constructor(readonly k: Kit) { this.tier = k.tier; this.q = k.tier > 1 ? 1 : k.tier ? 0.7 : 0.5; this.stone = k.isl.pal.rock; this.green = k.isl.pal.grass; this.green2 = k.isl.pal.grass2; this.leaves = new Fol(); }
   ground = (x: number, z: number) => this.k.isl.height(x, z);
 
   /** Everything that was `put` on the world side. In `far` give 'far': only pieces marked `far`, in their simplest form. */
-  *all(which: 'near' | 'far' = 'near'): Generator<unknown, void> { this.far = which === 'far'; for (const { k, p } of putOn(this.k.isl).put) { if (this.far && !(p as At).far) continue; const w = this.draw(k, p as never); if (w) yield* w; yield; } }
+  *all(which: 'near' | 'far' = 'near'): Generator<unknown, void> { this.far = which === 'far'; for (const { k, p } of putOn(this.k.isl).put) { if (this.far && !(p as At).far) continue; const w = this.draw(k, p as never); if (w) yield* w; yield; while (this.later.length) { this.later.shift()!(); yield; } } }
   /** Draw one piece. Use it directly for decoration that needs no collision, light or sound; `rock` is a generator: `yield* s.draw('rock', ...)`. */
   draw<K extends Kind>(k: K, p: Pieces[K]): void | Generator<unknown, void> { const a = p as At; if (a.y === undefined && a.x !== undefined && !('path' in p && p.path)) a.y = this.ground(a.x, a.z); return (DRAW[k] as (s: Stuff, p: Pieces[K]) => void | Generator<unknown, void>)(this, p); }
   /** Make the meshes. Call it once, at the end. */
   *done(): Generator<unknown, void> {
+    while (this.later.length) { this.later.shift()!(); yield; }
     const k = this.k, show = (g: THREE.BufferGeometry, m: THREE.Material, order = 0, shadow = true, cull = true) => { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; o.frustumCulled = cull; if (this.far) o.onBeforeRender = () => { const h = hidden(k.isl); if ((g.drawRange.count === 0) !== h) g.setDrawRange(0, h ? 0 : Infinity); }; return k.add(o, shadow); };
     const S: Record<Bag, [() => THREE.Material, number, boolean]> = { base: [() => M.base, 0, true], rock: [MAT.rock, 0, true], hung: [MAT.hung, 0, true], glass: [MAT.glass, 0, true], life: [lifeMat, 0, false], lava: [MAT.lava, 0, false], water: [MAT.water, 6, false], spill: [MAT.spill, 6, false], fall: [MAT.fall, 7, false] };
     for (const [n, L] of this.bags) { const [m, o, sh] = S[n]; show(join(L), m(), o, sh, n !== 'life'); yield; }
