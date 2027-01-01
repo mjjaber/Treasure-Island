@@ -24,6 +24,8 @@ export const TOWER = { x: -18, z: 40, r: 1.75, y0: -5.6, deck: 0.35, top: 3.5, y
 /** The three bells in the order of their voices, loudest first: Pip on the lookout, Maud in the tower, Deep Tom on the lower street. */
 export const BELLS: { x: number; z: number; y: number; s: number }[] = [{ x: 35.6, z: -14.5, y: 6.55, s: 0.5 }, { x: TOWER.x, z: TOWER.z, y: 0.2, s: 1.15 }, { x: 12.6, z: 40.6, y: -5.2, s: 1.45 }];
 export const PLAZA = { x: 34, z: -2, w: 9, d: 8, y: 1.15 }, JETTY = { x: 21.8, z: 30.4, y: 1.15 }, YARD = { x: 5, z: 4, y: 7.5 }, HORN = { x: -57, z: 37.5, yaw: HALF + 0.15 }, SOCKS = { x: -34, z: -63, yaw: 0.4 };
+/** The net for the moon: a pole as crooked as a river and a hoop as wide as a room. Points from its foot to its tip, in metres from the middle of the island. */
+export const MOONNET: [number, number, number][] = [[30.2, -3.4, -8.2], [30.35, 5, -8.1], [29.5, 11.5, -8.5], [27.6, 17.4, -8.3], [24.9, 22.6, -7.8]];
 /** How long the boats stay, in seconds; then the lagoon forgets and the bells can be rung again. */
 export const HUSH_STAY = 240;
 /** Where the three late boats tie up in the end. */
@@ -44,7 +46,7 @@ const shape = (x: number, z: number, h: number) => {
 export const HUSHWATER: Isle = {
   line: 'Please be quiet. They are still listening for somebody.', shape,
   pal: { sand: 0xc2beb2, sandWet: 0x8b877d, grass: 0x8fa08a, grass2: 0x647c6c, rock: 0x9a9ca0, rock2: 0x666c74 },
-  woods: { palms: 3, trees: 30, kinds: [['tree', 3], ['pine', 1]], lush: 0.85, tropic: 0 },
+  leaf: [0.98, 0.76, 1.2], woods: { palms: 3, trees: 30, kinds: [['tree', 3], ['pine', 1]], lush: 0.85, tropic: 0 },
   mood: { haze: 13, fog: [0xd3dbdf, 0.92], fogNight: [0x2c3b49, 0.7], sun: 0x9da7b2, sky: 0xeef4fa, pale: 0.85, still: [67, 1], calls: [['loon', 0.7], ['drip', 6], ['plip', 3], ['creak', 1.5]], callsNight: [['loon', 1.1], ['drip', 5], ['farbell', 0.5], ['frog', 2]] },
   build(i, t) {
     const W = (x: number, z: number): [number, number] => [i.x + x, i.z + z], G = (x: number, z: number) => i.height(i.x + x, i.z + z), P = (x: number, y: number, z: number): [number, number, number] => [i.x + x, y, i.z + z];
@@ -72,7 +74,8 @@ export const HUSHWATER: Isle = {
     t.sight('village', 'Hushwater, what is left', 'Forty houses on four hundred legs. Most of the legs gave up first. Nobody raised their voice about it.', i.x + pz.x, i.z + pz.z, 7, pz.y);
     t.site('board', i.x + 36.6, i.z + 0.9, { y: pz.y, yaw: 0.5 }); t.solid(box(i.x + 36.6, i.z + 0.9, pz.y, pz.y + 1.9, 0.85, 0.12, 0.5)); t.spot({ x: i.x + 36.6, z: i.z + 0.9, y: pz.y, r: 2.2, label: 'Read the notices', icon: 'map', deed: 'hushboard' }); t.site('well', i.x + 31.3, i.z - 4.2, { y: pz.y, yaw: 0.6 }); t.solid(cyl(i.x + 31.3, i.z - 4.2, pz.y - 1, pz.y + 0.85, 0.62));
     put(i, t, 'junk', { k: 'crates', x: i.x + 37.2, z: i.z - 4.9, y: pz.y, yaw: 0.3 }); put(i, t, 'junk', { k: 'barrel', x: i.x + 30.6, z: i.z + 1, y: pz.y }); put(i, t, 'junk', { k: 'basket', x: i.x + 31.5, z: i.z + 1.2, y: pz.y, yaw: 1 }); put(i, t, 'junk', { k: 'net', x: i.x + 28.6, z: i.z - 9.6, y: 1.15, yaw: 0.6 });
-    t.site('nets', i.x + 29.8, i.z - 11, { y: 1.15 }); t.sight('nets', 'The net loft', 'Nets for fish, nets for hair, and a very big one, labelled “for the moon, just in case”.', i.x + 28, i.z - 11, 5, 1.15);
+    t.site('nets', i.x + 29.8, i.z - 11, { y: 1.15 }); t.sight('nets', 'The net loft', 'Nets for fish, nets for hats, and four hundred for whatever took the last net.', i.x + 28, i.z - 11.6, 4, 1.15);
+    t.site('moonnet', i.x + MOONNET[0][0], i.z + MOONNET[0][2], { y: 0, room: 1 }); t.solid(cyl(i.x + 30.3, i.z - 8.2, -5, 8, 0.3)); t.sight('moonnet', 'The net for the moon', '“Just in case”, says the label. So far: two gulls, one hat and, on most nights, a little light.', i.x + 31.5, i.z - 6.4, 3.6, 1.15);
     t.site('bench', i.x + JETTY.x + 1.3, i.z + JETTY.z - 1.3, { y: JETTY.y, yaw: 0.75 }); t.solid(box(i.x + JETTY.x + 1.3, i.z + JETTY.z - 1.3, JETTY.y, JETTY.y + 0.46, 0.95, 0.25, 0.75)); t.spot({ x: i.x + JETTY.x + 1, z: i.z + JETTY.z - 1, y: JETTY.y, r: 1.9, label: 'Sit and listen', icon: 'hand', deed: 'hushsit' });
 
     // the lower street
