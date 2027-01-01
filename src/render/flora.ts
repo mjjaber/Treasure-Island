@@ -107,14 +107,15 @@ interface CanopyOpt { tiles: Tile[]; size: number; n: number; deep: number; mid:
 function canopy(f: Fol, puffs: Puff[], o: CanopyOpt) {
   const r = new Rng(o.seed), deep = rgb(o.deep), mid = rgb(o.mid), tip = rgb(o.tip), kind = o.kind ?? LEAF, sway = o.sway ?? 0.3; let y0 = 1e9, y1 = -1e9, R = 0; const C: V = [0, 0, 0];
   for (const p of puffs) { y0 = Math.min(y0, p.c[1] - p.r[1]); y1 = Math.max(y1, p.c[1] + p.r[1]); C[0] += p.c[0] / puffs.length; C[2] += p.c[2] / puffs.length; } C[1] = lerp(y0, y1, 0.3); for (const p of puffs) R = Math.max(R, Math.hypot(p.c[0] - C[0], p.c[2] - C[2]) + p.r[0]);
-  const t = tileUV('dense');
+  // (the core of a tree in blossom shows blossom too, from the full middle of its picture, or it would be a grey ball)
+  const dense = tileUV(o.heart === undefined ? 'dense' : 'bloomA'), in4 = o.heart === undefined ? 0.48 : 0.26, t = { u0: lerp(dense.u0, dense.u1, 0.5 - in4), u1: lerp(dense.u0, dense.u1, 0.5 + in4), v0: lerp(dense.v0, dense.v1, 0.5 - in4), v1: lerp(dense.v0, dense.v1, 0.5 + in4) };
   const soft = (q: V, d: V): V => { const g = sub(q, C); return add(add(mul(d, 0.62), [g[0] / R, g[1] / Math.max(0.5, y1 - C[1]), g[2] / R], 0.55), [0, 1, 0], 0.18); };
   // light from above: the top and the rim of every ball are bright, the underside and the gaps between balls deep
   const paint = (q: V, d: V, k = 1): V => { const h = smooth(y0, y1, q[1]), a = sat(0.14 + 0.5 * h + 0.36 * d[1] + 0.12 * (Math.hypot(q[0] - C[0], q[2] - C[2]) / R)); return mul(a < 0.5 ? mix(deep, mid, a * 2) : mix(mid, tip, a * 2 - 1), k); };
   puffs.forEach((p, pi) => {
     // the shaded inside: a simple ball from far away, from close up an inner layer of darker leaves
     const cr = (o.core ?? 0.66) * 0.84, heart = (q: V, d: V) => (o.heart !== undefined ? mul(rgb(o.heart), 0.82 + 0.3 * d[1]) : mul(paint(q, d), o.det === 1 ? 0.72 : 0.84));
-    if (o.det !== 1) f.blob(p.c, mul(p.r, cr), 0, kind, (_y, n) => heart(add(p.c, mul([n[0] * p.r[0], n[1] * p.r[1], n[2] * p.r[2]], cr)), n), { lump: 0.05, seed: pi * 2.1, sway: sway * 0.8, uv: (n) => [lerp(t.u0, t.u1, 0.5 + n[0] * 0.48), lerp(t.v0, t.v1, 0.5 + (n[1] * 0.6 + n[2] * 0.4) * 0.48)] });
+    if (o.det !== 1) f.blob(p.c, mul(p.r, cr), 0, kind, (_y, n) => heart(add(p.c, mul([n[0] * p.r[0], n[1] * p.r[1], n[2] * p.r[2]], cr)), n), { lump: 0.05, seed: pi * 2.1, sway: sway * 0.8, uv: (n) => [lerp(t.u0, t.u1, 0.5 + n[0] * 0.5), lerp(t.v0, t.v1, 0.5 + (n[1] * 0.6 + n[2] * 0.4) * 0.5)] });
     else { const k = Math.max(4, Math.round(o.n * 0.42 * Math.pow(p.r[0], 1.7))); for (let i = 0; i < k; i++) { const y = 1 - (2 * (i + 0.5)) / k, a = i * 2.39996 + pi, e = Math.sqrt(1 - y * y), d: V = [Math.cos(a) * e, y, Math.sin(a) * e], q: V = [p.c[0] + d[0] * p.r[0] * 0.44, p.c[1] + d[1] * p.r[1] * 0.4, p.c[2] + d[2] * p.r[2] * 0.44], w = norm(add(d, [r.range(-1, 1), r.range(-0.4, 0.4), r.range(-1, 1)], 0.35)), ref: V = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], x = norm(cross(ref, w)), s = Math.min(o.size * 1.2, p.r[0] * 0.46); f.card(q, mul(x, s), mul(cross(w, x), s), o.tiles[i % o.tiles.length], (v) => add(norm(soft(add(q, v), d)), v, 0.2 / o.size), r.next(), () => heart(q, d), sway, kind, r.chance(0.5)); } }
     const m = Math.max(3, Math.round(o.n * Math.pow(p.r[0], 1.7))); const spin = r.range(0, TAU);
     for (let i = 0; i < m; i++) {

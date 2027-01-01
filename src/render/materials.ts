@@ -299,7 +299,7 @@ const TERRAIN_FRAG = /* glsl */ `
     float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.1,1.01,.86),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
     c=mix(c,vC.rgb*vec3(.8,.98,.55)*(.35+1.35*T.a),smoothstep(.56,.68,mid*.6+mac*.45)*.7); c*=1.-.2*near;
     if(wl>.01){ // leaves (or petals) on dark soil
-      vec4 F=texture2D(uTurf,xz*.53+.2); float id=F.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.34,.26,.19)+vC.rgb*.2,lc=mix(vec3(.24,.12,.05),vec3(.5,.3,.1),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
+      vec4 F=texture2D(uTurf,xz*.53+.2); float id=F.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.34,.26,.19)+vC.rgb*.2+vec3(.028,.02,.013),lc=mix(vec3(.24,.12,.05),vec3(.5,.3,.1),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
       if(vLow.a>.02) lc=mix(lc,mix(vec3(.95,.34,.08),vec3(.92,.42,.62),vRock.a)*(.75+.5*id),clamp(vLow.a*1.4,0.,1.)*step(.42,id));
       vec3 l=mix(soil*(.6+.9*T2.r),lc*(.4+1.35*F.g),leaf*mix(.5,.86,near)); c=mix(c,l,wl*.86*smoothstep(.22,.4,.25+wl*.5+(T2.g-.4)*.8)); }
     float k=smoothstep(.0,.5,wg*1.4-.4+(tb-.35)*.6+wg*.5); alb=mix(alb,c,k); g*=1.-k; ao=mix(ao,.74+.5*tb*.9,k); h=mix(h,tb,k); }

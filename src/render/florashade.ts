@@ -200,13 +200,13 @@ void main(){
   #else
   live*=1.-near;
   #endif
-  live*=uGrow; H*=live; float cy=cos(iB.x),sy=sin(iB.x); mat2 R=mat2(cy,-sy,sy,cy); vec2 e=R*root.zw,rt=R*root.xy*(.75+.25*live); vec3 gn=vec3(mod(iB.w,256.)/127.5-1.,0.,floor(iB.w/256.)/127.5-1.); gn.y=sqrt(max(.05,1.-dot(gn.xz,gn.xz)));
+  live*=uGrow; if(live<=.001){ gl_Position=vec4(2.,2.,2.,1.); return; } H*=live; float cy=cos(iB.x),sy=sin(iB.x); mat2 R=mat2(cy,-sy,sy,cy); vec2 e=R*root.zw,rt=R*root.xy*(.75+.25*live); vec3 gn=vec3(mod(iB.w,256.)/127.5-1.,0.,floor(iB.w/256.)/127.5-1.); gn.y=sqrt(max(.05,1.-dot(gn.xz,gn.xz)));
   vec3 b=o+vec3(rt.x,-dot(gn.xz,rt)/gn.y,rt.y); float g=gustAt(b.xz),W=uWind.y,ph=b.x*.9+b.z*1.1;
   // the blade: leans out, bows in the wind, steps aside for the player
   vec2 push=e*(.28+.5*r)*h*h+uWind.xz*(.16*W+(.28+.5*W)*g+(.05+.12*g)*sin(t*2.4+ph*.5+r*3.)+.045*(.4+g)*sin(t*6.5+ph+r*30.))*h*h*1.15;
   vec2 c=b.xz-uCam.xz; float cl=length(c),tr=smoothstep(.85,.1,cl)*smoothstep(2.7,1.9,uCam.y-b.y); push+=c/max(cl,.03)*tr*.9*h;
   vec3 p=vec3(push.x,h/sqrt(1.+dot(push,push)*.9)*(1.-.45*tr),push.y)*H; vec2 v=normalize(c+vec2(1e-4)),sd=vec2(-e.y,e.x),vp=vec2(-v.y,v.x); sd=normalize(mix(sd*sign(dot(sd,vp)+1e-4),vp,.5));
-  p.xz+=sd*blade.x*(.0125+.011*H)*(1.-h*h*.72)*(1.+d*.032)*step(.001,live); vW=b+p;
+  p.xz+=sd*blade.x*(.0125+.011*H)*(1.-h*h*.72)*(1.+d*.032); vW=b+p;
   vec3 n=normalize(gn*1.25+vec3(e.x,0.,e.y)*(.5*h)+vec3(sd.x,0.,sd.y)*blade.x*.22);
   // the same dry and lush patches as the ground shader
   float mac=textureLod(uNoise,b.xz*.0131,0.).g,mid=textureLod(uNoise,b.xz*.083+.3,0.).g; vec3 base=unpk(iB.y); base*=mix(vec3(1.),vec3(1.1,1.01,.86),smoothstep(.46,.64,mac)*.55); base=mix(base,base*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.4);
@@ -218,7 +218,7 @@ void main(){
   vec3 V=normalize(uCam-vW); float nl=dot(n,uSunDir),back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.);
   vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.06*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
   #endif
-  gl_Position=live<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
   fragmentShader: LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
 centroid varying vec3 vW,vA,vS; // centroid, and never below zero: thin blades would otherwise give wild values at their edges
