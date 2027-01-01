@@ -20,7 +20,7 @@ void main(){ float s=iA.w,t=uF.w; float t0=iC.x<.5?uF.x:iC.x<1.5?uF.y:uF.z; floa
   if(part.x>.5){ float k=sign(position.x),burst=smoothstep(4.,1.,T)*step(0.,T),f=sin(t*(7.+burst*9.)+s*60.)*mix(.35+.65*step(.1,sin(t*.5+s*30.)),1.,burst); float an=f*.75*(.5+part.y*.7); vec3 op=vec3(k*x*cos(an),p.y+x*sin(an)+.05,p.z+part.y*.06); vec3 cl=vec3(k*(.085+x*.05),.16-x*.06,p.z*.7+x*.34); p=mix(cl,op,go); n=normalize(mix(vec3(k,.5,0.),vec3(-sin(an)*k,cos(an),0.),go)); }
   else if(part.y>.5) p.y=mix(p.y,p.y*.3+.12,go);
   if(go<.5) p.y+=.02*sin(t*1.7+s*50.)*step(.25,p.y); float bank=go*.55*(s>.5?-1.:1.); float cb=cos(bank),sb=sin(bank); p=vec3(p.x*cb-(p.y-.15)*sb,p.x*sb+(p.y-.15)*cb+.15,p.z); n=vec3(n.x*cb-n.y*sb,n.x*sb+n.y*cb,n.z); float c=cos(yaw),z=sin(yaw); p=vec3(p.x*c+p.z*z,p.y,p.z*c-p.x*z); n=vec3(n.x*c+n.z*z,n.y,n.z*c-n.x*z); vec3 wp=A+p*(1.+.25*h1(s+.2)); vC=color*color; vW=wp; if(dot(n,uCam-wp)<0.) n=-n; vL=lightAt(wp,normalize(n)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
-varying vec3 vC,vL,vW; void main(){ vec3 c=vC*vL; vec4 f=fogAt(vW); gl_FragColor=vec4(outc(mix(c,f.rgb,f.a)),1.); }`, vertexColors: true }));
+varying vec3 vC,vL,vW; void main(){ vec3 c=max(vC,0.)*max(vL,0.); vec4 f=fogAt(vW); gl_FragColor=vec4(outc(mix(c,f.rgb,f.a)),1.); }`, vertexColors: true }));
 export interface Perch { p: V3; flock: number; mid: V3; r: number; }
 /** Makes the flocks. Returns how to frighten one. */
 export function flocks(k: Kit, at: Perch[], seed = 5) {

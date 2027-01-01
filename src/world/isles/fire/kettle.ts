@@ -149,7 +149,7 @@ const at3 = (p: P2, y: number): P3 => [p[0], y, p[1]];
 export const KETTLE: Isle = {
   line: 'Smoke, soot and a smell of soup.',
   shape, build,
-  pal: { sand: 0x5a5256, sandWet: 0x332e33, grass: 0x94793e, grass2: 0x685a36, rock: 0x5b4b48, rock2: 0x2c262c },
+  pal: { sand: 0x5a5256, sandWet: 0x332e33, grass: 0x8c7a52, grass2: 0x5f5642, rock: 0x5b4b48, rock2: 0x2c262c },
   woods: { palms: 10, trees: 40, giants: 0, kinds: [['pine', 4], ['cypress', 2], ['tree', 1]], lush: 0.36, tropic: 0.1, high: 12 },
   plume: 58,
   mood: { haze: 1.35, fog: [0xc08a6a, 0.5], fogNight: [0x5a2a1c, 0.45], sun: 0xffeede, sky: 0xffe9dc, calls: [['kettlerumble', 2.2], ['gull', 1.5], ['kettledrip', 4]], callsNight: [['kettlerumble', 3], ['kettledrip', 5], ['owl', 1]] },

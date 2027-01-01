@@ -81,7 +81,7 @@ float SEA=0.;
 float dry=0.;
 vec3 tone(vec3 c){ c=c/(1.+max(max(c.r,c.g),c.b)*.22)*1.16; return clamp(c,0.,1.); }
 /** Linear light to whatever the current target wants. */
-vec3 outc(vec3 c){
+vec3 outc(vec3 c){ c=max(c,0.); // at the rim of a tiny triangle colours can run below zero; the glow would spread that as a dark blot
 #ifdef HI
   return c;
 #else
