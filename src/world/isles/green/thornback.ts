@@ -67,7 +67,7 @@ export const THORNBACK: Isle = {
     THORNS.forEach((p, k) => { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.6 }; t.keep(q.x, q.z, p.r * 1.5); if (k !== HOLLOW) hornSolid(t, q); });
     for (const p of GATE) { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.5 }; hornSolid(t, q); t.keep(q.x, q.z, 4); } for (const x of [84, 92, 100, 108, 115]) t.keep(X + x, Z + 5, 5.5);
     // ── the temple ──
-    const Y = TEMPLE.y; t.keep(X + TEMPLE.x, Z + TEMPLE.z, 15); t.keep(X + 56, Z - 12, 9);
+    const Y = TEMPLE.y; t.keep(X + TEMPLE.x, Z + TEMPLE.z, 15); t.keep(X + 56, Z - 12, 9); t.keep(X + 67, Z - 7.5, 5);
     { const [a, b, c] = TIERS; tb(0, a[4], -2, a[3], a[1], a[0]); const q = ROOM; tb(0, (q.f0 - b[0]) / 2, b[2], b[3], b[1], (q.f0 + b[0]) / 2); for (const s of [-1, 1]) { tb((s * (q.r + b[1])) / 2, (q.f0 + b[0]) / 2, b[2], b[3], (b[1] - q.r) / 2, (b[0] - q.f0) / 2); tb((s * (1 + q.r)) / 2, (q.f1 + b[0]) / 2, b[2], b[3], (q.r - 1) / 2, (b[0] - q.f1) / 2); } tb(0, (q.f0 + b[0]) / 2, b[2] + q.h, b[3], q.r, (b[0] - q.f0) / 2); tb(0, (q.f1 + b[0]) / 2, b[2] + 2.6, b[3], 1, (b[0] - q.f1) / 2); tb(0, c[4], c[2], c[3], c[1], c[0]); for (const s of [-1, 1]) for (const f of [-4.2, 1.2]) { const p = F(s * 3.1, 0, f); t.solid(cyl(p[0], p[2], Y + c[3], Y + c[3] + 2.9, 0.42)); } tb(0, c[4], c[3] + 2.9, c[3] + 4, 3.9, 3.6); }
     for (const q of flights(i)) flight(t, q);
     { const p = F(0, 3, 7.3); put(i, t, 'door', { x: p[0], y: p[1], z: p[2], yaw: TEMPLE.yaw, w: 2, h: 2.62, t: 0.5, key: DOOR, glyph: 0xffb45a }); }
