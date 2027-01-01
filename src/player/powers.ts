@@ -33,7 +33,7 @@ export class Powers {
   id(kind: string) { const w = save.wield[kind]; return w && save.arms.includes(w) && kindOf(w) === kind ? w : kind; }
   of(kind: string) { return legend(this.id(kind)) ?? null; }
   /** Times the usual harm. */
-  k(kind: string) { const l = this.of(kind); return l ? l.k * (l.power === 'moon' && this.g.view.sky.night > 0.5 ? 1.35 : 1) : 1; }
+  k(kind: string) { const l = this.of(kind); return (l ? l.k * (l.power === 'moon' && this.g.view.sky.night > 0.5 ? 1.35 : 1) : 1) * this.g.pets.edge; }
   wield(id: string) { const k = kindOf(id); save.wield[k] = id; store(); sound.play(id === k ? 'clack' : 'legendpick'); const l = legend(id); this.g.hud.toast(l ? l.name : 'The old one', l ? 'gold' : ''); this.glint = 0; }
   /** Reaching twice for the same tool: the next one we own. */
   next(kind: string) { const L = Powers.owned(kind); if (L.length < 2) return false; this.wield(L[(L.indexOf(this.id(kind)) + 1) % L.length]); return true; }

@@ -23,14 +23,17 @@ export const legend = (id: string) => LEGENDS.find((l) => l.id === id);
 export const kindOf = (id: string) => { const i = id.indexOf('.'); return i < 0 ? id : id.slice(0, i); };
 export interface Rest { l: Legend; n: number; i: Island; x: number; y: number; z: number; }
 let found: Rest[] | null = null;
-/** Where they lie. A flat, free piece of ground beside the place the rumour speaks of; the same for everybody. */
+/** A flat, free piece of ground beside a place on an island; the same for everybody. */
+export function beside(island: string, sight: string, from = 2): { i: Island; x: number; y: number; z: number } | null {
+  const i = islands.find((q) => q.name === island), s = i?.sights.find((q) => q.id === sight); if (!i || !s) return null;
+  let best: [number, number, number] | null = null, b = 1e9; for (let r = from; r < from + 24; r += 1.5) for (let a = 0; a < 6.28; a += 0.45) {
+    const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, y = ground(x, z); if (y < 1) continue; let rough = 0; for (let k = 0; k < 6; k++) rough = Math.max(rough, Math.abs(ground(x + Math.cos(k * 1.05) * 1.8, z + Math.sin(k * 1.05) * 1.8) - y)); if (rough > 1.1) continue;
+    let room = 9; for (const q of i.solids) room = Math.min(room, hyp(q.x - x, q.z - z) - q.r); for (const q of i.spots) room = Math.min(room, hyp(q.x - x, q.z - z) - 1.5); if (room < 1.6) continue;
+    const c = r + rough * 9 + Math.abs(y - s.y) * 2 - Math.min(room, 4); if (c < b) { b = c; best = [x, y, z]; } }
+  return best && { i, x: best[0], y: best[1], z: best[2] };
+}
+/** Where the weapons lie. */
 export function rests(): Rest[] {
-  if (found) return found; const R: Rest[] = []; LEGENDS.forEach((l, n) => {
-    const i = l.at && islands.find((q) => q.name === l.at![0]), s = i?.sights.find((q) => q.id === l.at![1]); if (!i || !s) return;
-    let best: [number, number, number] | null = null, b = 1e9; for (let r = 2; r < 26; r += 1.5) for (let a = 0; a < 6.28; a += 0.45) {
-      const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, y = ground(x, z); if (y < 1) continue; let rough = 0; for (let k = 0; k < 6; k++) rough = Math.max(rough, Math.abs(ground(x + Math.cos(k * 1.05) * 1.8, z + Math.sin(k * 1.05) * 1.8) - y)); if (rough > 1.1) continue;
-      let room = 9; for (const q of i.solids) room = Math.min(room, hyp(q.x - x, q.z - z) - q.r); for (const q of i.spots) room = Math.min(room, hyp(q.x - x, q.z - z) - 1.5); if (room < 1.6) continue;
-      const c = r + rough * 9 + Math.abs(y - s.y) * 2 - Math.min(room, 4); if (c < b) { b = c; best = [x, y, z]; } }
-    if (best) R.push({ l, n, i, x: best[0], y: best[1], z: best[2] }); });
+  if (found) return found; const R: Rest[] = []; LEGENDS.forEach((l, n) => { const p = l.at && beside(l.at[0], l.at[1]); if (p) R.push({ l, n, ...p }); });
   return (found = R);
 }

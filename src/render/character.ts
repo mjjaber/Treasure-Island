@@ -199,6 +199,8 @@ export class Character {
   burn(k: number) { const t = this.mood.T, f = 0.8 + 0.16 * Math.sin(t * 9.1 + this.mood.seed) * Math.sin(t * 5.3) + 0.12 * Math.sin(t * 23.7) * Math.sin(t * 3.1) - 0.35 * Math.max(0, Math.sin(t * 1.7 + this.mood.seed * 3) * Math.sin(t * 0.9) * 4 - 3), up = 1 + this.hurtT * 1.2 + (this.act === 'attack' || this.act === 'attackB' || this.act === 'aim' ? 0.5 * Math.min(1, this.t * 2) : 0); const e = this.ember!, v = f * up * k; e.uHeart.value.copy(this.glow0).multiplyScalar(v * 1.1); this.face3.uPal.value[SLOT.glow].w = 1.7 * v; }
   /** 0 whole .. 1 about to fall apart: light breaks out of more and more cracks. */
   wear(k: number) { if (this.ember) this.ember.uWreck.value.z = damp(this.ember.uWreck.value.z, k, 8, this.mood.dt); }
+  /** Top of the left shoulder, in the world. */
+  shoulder(out: THREE.Vector3) { this.root.updateWorldMatrix(true, false); return out.set(-0.205, 0.315, 0.0).applyMatrix4(this.k.J[B.chest]).applyMatrix4(this.root.matrixWorld); }
   /** What wreck.ts needs to take the body apart. */
   get remains() { return { bones: this.bones, j: this.fig.j, held: this.held, ember: this.ember!, whole: !this.baked }; }
   /** A place on the held blade, 0 near the hand .. 1 at the tip, in the world. */

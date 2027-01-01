@@ -6,7 +6,7 @@ import { Herd, Joints, loft, PART, Rig } from './rig';
 /** The bodies of all animals. They look to -z, feet near y = -hip; sizes in metres. */
 interface Wing { x0: number; y0: number; len: number; /** front and back edge at span s (0 shoulder .. 1 tip) */ lead: (s: number) => number; trail: (s: number) => number; top: (s: number, c: number) => number; under: (s: number, c: number) => number; /** parts that take the animal's own colour */ dye?: (s: number, c: number) => number; thick?: number; /** closed wing: along the back from z0 to z1, h tall, w = half width of the body */ fold: { z0: number; z1: number; y: number; h: number; w: number; drop: number }; nu?: number; notch?: number; }
 /** Both wings: a thin curved sheet with a top and a bottom, and where each corner goes when the bird folds them. */
-function wings(rig: Rig, w: Wing) {
+export function wings(rig: Rig, w: Wing) {
   const nu = w.nu ?? 14, nv = 3, th = w.thick ?? 0.012, edge = (s: number) => w.trail(s) - (w.notch ?? 0) * Math.abs(Math.sin(s * nu * Math.PI * 0.5)), f = w.fold;
   for (const sd of [-1, 1]) for (const up of [1, -1]) {
     const at = (s: number, c: number): V3 => [sd * (w.x0 - 0.02 + s * (w.len + 0.02)), w.y0 + (Math.sin(Math.min(1, c * 1.3) * Math.PI) * 0.028 * (1 - s * 0.6) + (up > 0 ? th : 0) * Math.sin(Math.min(1, c + 0.12) * Math.PI) * (1 - s * 0.7)), lerp(w.lead(s), edge(s), c)];
@@ -16,10 +16,10 @@ function wings(rig: Rig, w: Wing) {
     });
   }
 }
-function legs(rig: Rig, x: number, hip: number, z: number, L: number, r: number, col: number, web: boolean) {
+export function legs(rig: Rig, x: number, hip: number, z: number, L: number, r: number, col: number, web: boolean) {
   rig.part(PART.leg, (m) => { for (const s of [-1, 1]) { m.mat('plain').color(col).tube([[s * x, hip, z], [s * x, hip - L * 0.5, z + L * 0.07], [s * x, hip - L + 0.006, z]], r, 5); const y = hip - L + 0.006, toe = L * (web ? 0.34 : 0.4); if (web) for (const q of [1, -1]) m.grid(4, 1, (u, v) => { const a = (u - 0.5) * 1.3, d = v * toe * (1 - 0.12 * Math.abs(Math.sin(u * Math.PI * 2))); return [s * x + Math.sin(a) * d, y + 0.004 * q, z - Math.cos(a) * d]; }, q); else for (const a of [-0.55, 0, 0.55, Math.PI]) m.tube([[s * x, y + 0.003, z], [s * x + Math.sin(a) * toe * (a > 3 ? 0.5 : 1), y, z - Math.cos(a) * toe * (a > 3 ? 0.5 : 1)]], [r, r * 0.55], 4, 2); } });
 }
-const eye = (m: Mesher, x: number, y: number, z: number, r: number, ring = 0) => { for (const s of [-1, 1]) { if (ring) m.color(ring).ball(s * (x - r * 0.25), y, z, r * 0.9, r * 1.35, r * 1.35, 0.5); m.color(0x14100e).ball(s * x, y, z, r * 0.75, r, r, 0.5); m.color(0xffffff).ball(s * (x + r * 0.55), y + r * 0.45, z - r * 0.35, r * 0.28, r * 0.28, r * 0.28, -1); } };
+export const eye = (m: Mesher, x: number, y: number, z: number, r: number, ring = 0) => { for (const s of [-1, 1]) { if (ring) m.color(ring).ball(s * (x - r * 0.25), y, z, r * 0.9, r * 1.35, r * 1.35, 0.5); m.color(0x14100e).ball(s * x, y, z, r * 0.75, r, r, 0.5); m.color(0xffffff).ball(s * (x + r * 0.55), y + r * 0.45, z - r * 0.35, r * 0.28, r * 0.28, r * 0.28, -1); } };
 const fan = (m: Mesher, z0: number, z1: number, w0: number, w1: number, y: number, top: (u: number, v: number) => number, under: number, dye = 0, n = 6) => { for (const q of [1, -1]) m.grid(n, 2, (u, v) => { const a = (u - 0.5) * 2; return [a * lerp(w0, w1, v), y + 0.006 * q - a * a * 0.012 * v, lerp(z0, z1 - Math.abs(a) * 0.1 * (z1 - z0), v)]; }, -q, (u, v) => { m.color(q > 0 ? top(u, v) : under, q > 0 ? dye : 0); return 1 - 0.08 * (Math.round(u * n) % 2); }); };
 
 export function gulls(max: number) {

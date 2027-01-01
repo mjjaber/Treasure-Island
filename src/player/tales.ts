@@ -66,7 +66,7 @@ export class Tale {
     this.after(27, () => { if (first) h.banner('Keeper of the lamp', 'Your own small lantern now shines twice as far.'); h.toast(`${gold} gold, and a place on every chart`, 'gold'); sound.play('win'); });
   }
   step(dt: number) {
-    const g = this.g, e = g.env; g.view.torch = this.done ? 2 : 1; for (const q of [...this.later]) if ((q[0] -= dt) <= 0) { this.later.splice(this.later.indexOf(q), 1); q[1](); }
+    const g = this.g, e = g.env; g.view.torch = (this.done ? 2 : 1) * g.pets.glow; for (const q of [...this.later]) if ((q[0] -= dt) <= 0) { this.later.splice(this.later.indexOf(q), 1); q[1](); }
     if (e.gx && (this.k === LIGHT || this.k === LIT)) { const c = g.view.cam.position, d = hyp(e.gx - c.x, e.gz! - c.z); this.bell -= dt; this.oar -= dt; if (this.bell < 0) { this.bell = 6.5; if (d < 420) sound.play('rowbell', e.gx, waveHeight(e.gx, e.gz!, e.t) + 1, e.gz!, 2.2); } if (this.oar < 0) { this.oar = 2.51; if (d < 90) sound.play('oars', e.gx, 0.5, e.gz!, 1.2); } }
   }
 }

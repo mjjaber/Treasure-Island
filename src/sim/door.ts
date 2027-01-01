@@ -15,7 +15,8 @@ export const place = (v: unknown) => num(v, -2000, 2000);
 const picks = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => Math.floor(Math.abs(num(Array.isArray(v) ? v[i] : 0, -99, 99))));
 /** Colours and carvings are numbers in a list; what is beyond the end of a list starts again at the front (see paintOf). */
 export const shipLook = (v: unknown) => picks(v, 4) as ShipLook;
-export const sailorLook = (v: unknown) => picks(v, 6) as unknown as Look;
+/** The short list of an old game, or the whole one: face, hair, trinkets, and the bird on the shoulder. */
+export const sailorLook = (v: unknown) => picks(v, Array.isArray(v) && v.length >= 12 ? 13 : 6) as unknown as Look;
 export const shipKind = (v: unknown): ShipKind | null => (Object.keys(SHIPS).includes(String(v)) ? (v as ShipKind) : null);
 
 /** Something a guest wants done. */

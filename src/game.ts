@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Act, Env, Ev, Item, Mob, MobType, PlayerS, SAYS, ShipS, spec, Voyage, level, Fac } from './sim/types';
 import { Sim, syncDoors } from './sim/sim';
 import { toWorld } from './sim/shipmath';
+import { Pets } from './player/pets';
 import { Powers } from './player/powers';
 import { Link, MAX_CREW, Net, newCode, PROTO } from './net/net';
 import { Player } from './player/player';
@@ -48,6 +49,8 @@ const HINTS: Record<string, Hint> = {
   hauled: { t: 'It runs, and we go with it! Keep the guns on it. An anchor tires it faster, but the line wears.', k: 'It runs, and we go with it! Keep the guns on it. An anchor tires it faster, but the line wears.', n: 3 },
   aloft: { t: 'Hit it while it is in the air. It counts double.', k: 'Hit it while it is in the air. It counts double.', n: 2 },
   mercy: { t: 'Leave your post to let it go. Or fire, and end it.', k: 'Leave your post to let it go. Or fire, and end it.', n: 9 },
+  perch: { t: 'A bird is waiting on a perch nearby. Walk up to it.', k: 'A bird is waiting on a perch nearby. Walk up to it.', n: 2 },
+  bird: { t: 'It rides on your shoulder now, and your crew can see it. All your birds are in the menu.', k: 'It rides on your shoulder now, and your crew can see it. All your birds are in the menu.', n: 2 },
   arms: { t: 'Tap the same tool again to change between the ones you own. The armoury is in the menu.', k: 'Press the same number again to change between the ones you own. The armoury is in the menu.', n: 2 },
   fence: { t: 'Keep tapping for a chain of strokes. Hold the shield to raise your blade.', k: 'Keep clicking for a chain of strokes. Hold the right mouse button to raise your blade.', n: 2 },
   riposte: { t: 'Parried! Strike now, it hurts twice as much.', k: 'Parried! Strike now, it hurts twice as much.', n: 2 },
@@ -130,7 +133,7 @@ export class Game implements Scene3 {
     if (c === 'Unlock') { if (this.mode === 'play' && !this.menus.open && !this.input.touch && document.hasFocus()) this.menus.pause(); return; } if (c === 'Escape' || (c === 'KeyM' && this.menus.is('chart')) || (c === 'Tab' && this.menus.is('voyage'))) { if (this.menus.open) this.menus.back(); else if (this.mode === 'play') this.menus.pause(); return; } if (this.mode !== 'play' || this.menus.open) return; const p = this.player; const d = /^Digit([1-8])$/.exec(c); if (d) { this.reach(['sword', 'pistol', 'scatter', 'shovel', 'spyglass', 'box', 'rod', 'fruit'][+d[1] - 1]); return; }
     if (c === 'KeyQ') p.setTool(p.last); else if (c === 'WheelDown') p.cycle(1); else if (c === 'WheelUp') p.cycle(-1); else if (c === 'KeyM') this.menus.chart(); else if (c === 'Tab' || c === 'KeyJ') this.menus.voyage(); else if (c === 'KeyT') this.sayMenu(); else if (c === 'KeyP') this.menus.crew(); else if (c === 'KeyB') this.menus.fish.creel(); else if (c === 'KeyV') { if (p.st?.t === 'helm') p.tp = !p.tp; else this.behind(); }
   }
-  readonly powers = new Powers(this);
+  readonly powers = new Powers(this); readonly pets = new Pets(this);
   /** Reach for a tool. For the one already in hand: change to the next of its kind. */
   private reach(t: string) { if (t === this.player.tool) this.powers.next(t); else this.player.setTool(t); }
   /** Look over one's own shoulder, or through one's own eyes. */
@@ -155,7 +158,7 @@ export class Game implements Scene3 {
   frame(ms: number) {
     const t0 = performance.now(), dt = Math.min(ms / 1000, 0.1); this.frames++; this.still = Math.max(0, this.still - dt); this.input.poll(dt); const solo = !this.online; this.paused = this.mode === 'play' && solo && this.menus.open;
     if (this.mode === 'title') { this.sim!.step(dt); this.sim!.events.length = 0; this.adopt(); this.titleCam(dt); }
-    else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.powers.update(dt); this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
+    else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.powers.update(dt); this.pets.update(dt); this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
     const t1 = performance.now(); this.simMs += (t1 - t0 - this.simMs) * 0.05; this.view.tackle.feed(this.players, this.meId, this.mode === 'play' ? this.player.angler.line : null, this.firstPerson && !this.mirror);
     this.view.pals.feed(this.player.pal, this.mode === 'play' ? this.players : new Map(), this.meId); this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.lean(this.menus.beside && !this.mirror, dt); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') { this.hudStep(dt); if (!this.paused) this.log.step(dt); } this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
   }
@@ -220,8 +223,8 @@ export class Game implements Scene3 {
       case 'whale': this.whale(e); break;
       case 'wake': case 'legend': case 'gleam': this.powers.news(e); break;
       case 'mh': { const o = v.mobObj(n(1)); o?.ch?.hurt(); if (o?.t) o.t.hurt.value = 1; break; }
-      case 'die': { const big = e[2] === 'k' || e[2] === 'm' || e[2] === 'w'; if (e[2] === 'd') P.spark(n(4), n(5) + 1, n(6), 14, 0.5, 1, 0.7); if (e[2] !== 't') P.chips(n(4), n(5) + 0.8, n(6), big ? 40 : 12, 0.6, 0.55, 0.45, big ? 3 : 1); sound.play(big ? 'roar' : 'die', n(4), n(5), n(6)); const k = e[2] === 'd' ? 'foes' : e[2] === 's' ? 'sharks' : e[2] === 'k' ? 'krakens' : e[2] === 'm' ? 'maws' : e[2] === 'w' ? 'whales' : ''; if (k) { save.stats[k] = (save.stats[k] ?? 0) + 1; store(); this.crest(); } break; }
-      case 'rew': { const g = n(1), k = e[2] as Fac | 'any'; save.gold += g; save.stats.earned = (save.stats.earned ?? 0) + g; if (k === 'any') { for (const f of ['map', 'lamp', 'tide'] as Fac[]) this.rep(f, n(3) / 3); } else this.rep(k, n(3)); store(); h.toast(`${e[4]}: ${g} gold`, 'gold'); sound.play('coin'); break; }
+      case 'die': { const big = e[2] === 'k' || e[2] === 'm' || e[2] === 'w'; if (e[2] === 'd') P.spark(n(4), n(5) + 1, n(6), 14, 0.5, 1, 0.7); if (e[2] !== 't') P.chips(n(4), n(5) + 0.8, n(6), big ? 40 : 12, 0.6, 0.55, 0.45, big ? 3 : 1); sound.play(big ? 'roar' : 'die', n(4), n(5), n(6)); const k = e[2] === 'd' ? 'foes' : e[2] === 's' ? 'sharks' : e[2] === 'k' ? 'krakens' : e[2] === 'm' ? 'maws' : e[2] === 'w' ? 'whales' : ''; if (k) { save.stats[k] = (save.stats[k] ?? 0) + 1; store(); this.crest(); } this.pets.saw(String(e[2])); break; }
+      case 'rew': { const g = Math.round(n(1) * this.pets.purse), k = e[2] as Fac | 'any'; save.gold += g; save.stats.earned = (save.stats.earned ?? 0) + g; if (k === 'any') { for (const f of ['map', 'lamp', 'tide'] as Fac[]) this.rep(f, n(3) / 3); } else this.rep(k, n(3)); store(); h.toast(`${e[4]}: ${g} gold`, 'gold'); sound.play('coin'); break; }
       case 'folk': this.friends.on(e, mine); break; case 'tale': this.tale.on(e, mine); break; case 'deed': this.explore.deed(e); break; case 'memo': recall(String(e[1])); break; case 'deep': this.salvage.took(n(2), mine); break; case 'deepguard': this.salvage.guarded(n(1)); break;
       case 'secret': { const q = islands[n(2)]?.secrets[n(3)]; if (!q) break; v.startle(q.x, q.z, 20); P.spark(q.x, q.y + 0.6, q.z, 30, 1, 0.8, 0.4); v.flashAt(q.x, q.y + 1, q.z, 1, 0.75, 0.35, 1); sound.play('win'); h.toast('Something hidden has come to light', 'gold'); save.stats.secrets = (save.stats.secrets ?? 0) + (mine ? 1 : 0); store(); break; }
       case 'toast': if (!e[1] || mine) h.toast(String(e[2])); break;

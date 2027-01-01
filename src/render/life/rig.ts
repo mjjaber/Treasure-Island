@@ -73,9 +73,9 @@ export class Herd {
   /** Eye and view direction, set once per frame (Life.update); animals behind it are not drawn. */
   static eye = [0, 0, 0, 0, 0, 1];
   mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private n = 0; private max: number;
-  constructor(rig: Rig, max: number, j: Joints, kind: 'bird' | 'crab' | 'lizard' = 'bird') {
+  constructor(rig: Rig, max: number, j: Joints, kind: 'bird' | 'crab' | 'lizard' = 'bird', /** what is painted with alpha gives off light, instead of taking the colour of the animal */ lit = false) {
     const g = rig.geo(), at = (k: number) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(max * k), k); q.setUsage(THREE.DynamicDrawUsage); return q; }; this.max = max; this.a = at(4); this.b = at(4); this.c = at(3); g.setAttribute('aA', this.a); g.setAttribute('aB', this.b); g.setAttribute('aC', this.c);
-    this.mesh = new THREE.InstancedMesh(g, makeMat('base', { vhead: HEAD, vert: kind === 'bird' ? BIRD : CRAWLER, frag: 'alb=max(alb,vec3(0.));', uniforms: uniforms(j), defs: kind === 'crab' ? { CRAB: '1' } : {} }), max); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.visible = false;
+    this.mesh = new THREE.InstancedMesh(g, makeMat('base', { vhead: HEAD, vert: kind === 'bird' ? (lit ? BIRD.replace('tint=mix(vec3(1.),aC,c4.a); c4.a=0.;', '') : BIRD) : CRAWLER, frag: 'alb=max(alb,vec3(0.));', uniforms: uniforms(j), defs: kind === 'crab' ? { CRAB: '1' } : {} }), max); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.visible = false;
   }
   begin() { this.n = 0; }
   /** yaw: heading (0 looks to -z), pitch: nose up, roll: left wing up. */
