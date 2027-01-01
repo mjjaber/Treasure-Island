@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { arm, B, Joints, leg, NB, Side } from './rig';
 import type { V3 } from './sculpt';
-import { sat } from '../core/math';
+import { sat, smooth } from '../core/math';
 
 /**
  * How bodies move. A pose says where the hips are, how the back bends, and where the hands and feet should be;
@@ -19,6 +19,8 @@ export class Pose {
   arm(s: Side) { return s < 0 ? this.L : this.R; } leg(s: Side) { return s < 0 ? this.FL : this.FR; }
   clear() { Object.assign(this.b, BODY); Object.assign(this.L, ARM); Object.assign(this.R, ARM); Object.assign(this.FL, LEG); Object.assign(this.FR, LEG); return this; }
   copy(o: Pose) { Object.assign(this.b, o.b); Object.assign(this.L, o.L); Object.assign(this.R, o.R); Object.assign(this.FL, o.FL); Object.assign(this.FR, o.FR); return this; }
+  /** A hand on its way from low to high (or back) swings out past the shoulder instead of through it. `o`: where it came from, `b`: where it goes, t: how far along. */
+  arc(o: Arm, b: Arm, s: Side, t: number) { const k = 4 * t * (1 - t) * smooth(0.3, 0.75, Math.abs(b.y - o.y)), a = this.arm(s); a.x += s * 0.24 * k; a.z -= 0.12 * k; }
   /** Move towards another pose. */
   mix(o: Pose, t: number) { this.mixBody(o, t); this.mixArm(o, -1, t); this.mixArm(o, 1, t); this.mixLegs(o, t); return this; }
   mixBody(o: Pose, t: number) { for (const k of BK) this.b[k] += (o.b[k] - this.b[k]) * t; }
@@ -36,6 +38,8 @@ const axes = (o: THREE.Matrix4, x: THREE.Vector3, y: THREE.Vector3, z: THREE.Vec
 export class Solver {
   /** bone to body space (for hanging things on) and the matrices for the skin */
   J: THREE.Matrix4[] = Array.from({ length: NB }, () => new THREE.Matrix4()); skin: THREE.Matrix4[] = Array.from({ length: NB }, () => new THREE.Matrix4()); private ua: number; private fa: number; private th: number; private sh: number;
+  /** seconds since the last pose; limits how fast an elbow or a knee can swing round when a pose turns it over */
+  dt = 1; private bends = Array.from({ length: 4 }, () => new THREE.Vector3());
   constructor(public j: Joints) { this.ua = j.sho[1] - j.elb[1]; this.fa = j.elb[1] - j.wri[1]; this.th = j.thi[1] - j.kne[1]; this.sh = j.kne[1] - j.ank[1]; }
 
   /** Hips, back and head. */
@@ -59,7 +63,10 @@ export class Solver {
   }
 
   /** Two bones from S to T with the joint pushed towards P. Returns the joint in E; T is pulled in if it is out of reach. */
-  private reach(a: number, b: number) { N.copy(T).sub(S); let d = N.length(); const max = (a + b) * 0.9985; if (d > max) { T.copy(S).addScaledVector(N, max / d); d = max; } d = Math.max(d, 0.02); N.normalize(); const min = (a + b) * 0.33; if (d < min) { d = min; T.copy(S).addScaledVector(N, d); } /* an elbow or knee cannot fold flat */ const k = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - k * k)); P.addScaledVector(N, -P.dot(N)); if (P.lengthSq() < 1e-8) P.set(0.01, 0, 1).addScaledVector(N, -N.z); P.normalize(); E.copy(S).addScaledVector(N, k).addScaledVector(P, h); }
+  private reach(a: number, b: number, last?: THREE.Vector3) { N.copy(T).sub(S); let d = N.length(); const max = a + b, soft = max * 0.022, near = max * 0.976; if (d > near) { const c = near + soft * (1 - Math.exp((near - d) / soft)); T.copy(S).addScaledVector(N, c / d); d = c; } // softly: a limb that snaps straight looks like a hinge
+    d = Math.max(d, 0.02); N.normalize(); const min = (a + b) * 0.33; if (d < min) { d = min; T.copy(S).addScaledVector(N, d); } /* an elbow or knee cannot fold flat */ const k = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - k * k)); P.addScaledVector(N, -P.dot(N)); if (P.lengthSq() < 1e-8) P.set(0.01, 0, 1).addScaledVector(N, -N.z); P.normalize(); if (last) this.ease(last); E.copy(S).addScaledVector(N, k).addScaledVector(P, h); }
+  /** Let P turn around N no faster than a joint should. */
+  private ease(last: THREE.Vector3) { const o = X.copy(last).addScaledVector(N, -last.dot(N)), l = o.length(), most = 17 * this.dt; if (l > 0.1) { o.multiplyScalar(1 / l); const c = o.dot(P); if (c < Math.cos(Math.min(most, Math.PI))) { const y = D.crossVectors(N, o), g = y.dot(P) < 0 ? -1 : 1; P.copy(o).multiplyScalar(Math.cos(most)).addScaledVector(y, Math.sin(most) * g); } } last.copy(P); }
   /** A bone running from `from` to `to` (its -Y axis) that hinges around the axis H. */
   private bone(o: THREE.Matrix4, from: THREE.Vector3, to: THREE.Vector3) { const y = X.copy(from).sub(to).normalize(), x = D.copy(H).addScaledVector(y, -H.dot(y)).normalize(), z = U.crossVectors(x, y); axes(o, x, y, z, from); }
 
@@ -69,9 +76,9 @@ export class Solver {
     const M = this.torso(p), j = this.j, b = p.b;
     for (const s of [-1, 1] as Side[]) {
       const A = p.arm(s), id = arm(s), up = s < 0 ? b.sl : b.sr; S.set(s * j.sho[0] - j.chest[0], j.sho[1] - j.chest[1] + up, j.sho[2] - j.chest[2]).applyMatrix4(M[B.chest]);
-      T.set(A.x, A.y, A.z); P.set(A.qx, A.qy, A.qz); if (P.lengthSq() < 1e-6) P.set(s * 0.35, -0.5, 0.7); const px = P.x, py = P.y, pz = P.z; this.reach(this.ua, this.fa);
-      const h = sat(A.a); let hx = 0, hy = 0, hz = 0; if (h > 0.001) { // the palm goes to the target, so the wrist sits behind it
-        D.set(A.dx, A.dy, A.dz).normalize(); U.set(A.ux, A.uy, A.uz); if (U.lengthSq() < 0.01) U.copy(E).sub(T); U.addScaledVector(D, -U.dot(D)).normalize(); hx = U.x; hy = U.y; hz = U.z; T.set(A.x, A.y, A.z).addScaledVector(U, 0.062 * h); P.set(px, py, pz); this.reach(this.ua, this.fa); }
+      T.set(A.x, A.y, A.z); P.set(A.qx, A.qy, A.qz); if (P.lengthSq() < 1e-6) P.set(s * 0.35, -0.5, 0.7); const px = P.x, py = P.y, pz = P.z, h = sat(A.a), el0 = this.bends[s < 0 ? 0 : 1]; this.reach(this.ua, this.fa, h > 0.001 ? undefined : el0);
+      let hx = 0, hy = 0, hz = 0; if (h > 0.001) { // the palm goes to the target, so the wrist sits behind it
+        D.set(A.dx, A.dy, A.dz).normalize(); U.set(A.ux, A.uy, A.uz); if (U.lengthSq() < 0.01) U.copy(E).sub(T); U.addScaledVector(D, -U.dot(D)).normalize(); hx = U.x; hy = U.y; hz = U.z; T.set(A.x, A.y, A.z).addScaledVector(U, 0.062 * h); P.set(px, py, pz); this.reach(this.ua, this.fa, el0); }
       H.crossVectors(P, N); const el = W.copy(E); this.bone(M[id.u], S, el); this.bone(M[id.f], el, T);
       // hand
       mk(L, 0, -(j.elb[1] - j.wri[1]), 0, A.wx, A.wy, s * A.wz); M[id.h].multiplyMatrices(M[id.f], L); if (h > 0.001) { U.set(hx, hy, hz); D.set(A.dx, A.dy, A.dz).normalize(); const z = v.copy(D).negate(), x = X.crossVectors(U, z); axes(L2, x, U, z, T); this.turn(M[id.h], L2, h); }
@@ -79,7 +86,7 @@ export class Solver {
         const F = M[id.f].elements, Q = M[id.h].elements, a = -(Q[0] * F[8] + Q[1] * F[9] + Q[2] * F[10]), c = Q[0] * F[0] + Q[1] * F[1] + Q[2] * F[2]; mk(L, 0, -(j.elb[1] - j.wri[1]), 0, 0, Math.hypot(a, c) > 0.2 ? Math.atan2(a, c) * 0.5 : 0, 0); M[s < 0 ? B.twistL : B.twistR].multiplyMatrices(M[id.f], L); }
       M[id.g].multiplyMatrices(M[id.h], mk(L, 0, j.knu[1] - j.wri[1], 0, 0, 0, -s * A.g * (A.g > 0 ? 1.02 : 0.75)));
       // leg
-      const F = p.leg(s), il = leg(s); S.set(s * j.thi[0] - j.hips[0], j.thi[1] - j.hips[1], j.thi[2] - j.hips[2]).applyMatrix4(M[B.hips]); T.set(F.x, F.y, F.z); P.set(s * F.k + Math.sin(-F.w) * 0.7, 0, -1).transformDirection(M[B.hips]); this.reach(this.th, this.sh); H.crossVectors(N, P); const kn = W.copy(E); this.bone(M[il.t], S, kn); this.bone(M[il.s], kn, T);
+      const F = p.leg(s), il = leg(s); S.set(s * j.thi[0] - j.hips[0], j.thi[1] - j.hips[1], j.thi[2] - j.hips[2]).applyMatrix4(M[B.hips]); T.set(F.x, F.y, F.z); P.set(s * F.k + Math.sin(-F.w) * 0.7, 0, -1).transformDirection(M[B.hips]); this.reach(this.th, this.sh, this.bends[s < 0 ? 2 : 3]); H.crossVectors(N, P); const kn = W.copy(E); this.bone(M[il.t], S, kn); this.bone(M[il.s], kn, T);
       mk(L, 0, -(j.kne[1] - j.ank[1]), 0, F.p, 0, 0); M[il.f].multiplyMatrices(M[il.s], L); if (F.a > 0.001) { mk(L2, T.x, T.y, T.z, F.p, F.w, 0); this.turn(M[il.f], L2, F.a); }
     }
     // face
