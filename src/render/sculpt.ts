@@ -165,7 +165,7 @@ export class Sculpt {
   /** Turn a profile of [radius, height] pairs around the Y axis. A third value of 1 makes a crease. */
   turn(pts: [number, number, number?][], seg = 12, o: LoftOpt = {}) { return this.loft(pts.map(([x, y, h]) => ({ x, y, hard: !!h })), seg, o); }
 
-  turnAt(x: number, y: number, z: number, pts: [number, number][], seg = 12) { return this.loft(pts.map(([r, h]) => ({ x: r, y: y + h, cx: x, cz: z })), seg); }
+  turnAt(x: number, y: number, z: number, pts: [number, number][], seg = 12, o: LoftOpt = {}) { return this.loft(pts.map(([r, h]) => ({ x: r, y: y + h, cx: x, cz: z })), seg, o); }
 
   build(skinned = false) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); const N = new Int8Array(this.N.length); for (let i = 0; i < N.length; i++) N[i] = Math.round(this.N[i] * 127); g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));

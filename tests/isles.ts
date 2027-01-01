@@ -1,6 +1,7 @@
 /** Checks on what makes each island its own: everything can be reached on foot (or by swimming), and nothing is broken. */
 import { LOOT } from '../src/render/items';
 import { DEEDS } from '../src/player/deeds';
+import { groundAt } from '../src/player/steps';
 import { ISLES } from '../src/world/isle';
 import { ground, Island, islands, solidsNear } from '../src/world/world';
 
@@ -24,4 +25,5 @@ export function isleTests({ ok, test }: Kit) {
     for (const s of i.secrets) { ok(LOOT[s.loot], `no such loot: ${s.loot}`); ok(can(s.x, s.y, s.z, 2, 2.4), `cannot reach the secret at ${Math.round(s.x - i.x)}, ${s.y.toFixed(1)}, ${Math.round(s.z - i.z)}`); }
     for (const s of [...i.sites, ...i.zones, ...i.lanterns]) ok([s.x, s.z].every(Number.isFinite), 'a place without a place'); ok(i.solids.length < 900, `${i.solids.length} solids`); for (const d of i.digs) ok(can(d.x, ground(d.x, d.z), d.z, 2, 2), `cannot reach a dig spot at ${Math.round(d.x - i.x)}, ${Math.round(d.z - i.z)}`);
   }); }
+  test('every ground has its own footsteps', () => { for (const i of islands) { if (i.dock) { const d = i.dock, x = d.x + d.dx * 5, z = d.z + d.dz * 5; ok(groundAt(x, 2.25, z, 0) === 'wood', `${i.name}: the pier is ${groundAt(x, 2.25, z, 0)}`); } const y = ground(i.x, i.z), k = groundAt(i.x, y, i.z, 0), want = { bar: 'sand', fort: 'gravel', volcano: 'ash' }[i.type as string]; if (want) ok(k === want, `${i.name}: ${k}`); } });
 }

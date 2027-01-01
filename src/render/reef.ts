@@ -1,3 +1,4 @@
+import { deepSolids } from '../world/deep';
 import * as THREE from 'three';
 import type { Ctx, Scenery } from './ctx';
 import type { Tier } from './quality';
@@ -138,7 +139,7 @@ export class Reef implements Scenery {
     }
     const send = (b: Batch) => { const m = b.mesh; m.count = b.n; m.visible = b.n > 0; if (!b.n) return; for (const [A, k] of [[m.instanceMatrix, 16], [m.instanceColor!, 3]] as const) { A.clearUpdateRanges(); A.addUpdateRange(0, b.n * k); A.needsUpdate = true; } };
     for (const [k, b] of this.batch) { send(b); b.mesh.castShadow = under && this.casts(k); if (!b.mesh.castShadow) b.mesh.layers.disable(1); /* the shadow pass draws everything on layer 1 */ if (b.shade) send(b.shade); }
-    if (under) { diveSolids(cam.x, cam.z, reefSolids); for (const v of diveVents(cam.x, cam.z)) vents.push(v); vents.sort((a, b) => a.d - b.d); this.light.setVents(vents); }
+    if (under) { diveSolids(cam.x, cam.z, reefSolids); deepSolids(cam.x, cam.z, reefSolids); for (const v of diveVents(cam.x, cam.z)) vents.push(v); vents.sort((a, b) => a.d - b.d); this.light.setVents(vents); }
   }
 }
 /** Colour of the sand: warm by the shore like the beach above it, pale and clean further down. */

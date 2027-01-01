@@ -1,3 +1,4 @@
+import { FOLK } from '../world/folk';
 import { save } from '../core/save';
 import { Explore } from '../player/explore';
 import { ISLES } from '../world/isle';
@@ -17,7 +18,8 @@ export class Atlas {
       const met = !!save.been[i.name], k = Explore.known(i), t = el(`<button class="isle ${met ? '' : 'un'}"><canvas width="160" height="160"></canvas><b>${met ? esc(i.name) : 'Not visited'}</b><span>${met ? (i.sights.length ? `${k} of ${i.sights.length} found` : KIND[i.type]) : KIND[i.type]}</span></button>`);
       t.querySelector('canvas')!.getContext('2d')!.drawImage(islandArt(i, 0), 0, 0, 160, 160); if (met) t.addEventListener('click', () => { this.m.push(() => this.open()); this.island(i); }); else (t as HTMLButtonElement).disabled = true; G.append(t);
     }
-    b.append(G);
+    b.append(G, el('<h3 class="under">Under the sea</h3>'));
+    FOLK.forEach((f, v) => { const on = save.seen[`folk/${f.name}`], n = save.folk[v], w = f.wishes[n]; b.append(el(`<div class="sight ${on ? '' : 'un'}"><b>${on ? `${esc(f.name)}, ${esc(f.title)}` : 'Somebody you have not met'}</b>${on ? `<span>${n} of ${f.wishes.length} favours. ${w ? `Would like ${esc(w.short)}.` : `${esc(f.boon.name)}: ${esc(f.boon.text)}`}</span>` : `<span>${esc(['They say a wreck in the south has a caretaker.', 'The Drowned Belfry rings on quiet days, with nobody near.', 'At night there is singing over the Sunken Choir.', 'Somewhere, two clams share a garden that is a little too tidy.'][v])}</span>`}</div>`)); });
   }
   private island(i: Island) {
     const b = this.m.card('isle', i.name, KIND[i.type]); const line = ISLES[i.name]?.line; if (line) b.append(el(`<p class="say">${esc(line)}</p>`)); if (!i.sights.length) b.append(el('<p class="say">Nothing marked here yet.</p>'));

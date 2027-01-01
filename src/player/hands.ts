@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AB, armsGeo, FORE, HK, PIVOT, UPPER } from '../render/arms';
 import { itemGeo } from '../render/items';
-import { M } from '../render/materials';
+import { look as quality, M } from '../render/materials';
 import { keys, Spring } from '../render/motion';
 import { figureMat } from '../render/rig';
 import type { Look } from '../render/sailor';
@@ -70,13 +70,13 @@ export class Hands {
   dispose() { this.trail.dispose(); this.arms?.geometry.dispose(); this.root.removeFromParent(); }
 
   private start(a: string) { const o = this.o; this.from = [...o.p, ...o.d, ...o.s]; this.fromT = 0; this.act = a; this.actT = 0; }
-  private mesh(k: string) { const g = k ? itemGeo(k) : null; if (!g) return null; const m = new THREE.Mesh(g, M.base); m.frustumCulled = false; m.matrixAutoUpdate = false; this.ho.add(m); return m; }
+  private mesh(k: string) { const g = k ? itemGeo(k, !quality.hi) : null; if (!g) return null; const m = new THREE.Mesh(g, M.base); m.frustumCulled = false; m.matrixAutoUpdate = false; this.ho.add(m); return m; }
   private tool(row: number[]) { const o = this.o; for (let i = 0; i < 3; i++) { o.p[i] = row[i]; o.d[i] = row[i + 3]; o.s[i] = row[i + 6]; } }
 
   /** dx, dy: how far the view turned this frame. speed: on foot. */
   update(dt: number, kind: string, vis: boolean, speed: number, dx: number, dy: number, aim: boolean, playing: boolean) {
     this.root.visible = vis; if (!vis) { this.low = 1; return; } dt = Math.min(dt, 0.05); const w = this.state ?? this.watch?.() ?? {}, job = this.jobT < 0.3; this.jobT += dt; this.t += dt; this.actT += dt; this.sinceCut += dt; this.eatT += dt; this.shotT += dt; this.drawT -= dt;
-    const key = this.lookKey || '-'; if (key !== this.builtKey) { this.builtKey = key; const g = armsGeo(this.lookNow); if (this.arms) { this.arms.geometry.dispose(); this.arms.geometry = g; } else { this.arms = new THREE.Mesh(g, figureMat(this.bones, { value: new THREE.Color(1, 1, 1) })); this.arms.frustumCulled = false; this.ho.add(this.arms); } }
+    const key = (this.lookKey || '-') + quality.hi; if (key !== this.builtKey) { this.builtKey = key; const g = armsGeo(this.lookNow, quality.hi ? 1 : 0.62); if (this.arms) { this.arms.geometry.dispose(); this.arms.geometry = g; } else { this.arms = new THREE.Mesh(g, figureMat(this.bones, { value: new THREE.Color(1, 1, 1) })); this.arms.frustumCulled = false; this.ho.add(this.arms); } }
     // ── which tool: lower the old one, raise the new one ──
     const wet = !!w.swim && this.drawT < 0 && !(kind in LOAD); this.want = kind; const next = job ? (this.job === 'bucket' ? 'bucket' : this.job === 'plank' ? 'plank' : '') : wet ? '' : kind;
     if (next !== this.kind) { this.low = Math.min(1, this.low + dt * 6.5); if (this.low >= 1 || !this.item) { this.kind = next; this.low = 1; this.from = null; if (!job) this.act = ''; for (const k of ['item', 'extra'] as const) if (this[k]) { this.ho.remove(this[k]!); this[k] = null; } this.item = this.mesh(next); if (next === 'plank' && job) this.extra = this.mesh('hammer'); this.aimK = 0; } } else this.low = Math.max(0, this.low - dt * 4.2);
@@ -116,7 +116,7 @@ export class Hands {
       const pull = 0.012 * Math.sin(t * 5.2); set(o.p, 0.02, -0.2 + pull, -0.62); set(o.d, 0, 0.3, -1); set(o.s, 0, 1, 0.3);
       for (const [h, s] of [[R, 1], [L, -1]] as [Hold, number][]) { h.on = 1; set(h.g, s * 0.035, s > 0 ? 0.05 : -0.03, s > 0 ? 0 : 0.07); set(h.d, -s * 0.2, 0.9, 0.3); set(h.u, s * 0.7, -0.35, 0.75); h.c = h.i = 0.75; h.t = 0.5; h.w = 0.4; } return; }
     switch (k) {
-      case 'sword': { set(R.g, 0, 0, 0.006); set(R.d, 0, 0.36, -0.93); set(R.u, 0, 0.93, 0.36); R.c = 1.12; R.i = 1.05; R.t = 0.75; R.w = 0.7; const c = act.startsWith('cut') ? CUTS[+act[3]] : null; if (c && actT < c.len) this.tool(keys(c.K, actT, out)); else this.tool([0.27 + 0.004 * Math.sin(t * 0.9) - r * 0.02, -0.25 - r * 0.03, -0.5 + r * 0.04, 0.05 - r * 0.42, 0.72, -0.69 + r * 0.25, 0.6, 0.5, 0.6]); break; }
+      case 'sword': { set(R.g, 0, 0, 0.006); set(R.d, 0, 0.36, -0.93); set(R.u, 0, 0.93, 0.36); R.c = 1.12; R.i = 1.05; R.t = 0.75; R.w = 0.7; const c = act.startsWith('cut') ? CUTS[+act[3]] : null; if (c && actT < c.len) this.tool(keys(c.K, actT, out)); else this.tool([0.3 + 0.004 * Math.sin(t * 0.9) - r * 0.03, -0.275 - r * 0.02, -0.5 + r * 0.04, 0.14 - r * 0.5, 0.66, -0.73 + r * 0.25, 0.6, 0.5, 0.6]); break; }
       case 'pistol': case 'scatter': this.gun(k === 'scatter', r); break;
       case 'shovel': { if (act === 'dig' && actT < 0.72) this.tool(keys(DIG, actT, out)); else { this.tool(SH); o.p[1] -= r * 0.03; } set(R.g, 0, 0, 0.3); set(R.d, 0, 0, -1); set(R.u, 0.75, 0.6, 0); R.w = 0.85; R.c = R.i = 1.08; R.t = 0.8; L.on = 1; set(L.g, 0, 0, -0.16); set(L.d, 0, 0, -1); set(L.u, -0.9, -0.1, 0); L.c = L.i = 1.08; L.t = 0.8; L.w = 0.8; break; }
       case 'spyglass': { const z = this.zoomK; this.tool([lerp(0.2, 0.035, z), lerp(-0.2, -0.03, z) - r * 0.03, lerp(-0.46, -0.34, z), lerp(-0.28, 0, z), lerp(0.42, 0, z), -0.9, 0.05, 1, 0.3]); set(R.g, 0.012, -0.012, -0.03); set(R.d, 0, 0, -1); set(R.u, 0.7, 0.6, 0); R.c = R.i = 0.66; R.t = 0.35; R.w = 0.8; if (z > 0.05) { L.on = 0; L.fp[0] = lerp(L.fp[0], -0.03, z); L.fp[1] = lerp(L.fp[1], -0.075, z); L.fp[2] = lerp(L.fp[2], -0.5, z); set(L.fd, 0.3, 0.1, -1); set(L.fu, -0.8, -0.6, 0.2); L.c = L.i = 0.66; L.t = 0.3; } break; }

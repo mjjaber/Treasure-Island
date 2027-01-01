@@ -220,7 +220,7 @@ void main(){
   #else
   mat4 M=modelMatrix;
   #endif
-  vec3 wp=(M*vec4(p,1.)).xyz; vec3 wn=normalize(mat3(M)*n);
+  vec3 wp=(M*vec4(p,1.)).xyz; vec3 wn=mat3(M)*n; float wl=dot(wn,wn); wn=wl>1e-12?wn*inversesqrt(wl):vec3(0.,1.,0.);
   #ifdef USE_INSTANCING_COLOR
   tint*=instanceColor;
   #endif
@@ -268,7 +268,7 @@ void main(){
   #endif
   gl_FragColor=vec4(mix(alb,vF.rgb,vF.a),1.);
   #else
-  float t=uFogP.w; vec3 gn=normalize(vN); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
+  float t=uFogP.w; vec3 gn=normalize(vN+vec3(0.,1e-5,0.)); ${two ? 'if(dot(gn,uCam-vW)<0.) gn=-gn;' : ''} vec3 n=gn; float gloss=${(o.gloss ?? 0).toFixed(3)}, ao=1., trans=${(o.trans ?? (kind === 'sail' ? 0.75 : kind === 'sway' ? 0.5 : 0)).toFixed(3)}; vec3 em=${EMIT(kind) ? 'alb*vC.a*(1.1+2.6*uNight)' : 'vec3(0.)'};
   ${kind === 'sail' ? SAIL_ALB : ''}
   ${kind === 'terrain' ? TERRAIN_FRAG : SURFACE_FRAG}
   ${kind === 'sail' ? SAIL_FRAG : ''}

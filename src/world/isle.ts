@@ -38,7 +38,7 @@ export interface Spot { x: number; y: number; z: number; r: number; label: strin
 /** Air or ground that acts on whoever is in it. bounce: throws you up at `p` m/s. lift: carries you up at `p` m/s. push: blows along `yaw` at `p` m/s. heal: `p` health per second. */
 export interface Zone { k: 'bounce' | 'lift' | 'push' | 'heal'; x: number; z: number; r: number; y0: number; y1: number; p: number; yaw?: number; }
 /** A sound that never stops: fall = falling water, lava = a deep rumble, wind = a whistle in stone, hiss = steam, hum = a low note, fire = a crackle. Heard within `r` metres; v is how loud (1). */
-export interface Noise { k: 'fall' | 'lava' | 'wind' | 'hiss' | 'hum' | 'fire'; x: number; y: number; z: number; r: number; v: number; }
+export interface Noise { k: 'vent' | 'fall' | 'lava' | 'wind' | 'hiss' | 'hum' | 'fire'; x: number; y: number; z: number; r: number; v: number; }
 /** Treasure that a solved riddle brings to light, see `secret` in the deeds. */
 export interface Secret { x: number; y: number; z: number; loot: string; }
 

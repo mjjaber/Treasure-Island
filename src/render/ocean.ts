@@ -183,7 +183,7 @@ void main(){
 
   // 5. put it together (premultiplied: what is not covered shows the sea floor) --------------------------------------
   float al=1.-(1.-F)*(1.-solid); vec3 col=sky*F+body*(1.-F)*solid;
-  vec3 fc=(uAmbSky*.92+uSunCol*lit*(.34+.52*max(dot(n,uSunDir),0.))+vec3(uFlash))*mix(vec3(.66,.88,.92),vec3(.97,.99,1.),thick); fc*=1.-.30*rg0*smoothstep(.62,.30,texture2D(uRip,p*.061+g*.3).b)-.16*rg0*smoothstep(.6,.3,r1.b); float fk=fo*mix(.72,.96,thick);
+  vec3 fc=(uAmbSky*.92+uSunCol*lit*(.34+.52*max(dot(n,uSunDir),0.))+vec3(uFlash))*mix(vec3(.66,.88,.92),vec3(.97,.99,1.),thick); fc*=1.-.30*rg0*smoothstep(.62,.30,texture2D(uRip,p*.061+g*.3).b)-.16*rg0*smoothstep(.6,.3,r1.b); float fk=fo*mix(.72,.96,thick); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); // by moonlight foam is grey, not blue
   col=mix(col,fc,fk); al=mix(al,1.,fk); col+=spec*(1.-fk)+lampsAt(vW,n)*(fk*.8+.03); col*=film; al*=film;
   gl_FragColor=vec4(outc(mix(col,vF.rgb*al,vF.a)),al); }`;
 
@@ -201,9 +201,9 @@ void main(){
   vec4 st=stirred(p); body=mix(body,uShallow*1.5*lw,clamp(st.g*.7,0.,.8)); float ink=inkAt(p); body=mix(body,vec3(.012,.006,.022),ink*.93);
   float film=1.,amt=smoothstep(.5,1.,hn)*smoothstep(.2,1.,vQ.y)*.6;
   if(D<24.){ float b=beat(p,t),f=fract(b+(D+(a.a-.5)*3.)/11.5); amt=max(amt,exp(-f*5.)*smoothstep(.0,.03,f)*smoothstep(18.,7.,D)*smoothstep(-1.,1.,D)*.9); float wd=vQ.x+dep+surfLift(p,dep)+(a.a-.5)*.06; film=smoothstep(0.,.05,wd); amt=max(amt,smoothstep(.34,.02,wd)*.85); }
-  amt=max(amt,st.r)*(1.-ink); float fo=smoothstep(1.-amt,1.18-amt,a.b)*smoothstep(.03,.2,amt);
+  amt=max(amt,st.r)*(1.-ink); float fo=0.; if(amt>.03){ float lace=mix(a.b,texture2D(uRip,p.yx*.21-uOff[0].yx*1.7).b,.6/(1.+L*.01)); fo=smoothstep(1.-amt,1.2-amt,lace)*smoothstep(.03,.2,amt); }
   vec3 col=mix(body,sky,F); float s=max(dot(R,uSunDir),0.); s*=s; s*=s; s*=s; float s2=s*s; s2*=s2; s2*=s2; col+=uSunCol*(s*.05+s2*s2*.85);
-  col=mix(col,min(uAmbSky+uSunCol*.75,vec3(1.1)),fo*.88/(1.+L*.002)); float al=max(mix(.22,1.,smoothstep(.1,6.5,dep)),max(F*1.1,fo)); if(D<20.) al=max(al,smoothstep(.34,.20,V.y)*smoothstep(.05,.3,vW.y+dep)); al=max(al,1.-exp(-L*.009))*film; // low sight lines pass over the falling sea floor: close the surface
+  vec3 fc=min(uAmbSky+uSunCol*.75,vec3(1.1)); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(.80,.97,1.08),.7*uNight)*(1.-.35*uNight); col=mix(col,fc,fo*.88/(1.+L*.002)); float al=max(mix(.22,1.,smoothstep(.1,6.5,dep)),max(F*1.1,fo)); if(D<20.) al=max(al,smoothstep(.34,.20,V.y)*smoothstep(.05,.3,vW.y+dep)); al=max(al,1.-exp(-L*.009))*film; // low sight lines pass over the falling sea floor: close the surface
   gl_FragColor=vec4(outc(mix(col,vF.rgb,vF.a))*al,al); }`;
 
 /** Under water: slanting shafts of daylight that come and go. They stand in a square grid that wraps round the camera, and fade out at its rim. */

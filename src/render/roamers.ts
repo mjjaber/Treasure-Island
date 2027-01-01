@@ -45,6 +45,8 @@ export class Roamers {
   setTier(t: number) { this.tier = t; if (t === 0) { this.pod = []; this.skip = []; this.blow = null; if (this.jelly) { this.jelly.on = false; this.jelly.mesh.visible = false; } } }
   private herd(k: string, max: number) { let h = this.herds.get(k); if (!h) { h = new Herd(beastGeo(k), MODELS[k].move, max); this.herds.set(k, h); this.group.add(h.mesh); } h.mesh.castShadow = this.tier >= 2; return h; }
 
+  /** Where such an animal is right now. */
+  seen(k: string): { x: number; y: number; z: number } | null { return this.visits.find((v) => v.p.k === k)?.m[0] ?? null; }
   /** Names of the models this level needs. */
   static kinds(t: number) { return t ? [...PLANS.map((p) => p.k), 'flying'] : PLANS.filter((p) => p.simple).map((p) => p.k); }
   /** Ask for one now. Also used to take pictures. */
