@@ -63,7 +63,7 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     this.R.set(sun.z, 0, -sun.x).normalize(); this.U.crossVectors(sun, this.R); const a = Math.round((fx * this.R.x + fy * this.R.y + fz * this.R.z) / tx) * tx, b = Math.round((fx * this.U.x + fy * this.U.y + fz * this.U.z) / tx) * tx, c = fx * sun.x + fy * sun.y + fz * sun.z + 190; L.position.set(0, 0, 0).addScaledVector(this.R, a).addScaledVector(this.U, b).addScaledVector(sun, c);
     L.up.copy(this.U); L.lookAt(this.v.copy(L.position).sub(sun)); L.left = -half; L.right = half; L.top = half; L.bottom = -half; L.near = 1; L.far = 380; L.updateProjectionMatrix(); L.updateMatrixWorld(); L.matrixWorldInverse.copy(L.matrixWorld).invert();
     const W = this.swap; W.length = 0; scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.castShadow && m.isMesh) { const d = (m.material as THREE.Material).userData.depth as THREE.Material | undefined; if (d) { W.push({ m, mat: m.material as THREE.Material }); m.material = d; m.layers.enable(1); } } });
-    this.r.setRenderTarget(S); this.r.clear(true, true, false); this.r.render(scene, L); for (const s of W) s.m.material = s.mat;
+    this.r.setRenderTarget(S); this.r.clear(true, true, false); this.r.render(scene, L); for (const s of W) { s.m.material = s.mat; s.m.layers.disable(1); } // off again: what casts no more on a plainer level must not be drawn into the map it reads from
     G.uShM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(L.projectionMatrix).multiply(L.matrixWorldInverse); G.uShP.value.set(tx, 1, 1 / n, 0);
   }
   /** Prepare every shader before play starts, so that nothing stutters the first time it comes into view. */
