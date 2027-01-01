@@ -31,10 +31,10 @@ export class Ground {
     const curv = clamp((l + r + u + d) / 4 - y, -1.5, 1.5), ao = clamp(1 - curv * 0.17, 0.64, 1.12) * this.occ[k] * (0.95 + N2 * 0.1);
     let dirt = smooth(0.1, 0.62, this.trail[k] + (N2 - 0.5) * 0.35) * smooth(0.9, 1.7, y) * smooth(0.95, 0.6, sl);
     if (s.type === 'haven') dirt = Math.max(dirt, smooth(2.5, -1, hyp(x - s.plaza.x, z - s.plaza.z) - 11 + (N2 - 0.5) * 2) * smooth(0.5, 1.4, y)); if (s.type === 'fort') dirt = Math.max(dirt, smooth(30, 24, dc) * 0.85);
-    const g = smooth(1.9, 3.3, y + (N - 0.5) * 2.4) * smooth(1.02, 0.66, sl) * (volc ? smooth(34, 20, y) : 1), lit = g * sat01(this.litter[k] * (0.55 + N2 * 0.9)) * (1 - dirt);
+    const g = smooth(s.type === 'bar' ? 2.5 : 1.9, 3.3, y + (N - 0.5) * 2.4) * smooth(1.02, 0.66, sl) * (volc ? smooth(34, 20, y) : 1), lit = g * sat01(this.litter[k] * (0.55 + N2 * 0.9)) * (1 - dirt);
     const rk = Math.max(smooth(0.6, 0.92, sl + (N2 - 0.5) * 0.22) * smooth(-1, 2, y + 1), volc ? smooth(20, 32, y + (N - 0.5) * 8) : 0, y < -2 ? smooth(0.45, 0.8, sl) : 0);
     const q = k * 4, put = (o: Uint8Array, c: number[], a: number, dim = ao) => { o[q] = clamp(c[0] * dim * 255, 0, 255); o[q + 1] = clamp(c[1] * dim * 255, 0, 255); o[q + 2] = clamp(c[2] * dim * 255, 0, 255); o[q + 3] = clamp(a * 255, 0, 255); };
-    let c = blend(hex(pal.grass), hex(pal.grass2), smooth(0.34, 0.66, N)); c = blend(c, [c[0] * 1.13, c[1] * 1.03, c[2] * 0.72], smooth(0.55, 0.8, N3) * 0.8); if (volc) c = blend(c, hex(0x4a4448), smooth(18, 34, y));
+    let c = blend(hex(pal.grass), hex(pal.grass2), smooth(0.34, 0.66, N)); c = blend(c, [c[0] * 1.08, c[1] * 1.01, c[2] * 0.86], smooth(0.55, 0.8, N3) * 0.8); if (volc) c = blend(c, hex(0x4a4448), smooth(18, 34, y));
     put(this.top, c, volc ? smooth(0.168, 0.12, dc / s.r) * smooth(33, 31, y) : 0);
     c = blend(hex(pal.sand), hex(pal.sandWet), smooth(1.0, -0.4, y)); if (y < -2) c = blend(c, hex(0x93a58c), smooth(-2, -12, y) * 0.7); put(this.low, c, s.type === 'bloom' ? sat01(this.litter[k] * 1.3) : 0);
     c = blend(hex(pal.rock), hex(pal.rock2), N2 * 0.55 + smooth(0.4, 0.7, N3) * 0.2); if (volc) c = blend(c, hex(0x2a2430), smooth(22, 42, y)); put(this.rock, c, sd % 2 ? 0 : 1);

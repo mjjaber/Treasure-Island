@@ -209,14 +209,14 @@ void main(){
   p.xz+=sd*blade.x*(.0125+.011*H)*(1.-h*h*.72)*(1.+d*.032)*step(.001,live); vW=b+p;
   vec3 n=normalize(gn*1.25+vec3(e.x,0.,e.y)*(.5*h)+vec3(sd.x,0.,sd.y)*blade.x*.22);
   // the same dry and lush patches as the ground shader
-  float mac=textureLod(uNoise,b.xz*.0131,0.).g,mid=textureLod(uNoise,b.xz*.083+.3,0.).g; vec3 base=unpk(iB.y); base*=mix(vec3(1.),vec3(1.14,1.03,.74),smoothstep(.46,.64,mac)*.55); base=mix(base,base*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.4);
-  vec3 tip=mix(base*vec3(1.45,1.36,1.12),base*vec3(1.75,1.5,.95),r*r); vec3 col=mix(base*.5,mix(base*1.02,tip,smoothstep(.35,1.,h)),smoothstep(-.05,.62,h)); col*=1.+.22*g*h+(r-.5)*.24; float ao=.5+.5*h;
+  float mac=textureLod(uNoise,b.xz*.0131,0.).g,mid=textureLod(uNoise,b.xz*.083+.3,0.).g; vec3 base=unpk(iB.y); base*=mix(vec3(1.),vec3(1.1,1.01,.86),smoothstep(.46,.64,mac)*.55); base=mix(base,base*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.4);
+  vec3 tip=mix(base*vec3(1.3,1.26,1.1),base*vec3(1.6,1.4,.98),r*r); vec3 col=mix(base*.5,mix(base*1.02,tip,smoothstep(.35,1.,h)),smoothstep(-.05,.62,h)); col*=1.+.22*g*h+(r-.5)*.24; float ao=.5+.5*h;
   #ifndef HI
   vec3 L=lightAt(vW,n); vA=sqrt(tone(col*L*(.7+.3*ao))); vS=vec3(0.); vF=fogAt(vW); vF.rgb=sqrt(vF.rgb);
   #else
   float sh=1.; if(uShP.y>.5){ vec3 s=(uShM*vec4(b+vec3(0.,.12,0.)+uSunDir*.12,1.)).xyz; vec2 j=abs(s.xy-.5)*2.; float f=smoothstep(1.,.82,max(j.x,j.y)); if(f>0.&&s.z<.999){ s.xy+=vec2(cos(r*40.),sin(r*40.))*uShP.z*1.8*r; sh=mix(1.,texture(uShadow,vec3(s.xy,s.z-.0012)),f); } }
   vec3 V=normalize(uCam-vW); float nl=dot(n,uSunDir),back=pow(clamp(dot(-V,uSunDir)*.5+.5,0.,1.),5.);
-  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.18*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
+  vA=col*(mix(uAmbGnd,uAmbSky,n.y*.5+.5)*.84*ao+lampsAt(vW,n)*ao+vec3(uFlash)); vS=uSunCol*1.06*sh*(col*clamp(nl*.9+.1,0.,1.)*mix(ao,1.,.5)+col*vec3(1.12,1.1,.55)*back*h*.55+vec3(.05)*h*pow(max(dot(n,normalize(V+uSunDir)),0.),24.));
   #endif
   gl_Position=live<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,

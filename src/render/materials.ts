@@ -296,7 +296,7 @@ const TERRAIN_FRAG = /* glsl */ `
   if(wg>.01){
     vec4 T=texture2D(uTurf,xz*.36),T2=texture2D(uTurf,(mat2(.6,.8,-.8,.6)*xz)*.13); float near=smoothstep(34.,5.,away);
     // short grass: two sizes of the same picture so that it never repeats, drier and mossier patches
-    float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.14,1.03,.74),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
+    float tb=mix(T2.r,T.r,.45+.3*near); vec3 c=vC.rgb*(.34+1.28*tb); c*=mix(vec3(1.),vec3(1.1,1.01,.86),smoothstep(.46,.64,mac)*.55); c=mix(c,c*vec3(.72,.93,.8),smoothstep(.5,.66,mid)*.5);
     c=mix(c,vC.rgb*vec3(.8,.98,.55)*(.35+1.35*T.a),smoothstep(.56,.68,mid*.6+mac*.45)*.7); c*=1.-.2*near;
     if(wl>.01){ // leaves (or petals) on dark soil
       vec4 F=texture2D(uTurf,xz*.53+.2); float id=F.b,leaf=smoothstep(.12,.3,id); vec3 soil=vLow.rgb*vec3(.34,.26,.19)+vC.rgb*.2,lc=mix(vec3(.24,.12,.05),vec3(.5,.3,.1),smoothstep(.3,1.,id)); lc=mix(lc,vC.rgb*1.1,step(.8,id)*.7);
