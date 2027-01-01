@@ -4,7 +4,7 @@ import { G } from './materials';
 const QUAD = 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 export interface PostOpt { shadow: number; radius: number; msaa: number; rays: boolean; every: number; }
 export class Pipeline {
-  on = false; private main: THREE.WebGLRenderTarget | null = null; private down: THREE.WebGLRenderTarget[] = []; private rays: THREE.WebGLRenderTarget | null = null; private shadow: THREE.WebGLRenderTarget | null = null; private opt: PostOpt = { shadow: 0, radius: 40, msaa: 0, rays: false, every: 2 };
+  on = false; private main: THREE.WebGLRenderTarget | null = null; private down: THREE.WebGLRenderTarget[] = []; private rays: THREE.WebGLRenderTarget | null = null; private rays0: THREE.WebGLRenderTarget | null = null; private shadow: THREE.WebGLRenderTarget | null = null; private opt: PostOpt = { shadow: 0, radius: 40, msaa: 0, rays: false, every: 2 };
   private scene = new THREE.Scene(); private cam = new THREE.Camera(); private quad: THREE.Mesh; private sc = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400); private frame = 0; private swap: { m: THREE.Mesh; mat: THREE.Material }[] = []; private v = new THREE.Vector3(); private R = new THREE.Vector3(); private U = new THREE.Vector3();
   private mBright: THREE.ShaderMaterial; private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mRays: THREE.ShaderMaterial; private mOut: THREE.ShaderMaterial;
   /** Grading the game can change: exposure, saturation, glow, vignette. */
@@ -17,7 +17,9 @@ export class Pipeline {
     this.mBright = mk('vec3 f(vec2 o){ vec3 c=min(texture2D(tA,vU+o*uPx).rgb,vec3(24.)); float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.85,1.7,l)*.9+.06; return c/(1.+l*.25); } void main(){ gl_FragColor=vec4((f(vec2(-1.,-1.))+f(vec2(1.,-1.))+f(vec2(-1.,1.))+f(vec2(1.,1.)))*.25,1.); }', {});
     this.mDown = mk('void main(){ vec3 c=texture2D(tA,vU).rgb*4.; c+=texture2D(tA,vU+vec2(1.,1.)*uPx).rgb+texture2D(tA,vU+vec2(-1.,1.)*uPx).rgb+texture2D(tA,vU+vec2(1.,-1.)*uPx).rgb+texture2D(tA,vU+vec2(-1.,-1.)*uPx).rgb; gl_FragColor=vec4(c*.125,1.); }', {});
     this.mUp = mk('void main(){ vec3 c=(texture2D(tA,vU+vec2(1.,1.)*uPx).rgb+texture2D(tA,vU+vec2(-1.,1.)*uPx).rgb+texture2D(tA,vU+vec2(1.,-1.)*uPx).rgb+texture2D(tA,vU+vec2(-1.,-1.)*uPx).rgb)*2.; c+=texture2D(tA,vU+vec2(2.,0.)*uPx).rgb+texture2D(tA,vU-vec2(2.,0.)*uPx).rgb+texture2D(tA,vU+vec2(0.,2.)*uPx).rgb+texture2D(tA,vU-vec2(0.,2.)*uPx).rgb; gl_FragColor=vec4(c/12.*.85,1.); }', {}, true);
-    this.mRays = mk('uniform vec2 uS; void main(){ vec2 d=(uS-vU)/14.; vec2 u=vU+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec3 c=vec3(0.); float w=1.; for(int i=0;i<14;i++){ c+=texture2D(tA,u).rgb*w; w*=.93; u+=d; } gl_FragColor=vec4(c/9.,1.); }', { uS: { value: new THREE.Vector2() } });
+    // Two smearing passes towards the sun, the second between the steps of the first: smooth beams without grain or ghosts.
+    // Only light from around the sun itself counts, so a bright sail or beach does not spill over the picture.
+    this.mRays = mk('uniform vec3 uS; uniform vec2 uP; void main(){ vec2 d=(uS.xy-vU)*uP.x/8.; vec2 u=vU; vec3 c=vec3(0.); float w=1.; for(int i=0;i<8;i++){ vec3 q=texture2D(tA,u).rgb; if(uP.y>.5){ vec2 e=(u-uS.xy)*vec2(uS.z,1.); q=max(q-.1,0.)*exp(-dot(e,e)*14.); } c+=q*w; w*=uP.y>.5?.86:1.; u+=d; } gl_FragColor=vec4(c/(uP.y>.5?5.:8.),1.); }', { uS: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector2() } });
     this.mOut = mk(/* glsl */ `uniform sampler2D tB,tR; uniform vec4 uGr; uniform vec3 uK; uniform vec4 uFogP; uniform float uNight; 
 vec3 film(vec3 x){ return clamp((x*(2.43*x+.1))/(x*(2.25*x+.72)+.17),0.,1.); }
 vec3 px(vec2 u){ return texture2D(tA,u).rgb; }
@@ -43,11 +45,11 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     if (!this.shadow && !G.uShadow.value) { const z = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); z.compareFunction = THREE.LessEqualCompare; z.minFilter = z.magFilter = THREE.LinearFilter; G.uShadow.value = z; }
     this.frame = 0; if (!on) this.free();
   }
-  private free() { this.main?.dispose(); this.down.forEach((d) => d.dispose()); this.rays?.dispose(); this.main = this.rays = null; this.down = []; }
+  private free() { this.main?.dispose(); this.down.forEach((d) => d.dispose()); this.rays?.dispose(); this.rays0?.dispose(); this.main = this.rays = this.rays0 = null; this.down = []; }
   /** w, h in device pixels. */
   resize(w: number, h: number) {
     this.free(); if (!this.on) return; const H = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const; w = Math.max(8, Math.floor(w)); h = Math.max(8, Math.floor(h));
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) this.rays = new THREE.WebGLRenderTarget(Math.max(2, w >> 3), Math.max(2, h >> 3), { ...H, depthBuffer: false });
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...H, depthBuffer: true, samples: this.opt.msaa }); for (let i = 0, k = 4; i < 4; i++, k *= 2) this.down.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), { ...H, depthBuffer: false })); if (this.opt.rays) { const o = { ...H, depthBuffer: false }, rw = Math.max(2, w >> 3), rh = Math.max(2, h >> 3); this.rays = new THREE.WebGLRenderTarget(rw, rh, o); this.rays0 = new THREE.WebGLRenderTarget(rw, rh, o); }
   }
   private pass(m: THREE.ShaderMaterial, src: THREE.Texture, w: number, h: number, to: THREE.WebGLRenderTarget | null, k = 1) { m.uniforms.tA.value = src; m.uniforms.uPx.value.set(k / w, k / h); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** Draw everything marked castShadow as seen from the sun. */
@@ -70,7 +72,15 @@ void main(){ vec2 u=vU; if(uFogP.z>.5){ u+=vec2(sin(u.y*13.+uFogP.w*1.1),cos(u.x
     const r = this.r; if (!this.on || !this.main) { r.setRenderTarget(null); r.render(scene, cam); return; }
     if (this.shadow) { if (this.frame++ % this.opt.every === 0) this.castShadows(scene, cam); G.uShP.value.y = 1; } r.setRenderTarget(this.main); r.render(scene, cam); const M = this.main, D = this.down;
     this.pass(this.mBright, M.texture, M.width, M.height, D[0]); for (let i = 1; i < D.length; i++) this.pass(this.mDown, D[i - 1].texture, D[i - 1].width, D[i - 1].height, D[i]);
-    let rk = 0; if (this.rays) { const s = this.v.copy(G.uSunDir.value).multiplyScalar(1000).add(cam.position); cam.getWorldDirection(this.U); const f = this.U.dot(G.uSunDir.value); if (f > 0.15 && !under) { s.project(cam); rk = Math.min(1, (f - 0.15) * 1.8) * this.grade.rays; this.mRays.uniforms.uS.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5); this.pass(this.mRays, D[0].texture, D[0].width, D[0].height, this.rays); } }
+    let rk = 0;
+    if (this.rays && this.rays0 && !under) {
+      const p = this.v.copy(G.uSunDir.value).multiplyScalar(1000).add(cam.position); cam.getWorldDirection(this.U); const f = this.U.dot(G.uSunDir.value);
+      if (f > 0.15) {
+        p.project(cam); const out = Math.max(Math.abs(p.x), Math.abs(p.y)) - 1; // fade away once the sun has left the picture
+        rk = Math.min(1, (f - 0.15) * 1.8) * (1 - Math.min(1, Math.max(0, out / 0.5))) * this.grade.rays;
+        if (rk > 0.001) { const q = this.mRays.uniforms; q.uS.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, M.width / M.height); q.uP.value.set(1, 1); this.pass(this.mRays, D[1].texture, D[1].width, D[1].height, this.rays0); q.uP.value.set(1 / 8, 0); this.pass(this.mRays, this.rays0.texture, D[1].width, D[1].height, this.rays); }
+      }
+    }
     const ac = r.autoClear; r.autoClear = false; for (let i = D.length - 1; i > 0; i--) this.pass(this.mUp, D[i].texture, D[i].width, D[i].height, D[i - 1]); r.autoClear = ac;
     const u = this.mOut.uniforms, g = this.grade; u.tB.value = D[0].texture; u.tR.value = this.rays?.texture ?? null; u.uGr.value.set(g.exposure, g.sat, g.bloom, g.vig); u.uK.value.set(rk, 0, 0); this.pass(this.mOut, M.texture, M.width, M.height, null);
   }
