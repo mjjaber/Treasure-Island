@@ -1,9 +1,9 @@
 import { Rng } from '../../../core/rng';
 import { lerp, sat, TAU } from '../../../core/math';
 import { SCRAP, STUMPS } from '../../../world/isles/fire/kettle';
-import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
+import { mixHex, tone, V3 } from '../../sculpt';
 import { Skin, Stuff } from '../stuff';
-import { crack, jag, pipe } from './bits';
+import { crack, jag, pipe, Sculpt, lean } from './bits';
 
 const IRON = 0x6a605e, RUST = 0x8a4a2a, BASALT = 0x8c7e7c;
 /** What the smiths would rather forget: a bell on its side that one can walk into, half a wheel, a sword that curled up, a fork, nails as long as a man. */
@@ -17,7 +17,7 @@ export function scrap(s: Stuff): void {
   }
   { const [a, b, yaw] = SCRAP.cog, y = G(a, b) + 1.45, n = 15; g.color(IRON).push(x + a, y, z + b, yaw, 0.2, 0.3).push(0, 0, 0, 0, Math.PI / 2, 0); // the axle lies level, so the wheel stands
     const p = (q: [number, number, number?][], m: number, k: number) => g.turn(q, m, { paint: (v, t) => old(t * 2, v[1] + t, k) }); p([[2.55, -0.4, 1], [3.05, -0.42, 1], [3.1, 0.38, 1], [2.55, 0.4, 1], [2.55, -0.4, 1]], 30, 2); p([[0.34, -0.55, 1], [0.85, -0.5], [0.85, 0.5], [0.34, 0.55, 1], [0.34, -0.55, 1]], 12, 3);
-    for (let k = 0; k < n; k++) { const t = (k / n) * TAU; if (k === 4 || k === 5) continue; g.color(old(k, k * 0.7, 4)).push(Math.cos(t) * 3.35, 0, Math.sin(t) * 3.35, -t + R.range(-0.03, 0.03)).box(0, 0, 0, 0.72 - (k === 6 ? 0.3 : 0), 0.74, 0.62, 0.05, 0.86, 1).pop(); }
+    for (let k = 0; k < n; k++) { const t = (k / n) * TAU; if (k === 4 || k === 5) continue; g.color(old(k, k * 0.7, 4)).push(Math.cos(t) * (lean ? 3.2 : 3.35), 0, Math.sin(t) * (lean ? 3.2 : 3.35), -t + R.range(-0.03, 0.03)).box(0, 0, 0, (lean ? 1 : 0.72) - (k === 6 ? 0.3 : 0), 0.74, 0.62, 0.05, 0.86, 1).pop(); }
     for (let k = 0; k < 5; k++) { const t = (k / 5) * TAU + 0.5, e = k === 1 ? 1.55 : 2.7; g.color(old(k * 3, 1, 5)).tube([[Math.cos(t) * 0.7, 0, Math.sin(t) * 0.7], [Math.cos(t + 0.07) * (0.7 + e) * 0.5, 0, Math.sin(t + 0.07) * (0.7 + e) * 0.5], [Math.cos(t) * e, 0, Math.sin(t) * e]], [[0.25, 0.17], [0.17, 0.13], [0.26, 0.18]], 6); } g.pop().pop();
   }
   { const [a, b, yaw] = SCRAP.sword, y = G(a, b), m = fine ? 26 : 14, P: V3[] = [[0, -1, 0], [0.06, 1.4, 0], [0.02, 2.8, 0]]; for (let k = 0; k <= m; k++) { const u = k / m, t = Math.PI - u * 7.6, r = lerp(1.75, 0.28, Math.pow(u, 0.7)); P.push([1.85 + Math.cos(t) * r, 4.0 + Math.sin(t) * r, 0.25 * u]); } const n = P.length - 1;
@@ -27,7 +27,7 @@ export function scrap(s: Stuff): void {
   { const [a, b, yaw] = SCRAP.shoe; g.push(x + a, G(a, b) + 0.5, z + b, yaw, -0.5, 0.25).color(IRON).tube(Array.from({ length: 13 }, (_, i): V3 => { const t = lerp(-1.1, Math.PI + 1.1, i / 12); return [Math.cos(t) * 0.95, Math.sin(t) * 1.15, 0]; }), [[0.24, 0.1]], 6, { up: [0, 0, 1], col: (i, j) => old(i, j, 8) }).pop(); }
   { const X = x + 18.5, Z = z - 98.6, yaw = 2.7, W = (r: number, h: number, f: number): V3 => { const a = X + r * Math.cos(yaw) - f * Math.sin(yaw), b = Z - r * Math.sin(yaw) - f * Math.cos(yaw); return [a, G(18.5, -98.6) + h, b]; }; // five tags on a rope between two nails, for whoever wants to know
     for (const e of [-1, 1]) g.mat('plaster', 0.5).color(old(e, 2)).tube([W(e * 1.15, -0.5, 0), W(e * 1.2, 1.62, 0.03), W(e * 1.2, 1.64, 0.03), W(e * 1.2, 1.72, 0.03)], [[0.05, 0.05], [0.065, 0.065], [0.16, 0.16], [0.15, 0.15]], 7); g.mat('thatch', 3).color(0xb09a78).tube([-1.18, -0.6, 0, 0.6, 1.18].map((r) => W(r, 1.5 - 0.16 * (1 - (r / 1.18) ** 2), 0)), [0.016], 4);
-    for (let k = 0; k < 5; k++) { const r = -0.84 + k * 0.42, h = 1.16 - 0.16 * (1 - (r / 1.18) ** 2), p = W(r, h, 0), t = R.range(-0.16, 0.16); g.mat('wood', 1.5).color(mixHex(0x9a8260, 0x6a5a4a, R.next())).push(p[0], p[1], p[2], yaw + R.range(-0.25, 0.25), 0, t).box(0, 0, 0, 0.3, 0.42 + 0.06 * (k % 3), 0.03, 0.01, 0.9, 1).mat('plain').color(0x33241c); for (let j = 0; j < (fine ? 4 : 2); j++) g.box(R.range(-0.03, 0.02), 0.1 - j * 0.075, 0.017, R.range(0.12, 0.2), 0.022, 0.004, 0); g.pop(); } }
+    for (let k = 0; k < 5; k++) { const r = -0.84 + k * 0.42, h = 1.16 - 0.16 * (1 - (r / 1.18) ** 2), p = W(r, h, 0), t = R.range(-0.16, 0.16); g.mat('wood', 1.5).color(mixHex(0x9a8260, 0x6a5a4a, R.next())).push(p[0], p[1], p[2], yaw + R.range(-0.25, 0.25), 0, t).box(0, 0, 0, 0.3, 0.42 + 0.06 * (k % 3), 0.03, 0.01, 0.9, 1).mat('plain').color(0x33241c); for (let j = 0; j < (fine ? 4 : s.tier ? 2 : 0); j++) g.box(R.range(-0.03, 0.02), 0.1 - j * 0.075, 0.017, R.range(0.12, 0.2), 0.022, 0.004, 0); g.pop(); } }
   s.put(g);
   const q = new Skin(); for (const [a, b, t, l] of [[20, -84, 2.6, 7], [29, -90.5, 0.2, 6], [13, -94.5, 3.6, 5]]) { const P = jag(R, x + a, z + b, t, l, 1.1, 0.5); crack(q, s, P, 0.5, 0xff7a20, 0.07, a); } s.geo('base', q.build());
   const S = new Skin(); for (const [a, b, r, h] of STUMPS) pipe(S, R, x + a, G(a, b), z + b, r, h, tone(mixHex(BASALT, 0x6a5148, R.next() * 0.5), R.range(0.85, 1.1)), { cut: h > 1.8 ? 1 : 0, foot: 0.8 }); s.stones(S, 0.35);
