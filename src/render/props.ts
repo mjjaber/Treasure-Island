@@ -51,24 +51,27 @@ class Batch {
 export class PropsView {
   group = new THREE.Group(); density = 1; lodD = 52; maxD = 600;
   private batches: Batch[] = []; private by = new Map<PropType, Batch[]>(); private patches = new Map<Island, Map<PropType, Patch>>(); private far = new Map<Island, THREE.Mesh>(); private farBand = new THREE.Vector4(); private geo = new Map<string, THREE.InstancedBufferGeometry>(); private farM: THREE.ShaderMaterial;
-  private grass = new Grass(); private air = new Ambience(); private lx = 1e9; private lz = 1e9; private lyaw = 99; private lfov = 0; private lt = 0; private shR = 0; private tier = '';
+  private grass = new Grass(); private air = new Ambience(); private lx = 1e9; private lz = 1e9; private lyaw = 99; private lfov = 0; private lt = 0; private shR = 0; private tier = ''; /** work still to be done: pictures are painted and models built over the first frames of the game, not all at once */ private todo: Iterator<void> | null = null; private late = false;
   constructor() {
     this.farM = farMat(this.farBand); this.group.add(this.grass.group, this.air.group);
-    // the pictures of far trees need the renderer: take them the first time anything is drawn
-    const first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); first.frustumCulled = false; first.renderOrder = -1000; first.onBeforeRender = (r) => { if (!FU.uFarA.value) this.photograph(r as THREE.WebGLRenderer); setTimeout(() => first.removeFromParent()); }; this.group.add(first);
+    // the pictures of far trees need the renderer: take them when something is drawn and the models are ready
+    const first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); first.frustumCulled = false; first.renderOrder = -1000; first.onBeforeRender = (r) => { if (!this.todo && !FU.uFarA.value) { this.photograph(r as THREE.WebGLRenderer); setTimeout(() => first.removeFromParent()); } }; this.group.add(first);
   }
   private model(t: PropType, lo: boolean) { const k = t + (lo ? '-' : ''); let g = this.geo.get(k); if (!g) this.geo.set(k, (g = (FLORA[t](lo) as Fol).build())); return g; }
   private make(t: PropType, lo: boolean, shadow: boolean) { const s = SPEC[t], b = new Batch(t, this.model(t, lo), null as never, shadow); b.mesh.material = plantMat(!!s.rock, { band: b.band, shrink: (lo || !s.near) && !s.far, bend: s.bend, bias: s.bias, trans: s.trans, soft: s.soft, cast: shadow }); this.batches.push(b); const l = this.by.get(t); if (l) l.push(b); else this.by.set(t, [b]); this.group.add(b.mesh); return b; }
-  /** Set up draw calls and distances for the current quality level. */
-  private setup() {
-    for (const b of this.batches) { b.mesh.removeFromParent(); Batch.free(b.mesh.geometry); const m = b.mesh.material as THREE.ShaderMaterial; (m.userData.depth as THREE.Material | undefined)?.dispose(); m.dispose(); } this.batches.length = 0; this.by.clear();
-    const size = look.hi && this.lodD > 40 ? 1024 : 512; if (!FU.uLeaf.value || FU.uLeafN.value < size) { FU.uLeaf.value?.dispose(); FU.uLeaf.value = paintLeaves(size); FU.uLeafN.value = size; } if (look.hi && !G.uTurf.value) G.uTurf.value = paintTurf(512);
-    const k = this.lodD / 52; this.shR = look.hi ? (k < 0.8 ? 34 : k > 1.2 ? 62 : 46) : 0;
+  /** Set up draw calls and distances for the current quality level, one small step at a time. */
+  private *setup(): Generator<void, void> {
+    const size = look.hi && this.lodD > 40 ? 1024 : 512, k = this.lodD / 52, far = look.hi ? Math.max(0.72, k) : 0.5;
+    if (!FU.uLeaf.value || FU.uLeafN.value < size) { const t = yield* paintLeaves(size); FU.uLeaf.value?.dispose(); FU.uLeaf.value = t; FU.uLeafN.value = size; yield; } if (look.hi && (G.uTurf.value.image as { width: number }).width < 2) G.uTurf.value = yield* paintTurf(512);
+    for (const t of TYPES) for (const lo of [true, false]) { const s = SPEC[t]; if (lo ? s.near : look.hi || !s.near || t.startsWith('bush')) { this.model(t, lo); yield; } }
+    // from here on in one go, so that changing the level never shows a half-empty island
+    for (const b of this.batches) { b.mesh.removeFromParent(); Batch.free(b.mesh.geometry); const m = b.mesh.material as THREE.ShaderMaterial; (m.userData.depth as THREE.Material | undefined)?.dispose(); m.dispose(); } this.batches.length = 0; this.by.clear(); this.shR = look.hi ? (k < 0.8 ? 34 : k > 1.2 ? 62 : 46) : 0;
+    const add = (b: Batch, x: number, y: number, z: number, w: number) => { b.band.set(x, y, z, w); b.lo = Math.max(0, x); b.hi = w; };
     for (const t of TYPES) {
-      const s = SPEC[t], near = look.hi ? s.near * k : 0, end = Math.min(s.end * (look.hi ? Math.max(0.72, k) : 0.5), this.maxD * 1.2), set = (b: Batch, x: number, y: number, z: number, w: number) => { b.band.set(x, y, z, w); b.lo = Math.max(0, x); b.hi = w; };
-      if (near) set(this.make(t, false, false), -2, -1, near * 0.84, near); set(this.make(t, !!s.near, false), near ? near * 0.84 : -2, near || -1, end * 0.86, end); if (s.cast && this.shR) set(this.make(t, s.cast === 'lo' && !!s.near, true), -2, -1, end * 0.86, end);
+      const s = SPEC[t], near = look.hi ? s.near * k : t.startsWith('bush') ? 9 : 0, end = Math.min(s.end * far, this.maxD * 1.2);
+      if (near) add(this.make(t, false, false), -2, -1, near * 0.84, near); add(this.make(t, !!s.near, false), near ? near * 0.84 : -2, near || -1, end * 0.86, end); if (s.cast && this.shR) add(this.make(t, s.cast === 'lo' && !!s.near, true), -2, -1, end * 0.86, end);
     }
-    const e = 122 * (look.hi ? Math.max(0.72, k) : 0.5), last = Math.max(700, this.maxD * 1.9); this.farBand.set(e * 0.86, e, last * 0.9, last); for (const m of this.far.values()) m.userData.reach = last; this.grass.setup(this.density, look.hi, k);
+    const e = 122 * far, last = Math.max(1150, this.maxD * 1.9); this.farBand.set(e * 0.86, e, last * 0.9, last); this.grass.setup(this.density, look.hi, k); this.lx = 1e9;
   }
   private tints(p: Prop, isl: Island): [number, number] {
     const k = p.tint, h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233)) * 43758.5453 % 1, odd = isl.def.seed % 2, g = GREEN[isl.type === 'bloom' ? (odd ? 'bloomB' : 'bloomA') : isl.type], rock = SPEC[p.t].rock;
@@ -100,17 +103,18 @@ export class PropsView {
   }
   /** Camera position, its height above the sea (negative when diving), look direction, and field of view times aspect ratio. Called every frame. */
   update(x: number, z: number, y: number, yaw: number, fov: number) {
-    const key = `${look.hi}${this.lodD}${this.density}${this.maxD}`; if (key !== this.tier) { this.tier = key; this.setup(); this.lx = 1e9; }
-    const t = G.uFogP.value.w, dt = Math.min(0.1, Math.max(0, t - this.lt)), wind = G.uWind.value, under = y < 0; this.lt = t; FU.uGust.value.x += wind.x * dt * 0.0042 * (4.5 + wind.y * 5); FU.uGust.value.y += wind.z * dt * 0.0042 * (4.5 + wind.y * 5);
+    const key = `${look.hi}${this.lodD}${this.density}${this.maxD}`; if (key !== this.tier) { this.tier = key; this.todo = this.setup(); }
+    if (this.todo) { const t0 = performance.now(), most = this.late ? 6 : 25; this.late = true; do if (this.todo.next().done) { this.todo = null; break; } while (performance.now() - t0 < most); }
+    const t = G.uFogP.value.w, dt = Math.min(0.1, Math.max(0, t - this.lt)), wind = G.uWind.value, under = y < 0; this.lt = t; if (!this.todo && FU.uFarA.value && FU.uGrow.value < 1) FU.uGrow.value = Math.min(1, FU.uGrow.value + dt * 1.4 + 0.004); FU.uGust.value.x += wind.x * dt * 0.0042 * (4.5 + wind.y * 5); FU.uGust.value.y += wind.z * dt * 0.0042 * (4.5 + wind.y * 5);
     const asp = innerWidth / innerHeight, half = Math.atan(Math.tan(Math.min(2.6, fov / asp) / 2) * asp), zoom = Math.max(1, 0.7 / Math.tan(Math.min(1.5, fov / asp / 2))); FU.uZoom.value = 1 / zoom;
     this.grass.update(x, z, yaw, half, under); this.air.update(x, z, dt, this.density, under);
-    for (const isl of islands) { const d = Math.hypot(isl.x - x, isl.z - z), on = !under && d < this.farBand.w + isl.half && d + isl.half > this.farBand.x; if (on) this.farOf(isl).visible = true; else { const m = this.far.get(isl); if (m) m.visible = false; } }
+    for (const isl of islands) { const d = Math.hypot(isl.x - x, isl.z - z), on = !under && !!FU.uFarA.value && d < this.farBand.w + isl.half && d + isl.half > this.farBand.x; if (on) this.farOf(isl).visible = true; else { const m = this.far.get(isl); if (m) m.visible = false; } }
     let dy = Math.abs(yaw - this.lyaw) % TAU; if (dy > Math.PI) dy = TAU - dy; if (Math.hypot(x - this.lx, z - this.lz) < 2.5 && dy < 0.1 && Math.abs(half - this.lfov) < 0.05) return; this.lx = x; this.lz = z; this.lyaw = yaw; this.lfov = half;
     // a cone a little wider than the view, its point pulled back so that big things at its edge are kept
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(Math.min(3.1, half + 0.14)), back = 9 / Math.max(0.35, Math.sin(Math.min(1.57, half))), sx = x + fx * this.shR * 0.55, sz = z + fz * this.shR * 0.55, S = G.uSunDir.value, sl = Math.hypot(S.x, S.z) || 1, rx = S.z / sl, rz = -S.x / sl, sh = this.shR, sy = Math.max(0.15, S.y); for (const b of this.batches) b.n = 0;
     for (const isl of islands) {
       if (Math.max(Math.abs(isl.x - x), Math.abs(isl.z - z)) > isl.half + (under ? 90 : this.maxD * 1.2) * zoom) continue;
-      for (const [type, p] of this.patch(isl)) for (const b of this.by.get(type)!) { const lo = b.lo * zoom - 4, hi = (under ? Math.min(90, b.hi) : b.hi) * zoom + 4; for (let i = 0; i < p.n; i++) { const px = p.a[i * 4] - x, pz = p.a[i * 4 + 2] - z, d = Math.sqrt(px * px + pz * pz); if (d > hi || d < lo) continue; if (b.shadow) { const u = p.a[i * 4] - sx, v = p.a[i * 4 + 2] - sz; if (Math.abs(u * rx + v * rz) > sh + 5 || Math.abs(u * rz - v * rx) * sy > sh + 9) continue; } else if (d > 12) { const u = px + fx * back, v = pz + fz * back; if (u * fx + v * fz < Math.sqrt(u * u + v * v) * cone) continue; } if (!under && p.a[i * 4 + 1] < -4 && d > 60) continue; b.add(p, i); } }
+      for (const [type, p] of this.patch(isl)) for (const b of this.by.get(type) ?? []) { const lo = b.lo * zoom - 4, hi = (under ? Math.min(90, b.hi) : b.hi) * zoom + 4; for (let i = 0; i < p.n; i++) { const px = p.a[i * 4] - x, pz = p.a[i * 4 + 2] - z, d = Math.sqrt(px * px + pz * pz); if (d > hi || d < lo) continue; if (b.shadow) { const u = p.a[i * 4] - sx, v = p.a[i * 4 + 2] - sz; if (Math.abs(u * rx + v * rz) > sh + 5 || Math.abs(u * rz - v * rx) * sy > sh + 9) continue; } else if (d > 12) { const u = px + fx * back, v = pz + fz * back; if (u * fx + v * fz < Math.sqrt(u * u + v * v) * cone) continue; } if (!under && p.a[i * 4 + 1] < -4 && d > 60) continue; b.add(p, i); } }
     }
     for (const b of this.batches) b.flush();
   }

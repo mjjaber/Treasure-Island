@@ -4,6 +4,8 @@ import { NW } from '../world/waves';
 import { SURF_GLSL } from './surf';
 
 /** Uniforms shared by every material; updated once per frame. */
+/** Stands in for the ground cover picture until that has been painted. */
+const flat = () => { const t = new THREE.DataTexture(new Uint8Array([110, 90, 60, 90]), 1, 1); t.needsUpdate = true; return t; };
 export const G = {
   uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3) }, uSunCol: { value: new THREE.Color() },
   uAmbSky: { value: new THREE.Color() }, uAmbGnd: { value: new THREE.Color() },
@@ -22,7 +24,7 @@ export const G = {
   /** Surface textures, see surf.ts: R brightness, G height, BA normal */
   uSurf: { value: null as THREE.Texture | null },
   /** Painted ground cover, see leafart.ts: R short grass, G fallen leaves, B their colour, A moss */
-  uTurf: { value: null as THREE.Texture | null }, /** distance at which the ground starts to lose detail */ uTerr: { value: 58 },
+  uTurf: { value: flat() as THREE.Texture }, /** distance at which the ground starts to lose detail */ uTerr: { value: 58 },
   /** Sun shadow map: matrix, (texel size in metres, on/off, texel size in uv, unused), map */
   uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(0.1, 0, 0.001, 0) }, uShadow: { value: null as THREE.Texture | null },
 };

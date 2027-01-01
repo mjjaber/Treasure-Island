@@ -117,9 +117,10 @@ function heart(c: C2, S: number, r: Rng, split: boolean) {
 const paper = (w: number, h: number) => { const e = document.createElement('canvas'); e.width = w; e.height = h; return e.getContext('2d', { willReadFrequently: true })!; };
 const texture = (data: Uint8Array | Uint8ClampedArray, n: number, repeat: boolean) => { const t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = repeat ? 4 : 2; t.needsUpdate = true; return t; };
 
-export function paintLeaves(size: number) {
+/** Paints the leaf atlas. Work is handed back after every picture so that it can be spread over several frames. */
+export function* paintLeaves(size: number): Generator<void, THREE.DataTexture> {
   const c = paper(size, size), q = size / 8; let k = 0;
-  for (const name of Object.keys(TILE) as Tile[]) { const [x, y, w, h] = TILE[name]; c.save(); c.beginPath(); c.rect(x * q + 1, y * q + 1, w * q - 2, h * q - 2); c.clip(); c.translate(x * q, y * q); PAINT[name](c, w * q, h * q, new Rng(400 + k++ * 31)); c.restore(); }
+  for (const name of Object.keys(TILE) as Tile[]) { const [x, y, w, h] = TILE[name]; c.save(); c.beginPath(); c.rect(x * q + 1, y * q + 1, w * q - 2, h * q - 2); c.clip(); c.translate(x * q, y * q); PAINT[name](c, w * q, h * q, new Rng(400 + k++ * 31)); c.restore(); yield; }
   const d = c.getImageData(0, 0, size, size).data;
   // give empty pixels the average colour of their tile: otherwise small mip levels get dark rims
   for (const name of Object.keys(TILE) as Tile[]) {
@@ -127,14 +128,14 @@ export function paintLeaves(size: number) {
     for (let j = y0; j < y1; j += 3) for (let i = x0; i < x1; i += 3) { const o = (j * size + i) * 4; if (d[o + 3] > 200) { r += d[o]; g += d[o + 1]; b += d[o + 2]; n++; } }
     r /= n || 1; g /= n || 1; b /= n || 1; for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const o = (j * size + i) * 4; if (d[o + 3] < 24) { d[o] = r; d[o + 1] = g; d[o + 2] = b; } }
   }
-  return texture(new Uint8Array(d.buffer), size, false);
+  yield; return texture(new Uint8Array(d.buffer), size, false);
 }
 
 /**
  * The turf, 3 m wide and tiling. R: short grass seen from above, G: fallen leaves, brightness,
  * B: fallen leaves, which colour (0 = gap between them), A: moss cushions.
  */
-export function paintTurf(size: number) {
+export function* paintTurf(size: number): Generator<void, THREE.DataTexture> {
   const r = new Rng(77), out = new Uint8Array(size * size * 4);
   /** Paint something so that it also shows on the opposite edge when it hangs over one. */
   const tiled = (c: C2, x: number, y: number, m: number, f: () => void) => {
@@ -145,14 +146,15 @@ export function paintTurf(size: number) {
   const grey = (v: number) => { const k = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${k},${k},${k})`; }, u = size / 512;
   const turf = paper(size, size); turf.fillStyle = grey(0.4); turf.fillRect(0, 0, size, size); turf.lineCap = 'round';
   for (let i = 0; i < 2100; i++) { // little fans of blades, darker ones first
+    if (i % 300 === 299) yield;
     const q = i / 2100, x = r.range(0, size), y = r.range(0, size), a0 = r.range(0, TAU); tiled(turf, x, y, 26 * u, () => { for (let k = 0; k < 4; k++) { const a = a0 + (k - 1.5) * 0.5, L = r.range(8, 20) * u; turf.strokeStyle = grey(0.27 + q * 0.34 + r.range(-0.08, 0.08)); turf.lineWidth = r.range(1.6, 3.2) * u; turf.beginPath(); turf.moveTo(0, 0); turf.quadraticCurveTo(Math.cos(a) * L * 0.5, Math.sin(a) * L * 0.5, Math.cos(a + 0.35) * L, Math.sin(a + 0.35) * L); turf.stroke(); } });
   }
-  grab(turf, (o, d) => (out[o] = d[o]));
+  yield; grab(turf, (o, d) => (out[o] = d[o])); yield;
   const lit = paper(size, size); lit.fillStyle = 'rgb(70,0,0)'; lit.fillRect(0, 0, size, size);
-  for (let i = 0; i < 560; i++) { const q = i / 560, x = r.range(0, size), y = r.range(0, size), a = r.range(0, TAU), L = r.range(15, 34) * u, w = L * r.range(0.2, 0.34), b = 0.34 + q * 0.3 + r.range(-0.08, 0.08), id = r.range(0.3, 1); tiled(lit, x, y, 36 * u, () => { lit.rotate(a); lit.fillStyle = `rgba(20,0,0,.35)`; lit.beginPath(); lit.ellipse(L * 0.5 + 2 * u, 2.5 * u, L * 0.52, w, 0, 0, TAU); lit.fill(); for (const s of [-1, 1]) { lit.fillStyle = `rgb(${Math.round(b * (s > 0 ? 255 : 205))},${Math.round(id * 255)},0)`; lit.beginPath(); lit.moveTo(0, 0); lit.quadraticCurveTo(L * 0.4, s * w * 1.7, L, 0); lit.fill(); } }); }
-  grab(lit, (o, d) => { out[o + 1] = d[o]; out[o + 2] = d[o + 1]; });
+  for (let i = 0; i < 560; i++) { if (i % 190 === 189) yield; const q = i / 560, x = r.range(0, size), y = r.range(0, size), a = r.range(0, TAU), L = r.range(15, 34) * u, w = L * r.range(0.2, 0.34), b = 0.34 + q * 0.3 + r.range(-0.08, 0.08), id = r.range(0.3, 1); tiled(lit, x, y, 36 * u, () => { lit.rotate(a); lit.fillStyle = `rgba(20,0,0,.35)`; lit.beginPath(); lit.ellipse(L * 0.5 + 2 * u, 2.5 * u, L * 0.52, w, 0, 0, TAU); lit.fill(); for (const s of [-1, 1]) { lit.fillStyle = `rgb(${Math.round(b * (s > 0 ? 255 : 205))},${Math.round(id * 255)},0)`; lit.beginPath(); lit.moveTo(0, 0); lit.quadraticCurveTo(L * 0.4, s * w * 1.7, L, 0); lit.fill(); } }); }
+  yield; grab(lit, (o, d) => { out[o + 1] = d[o]; out[o + 2] = d[o + 1]; }); yield;
   const moss = paper(size, size); moss.fillStyle = grey(0.24); moss.fillRect(0, 0, size, size);
-  for (let i = 0; i < 620; i++) { const x = r.range(0, size), y = r.range(0, size), R = r.range(6, 19) * u; tiled(moss, x, y, 22 * u, () => { const g = moss.createRadialGradient(-R * 0.25, -R * 0.25, 0, 0, 0, R); g.addColorStop(0, `rgba(200,200,200,.85)`); g.addColorStop(0.6, `rgba(130,130,130,.6)`); g.addColorStop(1, `rgba(60,60,60,0)`); moss.fillStyle = g; moss.beginPath(); moss.arc(0, 0, R, 0, TAU); moss.fill(); }); }
-  grab(moss, (o, d) => (out[o + 3] = d[o]));
+  for (let i = 0; i < 620; i++) { if (i % 210 === 209) yield; const x = r.range(0, size), y = r.range(0, size), R = r.range(6, 19) * u; tiled(moss, x, y, 22 * u, () => { const g = moss.createRadialGradient(-R * 0.25, -R * 0.25, 0, 0, 0, R); g.addColorStop(0, `rgba(200,200,200,.85)`); g.addColorStop(0.6, `rgba(130,130,130,.6)`); g.addColorStop(1, `rgba(60,60,60,0)`); moss.fillStyle = g; moss.beginPath(); moss.arc(0, 0, R, 0, TAU); moss.fill(); }); }
+  yield; grab(moss, (o, d) => (out[o + 3] = d[o])); yield;
   return texture(out, size, true);
 }

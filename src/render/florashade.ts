@@ -10,10 +10,10 @@ export const pack = (r: number, g: number, b: number) => { const q = (v: number)
 export const FU = {
   uLeaf: { value: null as THREE.Texture | null }, uLeafN: { value: 1024 }, uFarA: { value: null as THREE.Texture | null }, uFarN: { value: null as THREE.Texture | null },
   /** picture size (m), foot, bend, sideways offset of every far picture */ uFarX: { value: Array.from({ length: 16 }, () => new THREE.Vector4(1, 0, 1, 0)) },
-  /** how far the wind has carried the gusts (noise coordinates) */ uGust: { value: new THREE.Vector2() }, /** >1 when looking through the spyglass */ uZoom: { value: 1 },
+  /** how far the wind has carried the gusts (noise coordinates) */ uGust: { value: new THREE.Vector2() }, /** <1 when looking through the spyglass */ uZoom: { value: 1 }, /** 0..1: everything grows out of the ground once, when the models are ready */ uGrow: { value: 0 },
 };
 const WIND = /* glsl */ `
-uniform vec2 uGust; uniform float uZoom; uniform sampler2D uNoise;
+uniform vec2 uGust; uniform float uZoom,uGrow; uniform sampler2D uNoise;
 vec3 unpk(float f){ vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/180.; return c*c; }
 /** Gusts rolling over the land, 0..1. */
 float gustAt(vec2 xz){ return smoothstep(.36,.66,textureLod(uNoise,xz*.0042-uGust,0.).g); }
@@ -34,7 +34,7 @@ void main(){
   float k=1.;
   #else
   float d=distance(o.xz,uCam.xz)*uZoom, ki=smoothstep(uBand.x,uBand.y,d), ko=1.-smoothstep(uBand.z,uBand.w,d);
-  s*=mix(1.,ko,uShrink); float k=mix(min(ki,ko),ki,uShrink);
+  s*=uGrow*mix(1.,ko,uShrink); float k=mix(min(ki,ko),ki,uShrink);
   #endif
   // leaves grow and shrink one by one while two levels of detail change over; solid parts just swap half way
   #ifdef ROCK
@@ -153,7 +153,7 @@ attribute vec4 iA,iB; uniform vec4 uBand,uFarX[16]; varying vec3 vW,vR,vZ,vL; va
 #ifndef HI
 varying vec4 vF;
 #endif
-void main(){ vec3 o=iA.xyz; float d=distance(o.xz,uCam.xz)*uZoom,k=smoothstep(uBand.x,uBand.y,d)*(1.-smoothstep(uBand.z,uBand.w,d)),s=iA.w; int i=int(iB.x+.5); vec4 e=uFarX[i];
+void main(){ vec3 o=iA.xyz; float d=distance(o.xz,uCam.xz)*uZoom,k=smoothstep(uBand.x,uBand.y,d)*(1.-smoothstep(uBand.z,uBand.w,d)),s=iA.w*uGrow; int i=int(iB.x+.5); vec4 e=uFarX[i];
   vec3 z=vec3(uCam.x-o.x,0.,uCam.z-o.z); z/=max(length(z),.01); vec3 x=vec3(z.z,0.,-z.x); float h=(e.y+uv.y*e.x)*s; float gr=smoothstep(.0,.6,k); vec3 p=x*((uv.x-.5)*e.x+e.w)*s*gr+vec3(0.,h*gr,0.); p.xz+=bendAt(o.xz,max(h,0.),gustAt(o.xz),e.z);
   vW=o+p; vR=x; vZ=z; vU=(vec2(mod(float(i),4.),floor(float(i)/4.))+mix(vec2(.006),vec2(.994),uv))*.25; vTint=unpk(iB.z); vFlo=unpk(iB.w); vL=vec3(0.); gl_Position=k<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
   #ifndef HI
@@ -200,7 +200,7 @@ void main(){
   #else
   live*=1.-near;
   #endif
-  H*=live; float cy=cos(iB.x),sy=sin(iB.x); mat2 R=mat2(cy,-sy,sy,cy); vec2 e=R*root.zw,rt=R*root.xy*(.75+.25*live); vec3 gn=vec3(mod(iB.w,256.)/127.5-1.,0.,floor(iB.w/256.)/127.5-1.); gn.y=sqrt(max(.05,1.-dot(gn.xz,gn.xz)));
+  live*=uGrow; H*=live; float cy=cos(iB.x),sy=sin(iB.x); mat2 R=mat2(cy,-sy,sy,cy); vec2 e=R*root.zw,rt=R*root.xy*(.75+.25*live); vec3 gn=vec3(mod(iB.w,256.)/127.5-1.,0.,floor(iB.w/256.)/127.5-1.); gn.y=sqrt(max(.05,1.-dot(gn.xz,gn.xz)));
   vec3 b=o+vec3(rt.x,-dot(gn.xz,rt)/gn.y,rt.y); float g=gustAt(b.xz),W=uWind.y,ph=b.x*.9+b.z*1.1;
   // the blade: leans out, bows in the wind, steps aside for the player
   vec2 push=e*(.28+.5*r)*h*h+uWind.xz*(.16*W+(.28+.5*W)*g+(.05+.12*g)*sin(t*2.4+ph*.5+r*3.)+.045*(.4+g)*sin(t*6.5+ph+r*30.))*h*h*1.15;

@@ -148,7 +148,7 @@ export class Island {
     }
     // ledges: hillsides step up in beds of rock here and there, with plain slopes between them to walk up
     const ledge = { jungle: 0.75, mesa: 0.8, bloom: 0.6, haven: 0.6, volcano: 0.35, atoll: 0, bar: 0, spires: 0, fort: 0 }[def.type];
-    if (ledge && h > 3.5) { const st = 5.5, q = (h + (N(0.03, 2, 33) - 0.5) * 5) / st, f = q - Math.floor(q); h += (smooth(0.3, 0.8, f) - f) * st * ledge * smooth(0.44, 0.58, N(0.019, 2, 21)) * smooth(3.5, 7, h); }
+    if (ledge && h > 3.5) { const st = 5.5, q = (h + (noise2((this.x + x) * 0.05, (this.z + z) * 0.05, s + 33) - 0.5) * 4) / st, f = q - Math.floor(q); h += (smooth(0.3, 0.8, f) - f) * st * ledge * smooth(0.4, 0.62, noise2((this.x + x) * 0.027, (this.z + z) * 0.027, s + 21)) * smooth(3.5, 7, h); }
     h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h);
     const k = smooth(this.half - 2, this.half - 26, d0);
     return lerp(bed, Math.max(h, bed), k);
@@ -203,7 +203,7 @@ export class Island {
     // vegetation and rocks. Whatever takes up room goes into a coarse grid, so that looking for free spots stays quick
     const area = (r * r) / (100 * 100), room = new Map<number, { x: number; z: number; r: number }[]>(), cell = (v: number) => Math.floor(v / 10);
     const claim = (x: number, z: number, q: number) => { const k = cell(x) * 4096 + cell(z), l = room.get(k); if (l) l.push({ x, z, r: q }); else room.set(k, [{ x, z, r: q }]); };
-    const open = (x: number, z: number, m: number) => { if (!free(x, z, m)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of room.get((cell(x) + a) * 4096 + cell(z) + b) ?? []) if (d2s(o.x - x, o.z - z) < (o.r + m) * (o.r + m)) return false; return true; };
+    const open = (x: number, z: number, m: number) => { if (!free(x, z, m)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = room.get((cell(x) + a) * 4096 + cell(z) + b); if (l) for (const o of l) if (d2s(o.x - x, o.z - z) < (o.r + m) * (o.r + m)) return false; } return true; };
     if (type !== 'haven' && type !== 'bar' && type !== 'fort') this.trails(); if (type !== 'haven') for (const p of this.path) claim(p.x, p.z, 0.9);
     const woods: Prop[] = [], U = (x: number, z: number) => noise2(x * 0.045, z * 0.045, this.def.seed);
     /** Sizes of trunks and stones that block the way, in step with the models in render/flora.ts. */

@@ -41,9 +41,9 @@ export class Ground {
     this.spl[q] = (1 - g) * (1 - dirt) * 255; this.spl[q + 1] = Math.max(0, g * (1 - dirt) - lit) * 255; this.spl[q + 2] = rk * 255; this.spl[q + 3] = dirt * 255; if (lit < 0.02) this.spl[q] = Math.max(this.spl[q], 255 - this.spl[q + 1] - this.spl[q + 3]); return k;
   }
   /** Ground colour (sRGB 0..1) and how much grass grows at a point; the cheap way, from the closest corner square. */
-  sample(x: number, z: number, out: { r: number; g: number; b: number; grass: number; litter: number; sand: number }) {
-    const { s } = this, n = s.n, u = clamp((x - s.x + s.half) / CELL, 0, n - 1.001), v = clamp((z - s.z + s.half) / CELL, 0, n - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; out.r = out.g = out.b = out.grass = out.litter = out.sand = 0;
-    for (let q = 0; q < 4; q++) { const k = this.at(i + (q & 1), j + (q >> 1)) * 4, w = (q & 1 ? a : 1 - a) * (q >> 1 ? b : 1 - b) / 255, t = this.top, p = this.spl; out.r += t[k] * w; out.g += t[k + 1] * w; out.b += t[k + 2] * w; const dry = 1 - p[k + 2] / 255; out.grass += p[k + 1] * w * dry; out.sand += p[k] * w * dry; out.litter += Math.max(0, 255 - p[k] - p[k + 1] - p[k + 3]) * w * dry; }
+  sample(x: number, z: number, out: { r: number; g: number; b: number; grass: number; litter: number; sand: number; rock: number }) {
+    const { s } = this, n = s.n, u = clamp((x - s.x + s.half) / CELL, 0, n - 1.001), v = clamp((z - s.z + s.half) / CELL, 0, n - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; out.r = out.g = out.b = out.grass = out.litter = out.sand = out.rock = 0;
+    for (let q = 0; q < 4; q++) { const k = this.at(i + (q & 1), j + (q >> 1)) * 4, w = (q & 1 ? a : 1 - a) * (q >> 1 ? b : 1 - b) / 255, t = this.top, p = this.spl; out.r += t[k] * w; out.g += t[k + 1] * w; out.b += t[k + 2] * w; const dry = 1 - p[k + 2] / 255; out.rock += p[k + 2] * w; out.grass += p[k + 1] * w * dry; out.sand += p[k] * w * dry; out.litter += Math.max(0, 255 - p[k] - p[k + 1] - p[k + 3]) * w * dry; }
   }
 }
 /** Shade and leaf litter around things: radius in metres, darkness, litter. */

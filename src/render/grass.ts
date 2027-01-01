@@ -51,11 +51,11 @@ export class Grass {
   }
   private plant(isl: Island, ci: number, cj: number): Cell | null {
     const x0 = ci * CELL, z0 = cj * CELL, mx = x0 + CELL / 2, mz = z0 + CELL / 2; if (!isl.inside(mx, mz, -4) || isl.height(mx, mz) < -0.6) return null;
-    const r = new Rng((ci * 73856093) ^ (cj * 19349663) ^ isl.def.seed), g = groundOf(isl), o = { r: 0, g: 0, b: 0, grass: 0, litter: 0, sand: 0 }, N = Math.round(PER * this.share), a = new Float32Array(N * 4), b = new Float32Array(N * 4), ox = r.next(), oz = r.next(), c: Cell = { a, b, n: 0, x: mx, z: mz, used: 0, extra: EXTRA.map(() => ({ a: [], b: [] })) }, seed = isl.def.seed;
+    const r = new Rng((ci * 73856093) ^ (cj * 19349663) ^ isl.def.seed), g = groundOf(isl), o = { r: 0, g: 0, b: 0, grass: 0, litter: 0, sand: 0, rock: 0 }, N = Math.round(PER * this.share), a = new Float32Array(N * 4), b = new Float32Array(N * 4), ox = r.next(), oz = r.next(), c: Cell = { a, b, n: 0, x: mx, z: mz, used: 0, extra: EXTRA.map(() => ({ a: [], b: [] })) }, seed = isl.def.seed;
     for (let i = 0; i < N; i++) {
       // a sequence that fills the square evenly however early it is cut off
       const x = x0 + ((ox + i * 0.7548776662) % 1) * CELL, z = z0 + ((oz + i * 0.5698402910) % 1) * CELL, y = isl.height(x, z), d = r.next(), e = r.next(); if (y < 0.9) continue; g.sample(x, z, o);
-      const lush = noise2(x * 0.16, z * 0.16, seed + 21), dune = o.sand > 0.45 && y > 1.45 && noise2(x * 0.22, z * 0.22, seed + 5) > 0.6; let chance = o.grass * (0.72 + 0.5 * lush) + o.litter * 0.2; if (dune) chance = Math.max(chance, 0.14 * o.sand); if (d > chance) continue;
+      const lush = noise2(x * 0.16, z * 0.16, seed + 21), dune = o.sand > 0.45 && y > 1.45 && noise2(x * 0.22, z * 0.22, seed + 5) > 0.6; let chance = o.grass * (0.72 + 0.5 * lush) + o.litter * 0.2 + (y > 2.5 ? o.rock * 0.3 * lush : 0); if (dune) chance = Math.max(chance, 0.14 * o.sand); if (d > chance) continue;
       const hx = isl.height(x + 0.8, z), hz = isl.height(x, z + 0.8), nx = (y - hx) / 0.8, nz = (y - hz) / 0.8, l = Math.sqrt(1 + nx * nx + nz * nz), k = c.n++ * 4, pale = dune ? 1 : 0, s = (0.24 + 0.34 * lush * lush + 0.1 * e) * (0.55 + 0.45 * Math.min(1, o.grass * 1.3)) * (dune ? 1.9 : 1);
       a[k] = x; a[k + 1] = y - 0.02; a[k + 2] = z; a[k + 3] = s; b[k] = e * TAU; b[k + 1] = pack((o.r + (0.56 - o.r) * pale * 0.6) ** 2, (o.g + (0.62 - o.g) * pale * 0.6) ** 2, (o.b + (0.32 - o.b) * pale * 0.6) ** 2); b[k + 2] = i / N; b[k + 3] = Math.round((nx / l * 0.5 + 0.5) * 255) + Math.round((nz / l * 0.5 + 0.5) * 255) * 256;
     }
