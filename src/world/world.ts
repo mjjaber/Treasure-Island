@@ -161,7 +161,7 @@ export class Island {
     const busy: { x: number; z: number; r: number }[] = [];
     for (const b of this.buildings) busy.push({ x: b.x, z: b.z, r: b.kind === 'fort' ? 30 : b.kind === 'dock' ? 10 : 7.5 * b.s });
     if (type === 'haven') busy.push({ x: this.plaza.x, z: this.plaza.z, r: 13 });
-    if (type === 'haven') for (const d of this.decor) if (d.y > 0) busy.push({ x: d.x, z: d.z, r: d.k === 'lamp' ? 0.8 : 2 });
+    if (type === 'haven') for (const d of this.decor) if (d.y > 0) busy.push({ x: d.x, z: d.z, r: d.k === 'lamp' ? 0.8 : d.k === 'tower' ? 5 : 2 });
     const free = (x: number, z: number, m: number) => busy.every((b) => d2s(b.x - x, b.z - z) > (b.r + m) * (b.r + m));
     // landmarks used by riddles
     if (type !== 'haven' && type !== 'bar' && type !== 'fort') {

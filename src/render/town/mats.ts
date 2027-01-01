@@ -17,7 +17,7 @@ const FRAG = /* glsl */ `
     float dusk=smoothstep(.02,.75,uNight);
     em=alb*vC.a*(1.05+.75*dusk)*fl;
     if(vE.w>.5){ em=alb*(.03+1.5*dusk)*fl; alb=mix(vec3(.045,.075,.085),alb*.4,dusk); gloss=.62*(1.-dusk); }
-    em+=alb*(WARM*vE.y+GHOST*vE.z)*dusk*fl*ao; }`;
+    em+=alb*(WARM*vE.y+GHOST*vE.z)*(.22+.78*dusk)*fl*ao; }`;
 /** Dissolves grain by grain between uFade.x and uFade.y metres from the eye, so nothing pops. */
 const CUT = 'float fd=(distance(vW,uCam)-uFade.x)/(uFade.y-uFade.x); if(fd>0.&&fd>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;';
 /** Cloth: awnings, washing, flags, leaves and nets. Vertex alpha says how loosely a corner hangs. */

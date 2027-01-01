@@ -54,7 +54,7 @@ export function porthole(m: Mesher, x: number, y: number, z: number, R: number) 
 function wall(m: Mesher, W: number, H: number, st: Style, o: { braces?: boolean; posts?: number[]; inner?: boolean; sill?: boolean } = {}) {
   const sd = Math.floor(m.r.next() * 500); m.to('shell').mat('plaster').color(st.wall); const nx = Math.max(2, Math.round(W / 0.8));
   m.grid(nx, 5, (u, v) => [(u - 0.5) * W, v * H, -0.02 * noise2(u * W * 0.9, v * H * 0.9, sd)], -1, (u, v) => { const n = noise2(u * W * 0.8, v * H * 1.1, sd + 1); m.color(mixHex(st.wall, 0x8a7a58, Math.max(0, 0.42 - v * 1.5) * (0.5 + n) + Math.max(0, n - 0.66) * 0.5)); return 0.92 + n * 0.14 - Math.max(0, v - 0.86) * 1.4; });
-  if (o.inner !== false) { m.color(mixHex(st.wall, 0x8a6040, 0.35)); m.grid(3, 3, (u, v) => [(u - 0.5) * (W - 0.3), v * H, 0.34], 1, (_u, v) => 0.66 - v * 0.24); }
+  if (o.inner !== false) { m.color(mixHex(st.wall, 0xc89058, 0.3)); m.grid(3, 3, (u, v) => [(u - 0.5) * (W - 0.3), v * H, 0.34], 1, (_u, v) => 0.84 - v * 0.16); }
   m.mat('wood').color(st.frame); for (const p of o.posts ?? [-W / 2 + 0.13, W / 2 - 0.13]) m.panel(p, H / 2, -0.035, 0.24, H, 0.14, 0.035); m.panel(0, H - 0.12, -0.05, W, 0.24, 0.17, 0.035); if (o.sill !== false) m.panel(0, 0.42, -0.045, W, 0.2, 0.15, 0.03);
   if (o.braces) for (const s of [-1, 1]) { const a = Math.atan2(H - 0.8, s * 1.05), L = Math.hypot(H - 0.8, 1.05); m.push(s * (W / 2 - 0.725), (H + 0.3) / 2, -0.02, 0, 0, Math.PI - a).panel(0, 0, 0, L, 0.18, 0.12, 0.025).pop(); }
   // where the plaster has come off you see the bricks
@@ -83,8 +83,10 @@ function chimney(m: Mesher, x: number, z: number, y0: number, y1: number, w: num
   m.mat('rock').color(0x8a7a70).box(x, y1 + 0.04, z, w * 1.12, 0.16, w * 1.12, 0.04); for (const a of [-1, 1]) m.push(x + a * w * 0.2, y1 + 0.1, z).mat('plaster').color(0xc8714c).lathe([[0.13, 0], [0.11, 0.3], [0.15, 0.34], [0.13, 0.4], [0.08, 0.4]], 9).pop(); if (smoke) m.hearth('smoke', x, y1 + 0.55, z, 1);
 }
 
+/** Roof laid across the house (a whole boat) instead of along it (half a boat, open at the front)? */
+export const acrossRoof = (v: number, hv: number) => v === 5 || [[1, 3], [0, 2, 3], [1, 4]][hv % 3].includes(v);
 export function house(m: Mesher, b: Building, hv: number) {
-  const v = b.v % 6, st = PAL[hv % 3][v], tav = b.kind === 'tavern', across = tav || v === 1 || v === 3, r = m.r, top = tav ? 3.25 : 3.35; m.push(b.x, b.y, b.z, b.yaw, 0, 0, b.s);
+  const v = b.v % 6, st = PAL[hv % 3][v], tav = b.kind === 'tavern', across = acrossRoof(v, hv), r = m.r, top = tav ? 3.25 : 3.35; m.push(b.x, b.y, b.z, b.yaw, 0, 0, b.s);
   // floor of worn boards, and a doorstep
   m.to('shell').mat('wood').color(0xb08a60).box(0, 0.03, 0.55, 6, 0.1, 6.1, 0, 1, 1, 'bwes'); m.to('furn'); for (let i = 0; i < 4; i++) block(m, -1.18 + i * 0.79, 0.02, -2.72, 0.75, 0.14, 0.5, 0, 0.04, 0xb8ab98);
   // side and back walls
@@ -122,16 +124,16 @@ function roof(m: Mesher, st: Style, v: number, tav: boolean, across: boolean) {
     const k = h.at(0, 1, 1); m.tube([[0, k[1] + 0.05, k[2] + 0.5], [0, k[1] + 0.16, k[2] - 0.2], [0, k[1] + 0.42, k[2] - 0.55], [0, k[1] + 0.72, k[2] - 0.5], [0, k[1] + 0.74, k[2] - 0.26], [0, k[1] + 0.58, k[2] - 0.24]], [0.16, 0.17, 0.13, 0.1, 0.075, 0.05], 7, 3);
     medallion(m, 0, 1.42, -2.56, v, 1, st); porthole(m, 0, 2.52, -2.5, 0.27); patch(m, h, 0.42, 0.45, 1); rope(m.to('furn'), h.at(0.02, 0.02, -1, 0.12), h.at(0.5, 0.02, -1, 0.12), 0.28, 0.03); for (let i = 0; i < 3; i++) { const p = h.at(0.1 + i * 0.14, 0, 1, 0.1); float(m.to('fine'), p[0] + 0.02, p[1] - 0.3 - (i % 2) * 0.12, p[2], 1.25, [0xe05a3c, 0xf0b84a, 0x3f8f92][i]); m.mat('bark').color(C.rope).tube([[p[0] + 0.02, p[1], p[2]], [p[0] + 0.02, p[1] - 0.16, p[2]]], 0.012, 3); } m.pop();
   } else {
-    const y = tav ? 5.45 : 3.14, L = tav ? 5.5 : 5.0, B = tav ? 4.45 : 4.1, H = tav ? 3.15 : 2.95, turn = v === 3 ? -1 : 1; m.to('shell').push(0, y, 0.6, (turn * Math.PI) / 2);
-    const h = hull(m, { z0: -L, z1: L, B, H, start: tav || v === 3 ? 'transom' : 'bow', N: tav ? 10 : 9, st: 18, sheer: 0.5, rake: 0.9, wear: 0.4, moss: 0.7, ribs: 3, ...look }); m.to('trim'); h.moss(10, 0.38); patch(m, h, 0.36, 0.5, turn * -1); patch(m, h, 0.7, 0.62, turn);
+    const y = tav ? 5.45 : 3.14, L = tav ? 5.5 : 5.0, B = tav ? 4.45 : 4.1, H = tav ? 3.15 : 2.95, turn = v % 2 ? -1 : 1; m.to('shell').push(0, y, 0.6, (turn * Math.PI) / 2);
+    const h = hull(m, { z0: -L, z1: L, B, H, start: tav || v > 2 ? 'transom' : 'bow', N: tav ? 10 : 9, st: 18, sheer: 0.5, rake: 0.9, wear: 0.4, moss: 0.7, ribs: 3, ...look }); m.to('trim'); h.moss(10, 0.38); patch(m, h, 0.36, 0.5, turn * -1); patch(m, h, 0.7, 0.62, turn);
     for (const n of [-1, 1]) { const t = 0.5 + (n * 3.06) / (2 * L), P: V3[] = []; for (let i = -6; i <= 6; i++) { const q = h.at(t, 1 - Math.abs(i / 6), i < 0 ? -1 : 1, -0.1); P.push([i ? q[0] : 0, q[1], n * 3.08]); } gable(m, P, [0, 0, n], mixHex(st.wall, st.paint, 0.45)); }
     // stern: rudder and name board
-    if (tav || v === 3) { m.to('furn').mat('wood').color(st.trim).box(0, H * 0.45, -L - 0.24, 0.1, H * 0.75, 0.42, 0.03, 1, 0.6).mat('metal').color(C.iron).box(0, H * 0.25, -L - 0.1, 0.16, 0.09, 0.3, 0.02).box(0, H * 0.6, -L - 0.1, 0.16, 0.09, 0.3, 0.02); m.mat('wood').color(C.cream).box(0, 0.55, -L - 0.03, 1.9, 0.3, 0.05, 0.02); m.color(dark(st.paint, 0.7)); for (let i = 0; i < 7; i++) m.box(-0.72 + i * 0.24, 0.55, -L - 0.06, 0.13, 0.14 + (i % 3) * 0.02, 0.02); }
+    if (tav || v > 2) { m.to('furn').mat('wood').color(st.trim).box(0, H * 0.45, -L - 0.24, 0.1, H * 0.75, 0.42, 0.03, 1, 0.6).mat('metal').color(C.iron).box(0, H * 0.25, -L - 0.1, 0.16, 0.09, 0.3, 0.02).box(0, H * 0.6, -L - 0.1, 0.16, 0.09, 0.3, 0.02); m.mat('wood').color(C.cream).box(0, 0.55, -L - 0.03, 1.9, 0.3, 0.05, 0.02); m.color(dark(st.paint, 0.7)); for (let i = 0; i < 7; i++) m.box(-0.72 + i * 0.24, 0.55, -L - 0.06, 0.13, 0.14 + (i % 3) * 0.02, 0.02); }
     m.pop(); m.to('shell').mat('wood').color(mixHex(st.wall, st.paint, 0.2)).box(0, y + 1.05, -2.4, 6.1, 2.4, 0.14, 0, 1, 1, 'tb').box(0, y + 1.05, 3.62, 6.1, 2.4, 0.14, 0, 1, 1, 'tb');
     if (!tav) { // dormer under its own little boat
       m.to('shell').mat('plaster').color(st.wall).box(0, 4.2, -2.35, 1.9, 2, 2.2, 0, 1, 1, 'tb').mat('wood').color(st.frame); for (const s of [-1, 1]) m.box(s * 0.93, 4.2, -3.43, 0.16, 2, 0.16, 0.03); m.box(0, 3.3, -3.45, 2.1, 0.18, 0.2, 0.03).box(0, 5.16, -3.45, 2.1, 0.16, 0.18, 0.03);
       m.push(0, 5.16, 0); const d = hull(m, { z0: -3.85, z1: -0.2, B: 1.32, H: 1.02, start: 'cut', N: 5, st: 8, sheer: 0.1, rake: 0.4, wear: 0.4, moss: 0.5, ...look }), P: V3[] = [], F: V3[] = []; for (let i = -5; i <= 5; i++) { const q = d.at(0.1, 1 - Math.abs(i / 5), i < 0 ? -1 : 1, -0.05), p = d.at(0, 1 - Math.abs(i / 5), i < 0 ? -1 : 1, 0.01); P.push([i ? q[0] : 0, q[1], -3.45]); F.push([i ? p[0] : 0, p[1], p[2] - 0.01]); } gable(m, P, [0, 0, -1], mixHex(st.wall, st.paint, 0.3)); m.mat('wood').color(st.trim).tube(F, 0.075, 6, 3); m.pop();
-      medallion(m, 0, 4.24, -3.56, v, 0.98, st); chimney(m, v === 1 ? 2.1 : -2.1, 1.3, 4.4, 7.1, 0.72);
+      medallion(m, 0, 4.24, -3.56, v, 0.98, st); chimney(m, v < 2 ? 2.1 : -2.1, 1.3, 4.4, 7.1, 0.72);
     }
   }
   void r;

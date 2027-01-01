@@ -29,6 +29,8 @@ export function planHaven(i: Island, M: Make) {
   for (const [k, g, v] of [['cart', 0, 0], ['cart', 1, 1], ['cart', 3, 2]] as const) { const d = ring(k, 13.5, H(g) + 0.484, v); S.push(M.box(d.x, d.z, 2, G + 1, 1.15, 0.6, d.yaw)); }
   // campfire opposite the pier, with logs to sit on
   { const a = H(2) + 0.484, f = ring('fire', 8.9, a); lamp(f.x, G + 0.8, f.z); S.push(M.cyl(f.x, f.z, 2, G + 0.3, 0.62)); for (const t of [-1.15, 0, 1.15]) { const b = put('log', f.x + Math.cos(a + t) * 2.05, f.z + Math.sin(a + t) * 2.05, Math.atan2(Math.cos(a + t), Math.sin(a + t)), t ? 1 : 0); S.push(M.box(b.x, b.z, 2, G + 0.42, 0.85, 0.24, b.yaw)); } ring('woodpile', 13.6, a); S.push(M.box(P.x + Math.cos(a) * 13.6, P.z + Math.sin(a) * 13.6, 2, G + 1, 1.1, 0.4, Math.atan2(Math.cos(a), Math.sin(a)))); }
+  // windmill, fire tower or lighthouse behind the houses, right opposite the pier
+  { const a = H(2) + 0.484, d = ring('tower', 22.4, a, hv); S.push(M.cyl(d.x, d.z, 0, G + 9, 2)); if (hv) lamp(d.x, G + [0, 11.6, 11.3][hv], d.z); }
   // notice board and benches
   { const d = ring('notice', 12.4, A0 + 0.4); S.push(M.box(d.x, d.z, 2, G + 2, 0.85, 0.1, d.yaw)); } for (const [a, v] of [[H(0) + 0.3, 0], [H(3) + 0.26, 1], [H(4) + 0.27, 0]]) { const d = ring('bench', 12.7, a, v); S.push(M.box(d.x, d.z, 2, G + 0.46, 0.8, 0.2, d.yaw)); }
   // crates and barrels against the houses
@@ -57,7 +59,7 @@ export function planFort(i: Island, M: Make, gate: number, W: number, y: number)
   // a walk along the top of the walls: stairs up, a bridge over the gate, and a parapet on the outside
   for (let k = 0; k < 11; k++) slab(W - 1.8, -9 + k * 0.85, 0.8, 0.43, -1, (k + 1) * 0.455); slab(0, -W, 4.2, 1, 4.3, 5);
   for (const [lx, lz, hw, hd] of [[-W - 0.85, 0, 0.14, W - 2.6], [W + 0.85, 0, 0.14, W - 2.6], [0, W + 0.85, W - 2.6, 0.14], [0, -W - 0.85, W - 2.6, 0.14]]) slab(lx, lz, hw, hd, 5, 6);
-  for (const [lx, lz] of [[-5.6, -16], [5.6, -16], [-8.6, 3], [8.6, 3]]) { const p = put('brazier', lx, lz, 0, 0, 0.42, 1.2); i.lanterns.push({ x: p.x, y: y + 1.75, z: p.z }); }
+  for (const [lx, lz] of [[-5.6, -16], [5.6, -16], [-8.6, 3], [8.6, 3]]) { const p = put('brazier', lx, lz, 0, 0, 0.42, 1.2); i.lanterns.push({ x: p.x, y: y + 1.6, z: p.z, p: 0.6 }); }
   put('fcrates', 15.5, -16.2, 0.3, 0, 1, 1.1); put('fcrates', -16.5, 3, 1.4, 1, 1, 1.1); put('cannon', -12.5, -8, 2.6, 0, 0.7, 0.9); put('cannon', 12, 9.5, -1.9, 1, 0.7, 0.9); put('balls', -11, -6.6, 0, 0, 0.45, 0.5); put('fwell', 12.5, -6.5, 0.4, 0, 1.15, 1); put('rubble', -18, 17.5, 0, 0); put('rack', -9.2, 12, Math.PI / 2, 0); put('sleeper', 14, 2, 0.8, 0);
   i.decor = out;
 }

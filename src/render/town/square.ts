@@ -5,13 +5,14 @@ import type { Decor } from '../../world/village';
 import { Mesher, V3 } from './mesher';
 import { barrel, basket, bench, block, bloom, BLOOMS, bulbs, bunting, C, candle, coil, crate, dark, fish, float, heap, keg, lampPost, lantern, leaves, lobsterPot, mixHex, mug, net, planting, pot, rock, rope, roundTable, sack, sagLine, stool, tuft, wheel } from './parts';
 import { rowboat } from './hull';
-import { TRADE } from './goods';
+import { acrossRoof } from './house';
+import { tower } from './towers';
 
 const FLAGS = [[0xd8503c, 0xfff2d8, 0x2f8f8c, 0xf0b84a], [0xe8703c, 0xffe6b0, 0xa83f30, 0xf0a030], [0x3f8a9c, 0xffffff, 0xe8b04c, 0xb8584a]];
 
 // ---- paving ----------------------------------------------------------------------------------------------------------
 /** One rounded cobble. Its sides slope down into the middle of the joint, which is dark and ends just under the earth. */
-function cobble(m: Mesher, x: number, y: number, z: number, a: number, w: number, d: number, k: number) {
+export function cobble(m: Mesher, x: number, y: number, z: number, a: number, w: number, d: number, k: number) {
   const c = Math.cos(a), s = Math.sin(a), b = m.room(8, 10), P = (u: number, v: number, h: number, n: number) => { const X = u * (w * 0.5 - (n ? 0 : 0.07)), Z = v * (d * 0.5 - (n ? 0 : 0.07)); m.v(x + X * c - Z * s, y + h, z + X * s + Z * c, (u * c - v * s) * (n || 0.16), 1, (u * s + v * c) * (n || 0.16), x + X, z + Z, n ? k * 0.3 : k); };
   P(-1, -1, 0.046, 0); P(1, -1, 0.05, 0); P(1, 1, 0.044, 0); P(-1, 1, 0.048, 0); P(-1, -1, -0.004, 1.3); P(1, -1, -0.004, 1.3); P(1, 1, -0.004, 1.3); P(-1, 1, -0.004, 1.3);
   m.quad(b, b + 1, b + 2, b + 3); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(b + i, b + j, b + 4 + j, b + 4 + i); }
@@ -101,8 +102,8 @@ function garment(m: Mesher, a: V3, b: V3, t: number, kind: number, col: number) 
   if (kind === 0) { part(-0.3, 0.3, 0, 0.72); part(-0.56, -0.3, 0.02, 0.24); part(0.3, 0.56, 0.02, 0.24); } else if (kind === 1) { part(-0.2, 0.2, 0, 0.2); part(-0.2, -0.015, 0.2, 0.8); part(0.015, 0.2, 0.2, 0.8); } else if (kind === 2) part(-0.6, 0.6, 0, 0.85); else { part(-0.11, -0.01, 0, 0.4); part(0.03, 0.13, 0, 0.4); } m.alpha(0);
 }
 function overhead(m: Mesher, i: Island) {
-  const B = i.buildings.filter((b) => b.kind !== 'dock'), P = i.plaza, flags = FLAGS[i.id % 3], top: V3 = [P.x, 3.4 + [4.7, 2.5, 3.1][i.id % 3], P.z], mast = i.id % 3 === 0;
-  B.forEach((b, k) => { const e = b.kind === 'tavern' ? local(b, 0, 5.5, -3.6) : local(b, 0, b.v === 1 || b.v === 3 ? 5.3 : 4.0, -3.85); if (mast) { const d = Math.hypot(e[0] - P.x, e[2] - P.z), s: V3 = [P.x + ((e[0] - P.x) / d) * 2.1, top[1], P.z + ((e[2] - P.z) / d) * 2.1]; bulbs(m, s, e, 1.0, 0.72); } const n = B[k + 1]; if (n) bunting(m, local(b, b.v === 1 || b.v === 3 || b.kind === 'tavern' ? -4.6 : -3.95, 3.35, -2.8), local(n, n.v === 1 || n.v === 3 || n.kind === 'tavern' ? 4.6 : 3.95, 3.35, -2.8), 0.5, flags, 0.4); });
+  const B = i.buildings.filter((b) => b.kind !== 'dock'), P = i.plaza, flags = FLAGS[i.id % 3], top: V3 = [P.x, 3.4 + [4.7, 2.5, 3.1][i.id % 3], P.z], mast = i.id % 3 === 0, X = (b: Building) => acrossRoof(b.v, i.id);
+  B.forEach((b, k) => { const e = b.kind === 'tavern' ? local(b, 0, 5.5, -3.6) : local(b, 0, X(b) ? 5.3 : 4.0, -3.85); if (mast) { const d = Math.hypot(e[0] - P.x, e[2] - P.z), s: V3 = [P.x + ((e[0] - P.x) / d) * 2.1, top[1], P.z + ((e[2] - P.z) / d) * 2.1]; bulbs(m, s, e, 1.0, 0.72); } const n = B[k + 1]; if (n) bunting(m, local(b, X(b) ? -4.6 : -3.95, 3.35, -2.8), local(n, X(n) ? 4.6 : 3.95, 3.35, -2.8), 0.5, flags, 0.4); });
   // without a tree the lights run from lamp to lamp around the square
   if (!mast) { const Q = i.decor.filter((d) => d.k === 'lamp').slice(0, 6), T = (d: Decor): V3 => [d.x, d.y + 3.05, d.z], o = [4, 0, 1, 2, 3, 5]; for (let k = 0; k < 5; k++) bulbs(m, T(Q[o[k]]), T(Q[o[k + 1]]), 0.75, 0.72); for (let k = 0; k < 3; k++) bunting(m, T(Q[o[k]]), T(Q[o[k + 3]]), 1.0, flags, 0.42); }
   // washing between neighbours
@@ -130,6 +131,7 @@ export function furnish(m: Mesher, i: Island, list: Decor[]) {
     m.push(d.x, d.y, d.z, d.k === 'heart' ? i.dock.yaw : d.yaw, 0, 0, d.s);
     switch (d.k) {
       case 'heart': [lanternTree, emberFountain, whaleFountain][d.v % 3](m); break;
+      case 'tower': tower(m, hv); break;
       case 'lamp': lampPost(m, 2.75, 0.42, [C.teal, 0x8a3f30, 0x3a5f98][hv % 3]); tuft(m, 0.15, 0, 0.2, 5, 0.26); break;
       case 'cart': cart(m, d.v, hv); break; case 'fire': campfire(m); break; case 'log': logSeat(m, d.v); break; case 'woodpile': woodpile(m); break; case 'notice': notice(m); break; case 'bench': bench(m, 1.6, true); break;
       case 'pile': pile(m, d.v); break; case 'table': table(m, d.v); break; case 'terrace': terrace(m, hv); break;
