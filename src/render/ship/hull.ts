@@ -16,7 +16,7 @@ function planking(y: Yard, zs: number[], y0: (z: number) => number, y1: (z: numb
   if (y.rich) { h.paint(slot, k, paint).mat('wood'); put(0, rows, 1); } else for (let j = 0; j < rows; j++) { h.paint(slot, k * (j % 2 ? 0.9 : 1.04), 0).mat('wood'); put(j, j + 1, 1); }
 }
 
-export function hull(y: Yard) {
+export function hull(y: Yard, side: number) {
   const { F, s, g, h, rich } = y, H = F.H, n = rich ? 40 : 14, zs = F.stations(n, -H, H, [s.zq]);
   const sheer = (z: number) => F.sheer(z), wale = (z: number) => F.waist(z) + 0.12;
   h.who = F.big ? 2 : 1; both([g, h], (sd) => {
@@ -27,7 +27,7 @@ export function hull(y: Yard) {
     for (const [a, b] of F.runs()) {
       const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * n * 1.15)), a, b, rich ? [s.zq - 1, s.zq - 0.8, s.zq - 0.6, s.zq - 0.4, s.zq - 0.2, s.zq, s.zq + 0.11, s.zq + 0.13] : [s.zq - 0.9, s.zq - 0.45, s.zq + 0.11, s.zq + 0.13]); planking(y, q, top, sheer, 2, 16, 'trim', 0.9, 1, 1, 0.29);
       // inside face, and the top edge
-      g.paint('hull', 1.08).mat('wood'); g.sheet(q.length - 1, 2, (i, j, o) => { const z = q[i], yy = lerp(top(z), (z > s.zq ? s.qdY : s.deckY) - 0.04, j / 2), p = F.inner(z, yy); o[0] = p.x; o[1] = yy; o[2] = p.z; o[3] = p.z; o[4] = j * 0.5; o[5] = [1.02, 0.95, 0.62][j]; }, { flip: true });
+      g.paint('hull', 1.08).mat('wood'); g.sheet(q.length - 1, 2, (i, j, o) => { const z = q[i], yy = lerp(top(z), (z > s.zq ? s.qdY : s.deckY) - 0.04, j / 2), p = F.inner(z, yy); o[0] = p.x; o[1] = yy; o[2] = p.z; o[3] = p.z; o[4] = j; o[5] = [1.02, 0.95, 0.62][j]; }, { flip: true });
       // end grain
       for (const [z, f] of [[a, 1], [b, 0]] as [number, number][]) { if (Math.abs(z) > H - 0.05) continue; const o1 = F.side(z, top(z)), o0 = F.side(z, sheer(z)), i1 = F.inner(z, top(z)), i0 = F.inner(z, sheer(z)), A: V = [i0.x, sheer(z) - 0.1, i0.z], B: V = [o0.x, sheer(z) - 0.1, o0.z], C: V = [o1.x, top(z), o1.z], D: V = [i1.x, top(z), i1.z]; g.paint('hull', 0.9); if (f) g.quad(B, A, D, C); else g.quad(A, B, C, D); }
     }
@@ -42,7 +42,7 @@ export function hull(y: Yard) {
     gold(g); strip(g, F, Zm, (z) => sheer(z) + 0.01, rich ? round(0.1, 0.085) : [[-0.02, -0.06], [0.07, 0], [-0.02, 0.06]]);
     if (rich) for (const [a, b] of F.runs()) { const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * 20)), a, b, [s.zq - 0.9, s.zq - 0.45]).filter((z) => z <= s.zq + 0.1 || b === H); gold(g, 0.95); strip(g, F, q, (z) => Math.min(F.rail(z) - 0.15, z > s.zq + 0.12 ? s.qdY + 0.04 : 99), round(0.055, 0.045)); }
     rails(y, sd); quarters(y); wounds(y, sd);
-  });
+  }, [side]); if (side > 0) return;
   // rudder post and the wash cheeks under the counter
   g.paint('hull', 0.7).mat('wood'); { const k = F.keel(H), pts: V[] = []; for (let i = 0; i <= 5; i++) { const yy = lerp(k - 0.05, 0.75, i / 5); pts.push([0, yy, F.side(H, yy).z + F.swell(0, yy) + 0.05]); } g.tube(pts, 0.15, rich ? 7 : 4, { oval: 0.9 }); }
   // keel

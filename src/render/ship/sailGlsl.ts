@@ -59,7 +59,7 @@ export const SAIL_FRAG = /* glsl */ `if(cloth>.5){ vec2 m=vS.zw; float f=fract(v
     float hem=min(f,1.-f)*1.4; float pocket=1.-smoothstep(.085,.1+px,hem); float edge=1.-smoothstep(.012,.035,min(vS.x,1.-vS.x));
     float dn=texture2D(uNoise,m*.061+SEED.xy).g,dm=texture2D(uNoise,m*.31+.4).g,ds=texture2D(uNoise,vec2(m.x*.9,m.y*.11)+SEED.zw).g,l=dot(alb,vec3(.3,.55,.15)),dye=clamp((max(alb.r,max(alb.g,alb.b))-min(alb.r,min(alb.g,alb.b)))/max(l,.02)-.5,0.,1.);
     // sun and salt: plain cloth goes brown, dyed cloth goes pale
-    alb=mix(alb*vec3(.70,.66,.63),mix(alb,vec3(l)*vec3(1.1,1.,.82),.2)*.88,dye); float own=sHash(vec2(floor(cu),SEED.x*9.)); alb*=.84+.24*own; alb*=.72+.56*dm*.5+.28*dn;
+    alb=mix(alb*vec3(.75,.67,.57),mix(alb,vec3(l)*vec3(1.1,1.,.82),.2)*.88,dye); float own=sHash(vec2(floor(cu),SEED.x*9.)); alb*=.84+.24*own; alb*=.72+.56*dm*.5+.28*dn;
     alb=mix(alb,alb*vec3(.62,.5,.36),smoothstep(.5,.66,dn)*.75); float ring=abs(dn-.52)+(dm-.5)*.03; alb*=1.-.3*smoothstep(.014+px*.15,.002,ring); // stains with a brown rim
     alb*=mix(vec3(1.),vec3(.6,.56,.42),smoothstep(.45,.66,ds)*(.25+.6*vS.y)*.8); alb*=mix(vec3(1.),vec3(.50,.47,.36),smoothstep(.72,1.05,vS.y+(dm-.5)*.3)*.75);
     alb*=1.-(s1*.5+st*.3+pocket*.2)*smoothstep(.09,.014,px); alb=mix(alb,alb*vec3(.7,.38,.2),smoothstep(.16,.0,length(vec2((fract(cu)-.5)*.78,hem-.06))+(dm-.5)*.1)*.7); alb*=1.-edge*.4;

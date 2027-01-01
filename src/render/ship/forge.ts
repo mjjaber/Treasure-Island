@@ -55,7 +55,7 @@ export class Forge {
   drowned = false;
   /** Darken towards y0, as if little light got down there. */
   grad: { y0: number; y1: number; amt: number } | null = null;
-  private sd = 77; private tmp = new Float64Array(3 * 64); private tn = new Float64Array(3 * 64);
+  private sd = 77; private tmp = new Float64Array(3 * 64); private tn = new Float64Array(3 * 64); private tu = new Float64Array(3 * 64); private tr = new Float64Array(3 * 64); private te = new Float32Array(0);
   /** Light version: joinery without bevels. */
   coarse = false;
   /** Triangles that must be drawn even for a ship far away; later ones are small things (see `mark`). */
@@ -107,13 +107,13 @@ export class Forge {
    */
   sheet(nu: number, nv: number, f: (i: number, j: number, o: number[]) => void, opt: { loop?: boolean; flip?: boolean; glow?: number; /** half width and height of a loose plate; then f also fills o[6], o[7] = where on it (-1..1) */ rim?: [number, number]; /** see `form` */ form?: number } = {}) { return this.piece(opt.form ?? (opt.rim ? 1 : 2), () => this.cloak(nu, nv, f, opt)); }
   private cloak(nu: number, nv: number, f: (i: number, j: number, o: number[]) => void, opt: { loop?: boolean; flip?: boolean; rim?: [number, number] }) {
-    const W = nu + 1, N = W * (nv + 1); if (this.tmp.length < N * 3) { this.tmp = new Float64Array(N * 4); this.tn = new Float64Array(N * 4); } this.grow(N, nu * nv * 6);
-    const p = this.tmp, q = this.tn, o = [0, 0, 0, 0, 0, 1, 0, 0], rm = opt.rim ? new Float32Array(N * 2) : null, uvs = new Float32Array(N * 3), E = this.ext ? new Float32Array(N * 8) : null; q.fill(0, 0, N * 3); // f may set x4 and y4 for every point
-    for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { o[5] = 1; f(i, j, o); p[k * 3] = o[0]; p[k * 3 + 1] = o[1]; p[k * 3 + 2] = o[2]; uvs[k * 3] = o[3]; uvs[k * 3 + 1] = o[4]; uvs[k * 3 + 2] = o[5]; if (rm) { rm[k * 2] = o[6]; rm[k * 2 + 1] = o[7]; } if (E) { E.set(this.x4, k * 8); E.set(this.y4, k * 8 + 4); } }
+    const W = nu + 1, N = W * (nv + 1); if (this.tmp.length < N * 3) { this.tmp = new Float64Array(N * 4); this.tn = new Float64Array(N * 4); this.tu = new Float64Array(N * 4); this.tr = new Float64Array(N * 4); } if (this.ext && this.te.length < N * 8) this.te = new Float32Array(N * 10); this.grow(N, nu * nv * 6);
+    const p = this.tmp, q = this.tn, o = [0, 0, 0, 0, 0, 1, 0, 0], rm = opt.rim ? this.tr : null, uvs = this.tu, E = this.ext ? this.te : null; q.fill(0, 0, N * 3); // f may set x4 and y4 for every point
+    for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { o[5] = 1; f(i, j, o); p[k * 3] = o[0]; p[k * 3 + 1] = o[1]; p[k * 3 + 2] = o[2]; uvs[k * 3] = o[3]; uvs[k * 3 + 1] = o[4]; uvs[k * 3 + 2] = o[5]; if (rm) { rm[k * 2] = o[6]; rm[k * 2 + 1] = o[7]; } if (E) { const s = this.x4, t = this.y4; for (let e = 0; e < 4; e++) { E[k * 8 + e] = s[e]; E[k * 8 + 4 + e] = t[e]; } } }
     const fl = opt.flip ? -1 : 1;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = (j * W + i) * 3, b = a + 3, c = b + W * 3, d = a + W * 3, x1 = p[c] - p[a], y1 = p[c + 1] - p[a + 1], z1 = p[c + 2] - p[a + 2], x2 = p[d] - p[b], y2 = p[d + 1] - p[b + 1], z2 = p[d + 2] - p[b + 2];
-      const nx = (y1 * z2 - z1 * y2) * fl, ny = (z1 * x2 - x1 * z2) * fl, nz = (x1 * y2 - y1 * x2) * fl; for (const t of [a, b, c, d]) { q[t] += nx; q[t + 1] += ny; q[t + 2] += nz; }
+      const nx = (y1 * z2 - z1 * y2) * fl, ny = (z1 * x2 - x1 * z2) * fl, nz = (x1 * y2 - y1 * x2) * fl; q[a] += nx; q[a + 1] += ny; q[a + 2] += nz; q[b] += nx; q[b + 1] += ny; q[b + 2] += nz; q[c] += nx; q[c + 1] += ny; q[c + 2] += nz; q[d] += nx; q[d + 1] += ny; q[d + 2] += nz;
     }
     if (opt.loop) for (let j = 0; j <= nv; j++) { const a = j * W * 3, b = a + nu * 3; for (let t = 0; t < 3; t++) q[a + t] = q[b + t] = q[a + t] + q[b + t]; }
     // a row that shrinks to a point (a pole) shares one normal

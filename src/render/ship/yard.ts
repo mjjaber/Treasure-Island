@@ -43,8 +43,8 @@ const plans: Store<Plan> = new Map(), planKey = (q: Make, rich: boolean) => `${q
 export function draw(q: Make, rich: boolean): Job<Plan> {
   const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge(), o: null as never }; y.o = rich ? y.i : y.g; for (const k of PARTS) y[k].drowned = q.ghost; if (!rich) for (const k of PARTS) y[k].coarse = true;
   const j: Job<Plan> = { steps: [], n: 0 }, out = { cut: { g: [], m: [], i: [] } } as unknown as Plan, add = (f: () => void, ...ends: ('g' | 'm' | 'i')[]) => j.steps.push(() => { f(); for (const k of ends) out.cut[k].push(y[k].ni / 3); }), all = (L: (() => void)[], ...ends: ('g' | 'm' | 'i')[]) => L.forEach((f, i) => add(f, ...(i === L.length - 1 ? ends : [])));
-  add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => { holdThings(y); dusk(y); }, 'i', 'm');
-  add(() => hull(y)); add(() => ends(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
+  add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => holdThings(y)); add(() => dusk(y), 'i', 'm');
+  add(() => hull(y, 1)); add(() => hull(y, -1)); add(() => ends(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
   add(() => gear(y), 'g'); add(() => machines(y)); all(clutter(y), 'g', 'm');
   for (const k of PARTS) add(() => { out[k] = y[k].done(); }); add(() => { j.out = out; }); return j;
 }

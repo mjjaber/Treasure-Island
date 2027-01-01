@@ -54,7 +54,7 @@ const WEAR = /* glsl */ `
     // checks and splits along the grain, open seams filled with tar
     float split=0.;
     #ifdef SOFT
-    float sg=texture2D(uNoise,u*vec2(.05,1.7)+.37).g-.47+(C.g-.5)*.03,cr=smoothstep(.009+fwidth(sg)*1.1,.002,abs(sg)); split=cr*smoothstep(.52,.66,A.g+k3*.2)*near; old*=1.-.7*split; H-=split*.003;
+    float sg=texture2D(uNoise,u*vec2(.05,1.7)+.37).g-.47+(C.g-.5)*.03,cr=smoothstep(.0055+px*.8,.0015,abs(sg)*px/max(length(vec2(dFdx(sg),dFdy(sg))),1e-5)); split=cr*smoothstep(.52,.66,A.g+k3*.2)*near; old*=1.-.7*split; H-=split*.003;
     #endif
     float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.33,.255,.175)*(.6+.8*B.g),pale*(coat?.4:.7));
     alb=old*tx; gloss*=.55;
@@ -70,7 +70,7 @@ const WEAR = /* glsl */ `
     alb*=1.-.3*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
   else if(ly>12.5&&ly<13.5){ // ── metal
     vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5&&slot<5.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
-      C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.22+C.g*.36+texture2D(uNoise,q*6.1+.4).g*.42; float k=smoothstep(slot>4.5?.46:.4,slot>4.5?.64:.58,w+.07*ridge+gn.y*.03); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.47,.37,.24):vec3(.52,.43,.32)),k); float gr=smoothstep(.5,.66,(1.-a)*.5+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
+      C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.22+C.g*.36+texture2D(uNoise,q*6.1+.4).g*.42; float k=smoothstep(slot>4.5?.46:.4,slot>4.5?.64:.58,w+.07*ridge+gn.y*.03); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.37,.30,.20):vec3(.44,.37,.28)),k); float gr=smoothstep(.5,.66,(1.-a)*.5+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
       alb=c*(.6+.8*C.g)*tx; gloss=.5*(1.-gr)*smoothstep(.4,.56,w); vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.6,1.1,smoothstep(-.35,.3,mr.y))+1.1*exp(-pow((mr.y-.38)*5.,2.))*gloss; n=normalize(mix(n,gn,.6)); }
     else { alb=iron(q,(form<.5?-.05:.02)-.05*ridge+(pid-.5)*.1,H,gl)*mix(1.,tx,.5); gloss=gl; n=normalize(mix(n,gn,.5));
       vec2 h=vRim.zw; float hm=min(h.x,h.y); if(form>.5&&hm>.03&&h.x+h.y<2.4){ // rivets: round the edge of a plate, down the middle of a strap

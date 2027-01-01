@@ -13,7 +13,7 @@ export interface Yard {
 export const IRON = 0x3b3d47, OAK = 0x9a6a42, DARK = 0x5f4230, ROPE = 0xbf9f68, TAR = 0x4a382c, BRASS = 0xd9a441, CREAM = 0xf1e2c2, PINE = 0xc99f6b;
 
 /** Do something on both sides: build it for starboard, and it is mirrored to port. */
-export const both = (gs: Forge[], f: (side: number) => void) => { for (const sd of [1, -1]) { const u = [...new Set(gs)]; u.forEach((g) => g.push(0, 0, 0, 0, 0, 0, [sd, 1, 1])); f(sd); u.forEach((g) => g.pop()); } };
+export const both = (gs: Forge[], f: (side: number) => void, sides = [1, -1]) => { for (const sd of sides) { const u = [...new Set(gs)]; u.forEach((g) => g.push(0, 0, 0, 0, 0, 0, [sd, 1, 1])); f(sd); u.forEach((g) => g.pop()); } };
 /** A moulding that follows the hull on the starboard side. Profile points are (out from the hull, up), bottom to top. */
 export function strip(g: Forge, F: Form, zs: number[], yAt: (z: number) => number, prof: [number, number][], o: { ends?: boolean; k?: number[]; off?: number } = {}) {
   const n = prof.length - 1, v: number[] = [0]; for (let i = 1; i <= n; i++) v.push(v[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1])); const sc = Math.min(1, 0.42 / v[n]), row = Math.floor(g.rnd() * 8) * 0.5 + 0.035, P = (i: number, z: number): V => { const y = yAt(z), p = F.side(z, y); return [Math.max(0, p.x + (o.off ?? 0) + prof[i][0]), y + prof[i][1], p.z - F.bow(z) ** 2 * Math.max(0, prof[i][0]) * 0.7]; };
