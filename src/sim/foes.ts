@@ -19,7 +19,7 @@ export const FOES: FoeKind[] = [
   { name: 'Ragwing', hp: 55, cy: 0.4, r: 1, loot: ['core'] },
   { name: 'Mournlight', hp: 26, cy: 0.5, r: 0.6, loot: [] },
   { name: 'Tom Cairn', hp: 560, cy: 2.1, r: 1.4, boss: true, lair: ['Old Molar', 'dial', 4], hello: 'The hill has stood up, and it is not in a good mood', loot: ['chest3', 'chest3', 'idol', 'chest2'] },
-  { name: 'Lady Undertow', hp: 420, cy: 1.3, r: 0.7, boss: true, lair: ['The Three Widows', 'bells', 10], night: true, hello: 'She has been waiting for a husband for three hundred years', loot: ['chest4', 'chest2', 'bosscore'] },
+  { name: 'Lady Undertow', hp: 420, cy: 1.3, r: 0.7, boss: true, lair: ['The Three Widows', 'bells', 10], night: true, hello: 'She has been waiting on this shore for three hundred years', loot: ['chest4', 'chest2', 'bosscore'] },
   { name: 'The Long Cold', hp: 1100, cy: 0, r: 1.7, boss: true, hello: 'The water is folding itself around the ship', loot: ['chest4', 'chest3', 'chest3', 'idol', 'keg'] },
 ];
 /** Length of the serpent in joints, and how far apart they are. */
@@ -51,7 +51,7 @@ export class Foes {
   parried(m: Mob) { if (STEEL.includes(m.v) && ['wind', 'hit', 'swoop', 'up', 'leap'].includes(m.st)) this.to(m, 'stun'); }
   died(m: Mob) {
     const S = this.S, F = FOES[m.v]; if (m.v === WISP) { for (const q of this.all(WISP)) if (q !== m && hyp(q.x - m.x, q.z - m.z) < 3.2) q.hp = Math.min(q.hp, 10); return; } const sea = m.v === COILER; F.loot.forEach((k, i) => { const a = (i / F.loot.length) * TAU, d = F.boss ? (sea ? 5 : 2) : 0.4; S.spawnItem(k, m.x + Math.cos(a) * d, sea ? 0 : Math.max(0, ground(m.x, m.z)) + 0.5, m.z + Math.sin(a) * d, 0, { keep: S.env.t + 900 }); });
-    if (F.boss) { this.rest.set(m.v, 900); S.ev('banner', `${F.name} is beaten`, sea ? 'The ropes of it sink, one after the other' : 'It was sitting on quite a lot of gold'); S.ev('rew', 200, 'any', 60, F.name); if (m.voy) S.ev('fell', m.v); }
+    if (F.boss) { this.rest.set(m.v, 900); S.ev('banner', `${F.name} is beaten`, sea ? 'The ropes of it sink, one after the other' : 'It was sitting on quite a lot of gold'); S.ev('rew', 200, 'any', 60, F.name); if (m.voy) S.ev('fell', m.v); S.saga.felled(m.v); }
   }
   /** A ball or a shot, against all of it. */
   hit(m: Mob, x: number, y: number, z: number, more = 0) { const F = FOES[m.v]; if (Math.hypot(x - m.x, y - m.y - F.cy, z - m.z) < F.r + more) return true; if (m.v === COILER) for (let i = 2; i < JOINTS * 3; i += 6) if (this.coil[i] !== undefined && Math.hypot(x - this.coil[i - 2], y - this.coil[i - 1], z - this.coil[i]) < 1.5 + more) return true; return false; }
