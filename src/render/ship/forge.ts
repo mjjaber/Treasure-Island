@@ -51,6 +51,8 @@ export class Forge {
   private ra = 0; private rb = 0; private rh = 127; private rk = 127; private id = 1; private form = 2; private deep = 0;
   /** Written into `kin.w`. On the outer planking: 1 = cutter, 2 = brig. Elsewhere: 0 = always there, 1..200 = a repair that only some ships have (see mats.ts). */
   who = 0;
+  /** A wreck that came back up: the shader lets weed and cold light into it. */
+  drowned = false;
   /** Darken towards y0, as if little light got down there. */
   grad: { y0: number; y1: number; amt: number } | null = null;
   private sd = 77; private tmp = new Float64Array(3 * 64); private tn = new Float64Array(3 * 64);
@@ -93,7 +95,7 @@ export class Forge {
     const q = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); if (this.grad) { const g = this.grad, t = Math.max(0, Math.min(1, (y - g.y0) / (g.y1 - g.y0))); k *= 1 - g.amt * (1 - t); }
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z; this.nor[i * 4] = nx * q; this.nor[i * 4 + 1] = ny * q; this.nor[i * 4 + 2] = nz * q; this.uv[i * 2] = u; this.uv[i * 2 + 1] = v; this.lay[i] = this.ly;
     const c = i * 4; this.rgb[c] = this.cr; this.rgb[c + 1] = this.cg; this.rgb[c + 2] = this.cb; this.rgb[c + 3] = this.ca; this.slot[i] = this.cs; this.shade[i] = this.ck * k; if (this.ext) this.ext.set(this.x4, c); if (this.ext2) this.ext2.set(this.y4, c);
-    this.rim[c] = this.ra * 127; this.rim[c + 1] = this.rb * 127; this.rim[c + 2] = this.rh; this.rim[c + 3] = this.rk; this.kin[c] = this.cs; this.kin[c + 1] = this.id; this.kin[c + 2] = this.form; this.kin[c + 3] = this.who;
+    this.rim[c] = this.ra * 127; this.rim[c + 1] = this.rb * 127; this.rim[c + 2] = this.rh; this.rim[c + 3] = this.rk; this.kin[c] = this.cs; this.kin[c + 1] = this.id; this.kin[c + 2] = this.form + (this.drowned ? 4 : 0); this.kin[c + 3] = this.who;
     return i;
   }
   private tri(a: number, b: number, c: number) { const i = this.ni; this.idx[i] = a; if (this.flip) { this.idx[i + 1] = c; this.idx[i + 2] = b; } else { this.idx[i + 1] = b; this.idx[i + 2] = c; } this.ni += 3; }

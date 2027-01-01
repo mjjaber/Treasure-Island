@@ -7,7 +7,7 @@ import { Form } from './form';
  * Salt, sun, shot and years. All ships share these rules; `uSeed` decides where the scars, patches and odd planks are, so
  * no two look alike. Forge writes what the shader needs to know about every point:
  *   rim = where on its face it lies and how big the face is (so paint can wear off at the edges),
- *   kin = (paint slot, number of the piece, 0 turned / 1 one timber / 2 a wall of planks, see Forge.who).
+ *   kin = (paint slot, number of the piece, 0 turned / 1 one timber / 2 a wall of planks and 4 more on a drowned ship, see Forge.who).
  * Everything raised or sunk adds to one height H, which bends the normal once at the end.
  */
 const WEAR_VHEAD = /* glsl */ `attribute vec4 rim,kin; uniform vec4 uSeed; varying vec4 vRim,vKin;
@@ -31,10 +31,10 @@ vec3 bend(vec3 n,float h){ vec3 a=dFdx(vW),b=dFdy(vW),r=cross(b,n),q=cross(n,a);
 /** Pitted iron with flaking rust. \`more\` pushes the rust on. */
 vec3 iron(vec2 q,float more,inout float H,inout float gl){
   vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*3.3+.3); float r=a.g*.55+b.g*.45+more,k=smoothstep(.43,.49,r),o=smoothstep(.53,.61,r);
-  vec3 c=vec3(.048,.045,.047)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.8); c=mix(c,vec3(.31,.135,.05),o*smoothstep(.58,.67,b.g)*.5);
-  c*=1.-.65*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.4,.03,k); return c; }`;
+  vec3 c=vec3(.052,.044,.039)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.8); c=mix(c,vec3(.31,.135,.05),o*smoothstep(.58,.67,b.g)*.5);
+  c*=1.-.65*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.2,.02,k); return c; }`;
 const WEAR = /* glsl */ `
-  em*=1.; float slot=floor(vKin.x+.5),form=floor(vKin.z+.5),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
+  em*=1.; float slot=floor(vKin.x+.5),form=mod(floor(vKin.z+.5),4.),drown=step(3.5,vKin.z),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
   float cur=length(fwidth(gn))/px,ridge=smoothstep(18.,42.,cur),ed=min((1.-abs(vRim.x))*vRim.z,(1.-abs(vRim.y))*vRim.w)*(1.-ridge),wall=1.-gn.y*gn.y; vec4 C=vec4(.5);
   if(ly>5.5&&ly<6.5){ // ── timber
     float v=vT.y*2.+.002,row=floor(v),f=v-row,sx=vT.x*.5+wh(vec2(mod(row,4.),2.))*.97+.5,seg=floor(sx); bool many=form>1.5;
@@ -51,7 +51,7 @@ const WEAR = /* glsl */ `
     float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.33,.255,.175)*(.6+.8*B.g),pale*(coat?.4:.7));
     alb=old*tx; gloss*=.55;
     if(coat){ // ── thick old paint, an older colour under it, wood where it has gone
-      float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4, T=(slot<1.5?.40:.405)+(uSeed.w-.5)*.04+lose;
+      float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4+(form<.5?.045:0.), T=(slot<1.5?.40:.405)+(uSeed.w-.5)*.04+lose;
       float sf=.007+fwidth(thick)*.9,pa=smoothstep(T-sf,T+sf,thick),un=smoothstep(T-.045-sf,T-.045+sf,thick); vec3 was=uSeed.y<.33?vec3(.27,.085,.05):uSeed.y<.66?vec3(.40,.34,.225):vec3(.055,.085,.09);
       if(slot<1.5) base*=vec3(.7,.76,.74); vec3 pc=mix(base*1.12,lum*vec3(1.1,1.05,.95)+.03,.1+.16*max(gn.y,0.)+.16*k3)*(.66+.6*B.g)*(.84+.3*A.g); pc*=1.-.5*split;
       alb=mix(alb,was*(.5+.8*B.g),un*(1.-pa)); alb=mix(alb,pc*mix(1.,tx,.6),pa); H+=pa*.0012+un*.0005; alb*=1.-.35*smoothstep(.02,0.,abs(thick-T+.004))*near; gloss=max(gloss,.16*pa); }
@@ -59,7 +59,7 @@ const WEAR = /* glsl */ `
       // rows of square nail heads, black rings round them
       vec2 nd=vec2(abs(fract(vT.x/.62)-.5)*.62,abs(abs(f-.5)-.27)*.27); float q=max(nd.x,nd.y),nl=smoothstep(.016,.011,q)*near; alb*=1.-.55*smoothstep(.045,.01,length(nd))*near; alb=mix(alb,mix(vec3(.05,.03,.022),vec3(.22,.075,.022),C.g),nl); H+=nl*.005; }
     else if(form>.5){ vec2 h=vRim.zw,e=(1.-abs(vRim.xy))*h; float S=min(h.x,h.y),L=max(h.x,h.y); if(S>.05&&S<.16&&L>.2&&L<1.2){ vec2 nd=abs(h.x>h.y?vec2(e.x-.065,abs(vRim.y)*S-S*.5):vec2(e.y-.065,abs(vRim.x)*S-S*.5)); float nl=smoothstep(.015,.01,max(nd.x,nd.y))*near; alb*=1.-.6*smoothstep(.05,.012,length(nd))*near; alb=mix(alb,vec3(.15,.052,.018)*(.5+C.g),nl); H+=nl*.005; } }
-    alb*=1.-.45*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
+    alb*=1.-.3*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
   else if(ly>12.5&&ly<13.5){ // ── metal
     vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5&&slot<5.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
       C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.5+C.g*.5; float k=smoothstep(slot>4.5?.53:.44,.6,w+.1*ridge+gn.y*.05); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.46,.4,.3):vec3(.56,.48,.38)),k); float gr=smoothstep(.53,.62,(1.-a)*.55+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
@@ -67,7 +67,10 @@ const WEAR = /* glsl */ `
     else { alb=iron(q,.02-.05*ridge+(pid-.5)*.1,H,gl)*mix(1.,tx,.5); gloss=gl; n=normalize(mix(n,gn,.5));
       vec2 h=vRim.zw; float hm=min(h.x,h.y); if(form>.5&&hm>.03&&h.x+h.y<2.4){ // rivets: round the edge of a plate, down the middle of a strap
         vec2 c=vRim.xy*h,e=h-abs(c); float a=hm<.1?(h.x>h.y?c.x:c.y):e.x<e.y?c.y:c.x,gap=hm<.1?.15:.1,d=length(vec2(min(e.x,e.y)-(hm<.1?hm:.04),(fract(a/gap+.5)-.5)*gap)),rv=smoothstep(.021,.009,d)*near; H+=rv*.008; alb*=1.-.5*smoothstep(.034,.02,d)*(1.-rv)*near; } } }
-  else if(vC.a<.05&&(ly<.5||ly>10.5&&ly<11.5)){ float d=texture2D(uNoise,vO.xz*.37+vO.y*.29+pid).g; alb=mix(alb,lum*tx*vec3(1.12,1.,.82),.35)*(.45+.6*d); }`;
+  if(drown>.5&&vC.a<.9){ // years on the bottom: slime on everything that lies flat, weed hanging from every edge, cold light in the cracks
+    float s1=texture2D(uNoise,vec2(vO.x+vO.z,vO.y*.6)*.43+.1).g,s2=texture2D(uNoise,vec2((vO.x+vO.z)*2.1,vO.y*.31)).g,sl=smoothstep(.44,.58,s1+.12*max(gn.y,0.)),hg=wall*smoothstep(.53,.6,s2); alb=mix(alb,vec3(.07,.10,.085)*(.4+1.2*s2),sl*.6); alb=mix(alb,vec3(.022,.05,.022)*(.5+s1*1.4),hg*.75); alb*=vec3(.8,1.,.95);
+    gloss=max(gloss,.22*sl); em+=vec3(.02,.36,.30)*(.14+.86*uNight)*smoothstep(.022,.0,abs(s1-.505))*smoothstep(.5,.6,s2)*.55; }
+  if(vC.a<.05&&(ly<.5||ly>10.5&&ly<11.5)){ float d=texture2D(uNoise,vO.xz*.37+vO.y*.29+pid).g; alb=mix(alb,lum*tx*vec3(1.12,1.,.82),.35)*(.45+.6*d); }`;
 const HULL = /* glsl */ `
   em=vec3(0.); { float Y=vO.y,hand=sign(vO.x); bool tr=abs(vOn.z)>.75&&vO.z>0.; float al=tr?vO.x:vO.z; int kd=vKin.w>1.5?1:0; vec2 w=vec2(vO.z+vO.x*.6,Y); float broad=texture2D(uNoise,w*vec2(.09,.16)+uSeed.zx).g,fine=texture2D(uNoise,w*vec2(.9,1.1)).g,run=texture2D(uNoise,vec2(al*1.3+hand*.31,Y*.14)+uSeed.xy).g,run2=texture2D(uNoise,vec2(al*3.1+hand*.17,Y*.24)+uSeed.yz).g;
     float weep=0.; // rust that has run down the side
@@ -86,12 +89,14 @@ const HULL = /* glsl */ `
     // every nail row weeps, some more than others; then the long streaks of the sheer
     float nc=al/.62,ni=floor(nc); weep=max(weep,smoothstep(.034,.006,abs(nc-ni-.5+(texture2D(uNoise,vec2(ni*.37,Y*.3)).g-.5)*.07)*.62)*smoothstep(.46,.58,run+.04)*step(.3,wh(ni+hand*17.+uSeed.z*50.))*.9);
     weep*=smoothstep(.34,.56,run2)*1.15; weep=clamp(weep*smoothstep(-.2,.35,Y),0.,1.); alb=mix(alb,alb*vec3(.8,.4,.2)+vec3(.075,.021,.004)*(.4+1.2*fine),weep*.88); gloss*=1.-.6*weep;
-    alb*=1.-.38*smoothstep(.54,.64,run2)*smoothstep(.45,.6,broad+.06); alb=mix(alb,vec3(.42,.39,.33),smoothstep(.6,.7,run2)*smoothstep(.57,.66,fine)*smoothstep(1.5,.9,Y)*.35);
+    alb*=1.-.3*smoothstep(.54,.64,run2)*smoothstep(.45,.6,broad+.06);
     // the water's edge: salt bloom, a dark wet band, green weed, barnacles in crusts
-    float e=Y+(broad-.5)*.7+(run-.5)*.5; alb=mix(alb,vec3(.44,.42,.37),smoothstep(.86,.7,e)*smoothstep(.52,.66,e)*smoothstep(.54,.64,fine)*.38); float wb=smoothstep(.62,.5,e+(fine-.5)*.2); alb*=1.-.62*wb; gloss=max(gloss,wb*.34);
+    float e=Y+(broad-.5)*.7+(run-.5)*.5,grit=texture2D(uNoise,w*vec2(4.3,2.9)+.7).g,tide=smoothstep(.035,.0,abs(e-.66-(fine-.5)*.1))+.6*smoothstep(.02,.0,abs(e-.8-(fine-.5)*.14))+.45*smoothstep(1.05,.66,e)*smoothstep(.55,.72,run2+(grit-.5)*.5);
+    alb=mix(alb,vec3(.36,.335,.28),clamp(tide,0.,1.)*smoothstep(.42,.62,grit)*smoothstep(.5,.6,e)*.55); float wb=smoothstep(.62,.5,e+(fine-.5)*.2); alb*=1.-.62*wb; gloss=max(gloss,wb*.34);
     float weed=smoothstep(.34,-.02,e+(fine-.5)*.35); alb=mix(alb,mix(vec3(.018,.036,.012),vec3(.085,.12,.028),fine)*(.5+1.2*run2),weed*.86); H+=weed*fine*.01;
-    vec4 c5=texture2D(uNoise,w*.83+.2),c6=texture2D(uNoise,w*1.9); float crust=smoothstep(.47,.57,texture2D(uNoise,w*.27+uSeed.wx).g*.7+c5.g*.3+smoothstep(.3,-.9,Y)*.1)*smoothstep(.36,.1,e),b1=smoothstep(.55,.1,c5.r)*crust,b2=smoothstep(.55,.1,c6.r)*smoothstep(.3,.7,crust)*(1.-b1);
-    float bb=max(b1,b2); alb=mix(alb,mix(vec3(.3,.28,.22),vec3(.62,.58,.48),fine)*(.45+.75*bb),bb*.92); alb*=1.-.5*crust*(1.-bb); H+=(b1*.02+b2*.01)*(.5+.5*near); gloss*=1.-bb;
+    vec4 c5=texture2D(uNoise,w*.83+.2),c6=texture2D(uNoise,w*1.9); float crust=smoothstep(.47,.57,texture2D(uNoise,w*.27+uSeed.wx).g*.7+c5.g*.3+smoothstep(.3,-.9,Y)*.1)*smoothstep(.36,.1,e),b1=smoothstep(.34,.08,c5.r)*smoothstep(.45,.52,c6.g)*crust,b2=smoothstep(.36,.1,c6.r)*smoothstep(.1,.6,crust)*(1.-b1);
+    float bb=max(b1,b2); alb=mix(alb,mix(vec3(.17,.16,.115),vec3(.37,.34,.27),c5.g)*(.35+.75*bb),bb*.85); alb*=1.-.4*crust*(1.-bb); H+=(b1*.02+b2*.01)*(.5+.5*near); gloss*=1.-bb;
+    if(drown>.5) em+=vec3(.02,.42,.34)*(.16+.84*uNight)*(smoothstep(.5,.0,abs(Y-.45))*smoothstep(.5,.62,fine)*.7+weep*.28);
   }`;
 /** The deck: pale where feet go, scorched at the guns, dark and damp in the corners. */
 const DECK = /* glsl */ `if(slot>2.5&&slot<3.5&&gn.y>.5&&vO.y>uDim.w-.3){ float x=vO.x,z=vO.z,ax=abs(x),hb=beam(z),wk; if(vO.y>uDk.x-.3){ vec2 d=vec2(x,z-uDk.w-.85),a=vec2(1.75,uDk.y),b=vec2(.3,uDk.w+.8)-a,c=vec2(ax,z)-a; wk=max(exp(-dot(d,d)*1.5)*1.15,exp(-pow(length(c-b*clamp(dot(c,b)/dot(b,b),0.,1.))*2.1,2.))); }

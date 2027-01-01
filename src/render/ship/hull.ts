@@ -1,6 +1,6 @@
 import { Forge, Slot, V } from './forge';
 import { Form, lerp } from './form';
-import { baluster, both, curl, DARK, IRON, pane, ROPE, round, shipLantern, strip, TAR, Yard } from './kit';
+import { both, curl, DARK, IRON, pane, ROPE, round, shipLantern, strip, TAR, Yard } from './kit';
 import { figurehead } from './prows';
 
 const gold = (g: Forge, k = 1) => g.paint('gold', k).mat('metal'), iron = (g: Forge) => g.color(IRON).mat('metal');
@@ -37,10 +37,10 @@ export function hull(y: Yard) {
       const m = (q.z0 + q.z1) / 2, pm = F.side(m, t); g.paint('trim', 0.92).mat('wood').box(pm.x - 0.06, t, m, 0.3, 0.07, q.z1 - q.z0 + 0.04, 0.02);
     }
     // wales and mouldings
-    const Zm = zs.filter((z) => z > -H + 0.02 || z === -H); h.paint('hull', 0.58, 0.2).mat('wood'); strip(h, F, Zm, wale, rich ? [[-0.02, -0.15], [0.055, -0.13], [0.075, -0.05], [0.075, 0.06], [0.055, 0.13], [-0.02, 0.15]] : [[-0.02, -0.15], [0.07, -0.1], [0.07, 0.1], [-0.02, 0.15]]);
+    const Zm = zs.filter((z, i) => i % 2 === 0 || z < -H * 0.5 || i === zs.length - 1); h.paint('hull', 0.58, 0.2).mat('wood'); strip(h, F, Zm, wale, rich ? [[-0.02, -0.15], [0.055, -0.13], [0.075, -0.05], [0.075, 0.06], [0.055, 0.13], [-0.02, 0.15]] : [[-0.02, -0.15], [0.07, -0.1], [0.07, 0.1], [-0.02, 0.15]]);
     if (rich) { h.paint('hull', 0.66, 0.2); strip(h, F, Zm, (z) => wale(z) - 0.36, [[-0.02, -0.07], [0.04, -0.055], [0.05, 0], [0.04, 0.055], [-0.02, 0.07]]); }
     gold(g); strip(g, F, Zm, (z) => sheer(z) + 0.01, rich ? round(0.1, 0.085) : [[-0.02, -0.06], [0.07, 0], [-0.02, 0.06]]);
-    if (rich) for (const [a, b] of F.runs()) { const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * 26)), a, b, [s.zq - 0.9, s.zq - 0.45]).filter((z) => z <= s.zq + 0.1 || b === H); gold(g, 0.95); strip(g, F, q, (z) => Math.min(F.rail(z) - 0.15, z > s.zq + 0.12 ? s.qdY + 0.04 : 99), round(0.055, 0.045)); }
+    if (rich) for (const [a, b] of F.runs()) { const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * 20)), a, b, [s.zq - 0.9, s.zq - 0.45]).filter((z) => z <= s.zq + 0.1 || b === H); gold(g, 0.95); strip(g, F, q, (z) => Math.min(F.rail(z) - 0.15, z > s.zq + 0.12 ? s.qdY + 0.04 : 99), round(0.055, 0.045)); }
     rails(y, sd); quarters(y); wounds(y, sd);
   });
   stern(y); stem(y);
@@ -51,23 +51,25 @@ export function hull(y: Yard) {
  
 }
 
+/** Turned post of a railing. */
+const post = (g: Forge, h: number, r: number, rich: boolean) => g.paint('trim', 1.05).mat('wood').lathe(rich ? [[r * 0.65, 0], [r * 1.15, h * 0.34], [r * 0.45, h * 0.8], [r * 0.85, h]] : [[r * 0.7, 0], [r, h * 0.36], [r * 0.6, h]], rich ? 5 : 4);
 /** Cap rails, timber heads, posts at the openings, and the balustrade round the quarterdeck. */
 function rails(y: Yard, sd: number) {
   const { F, s, g, rich, ghost } = y, H = F.H, CAP: [number, number][] = rich ? [[0.06, -0.04], [0.085, 0], [0.075, 0.045], [0.03, 0.075], [-0.19, 0.075], [-0.23, 0.045], [-0.24, -0.03]] : [[0.08, -0.04], [0.06, 0.07], [-0.21, 0.07], [-0.24, -0.03]];
   for (const [a, b] of F.runs()) {
     const q = F.stations(Math.max(2, Math.round(((b - a) / s.L) * (rich ? 46 : 16))), a, b, rich ? [s.zq - 1, s.zq - 0.8, s.zq - 0.6, s.zq - 0.4, s.zq - 0.2, s.zq] : [s.zq - 0.95, s.zq - 0.6, s.zq - 0.3, s.zq]); if (ghost && b === H) { /* the stern rail of a raider is broken: a stretch is missing */ const z0 = lerp(s.zq, H, 0.42), z1 = lerp(s.zq, H, 0.66); g.paint('trim', 1.06).mat('wood'); strip(g, F, q.filter((z) => z < z0), (z) => F.rail(z), CAP, { ends: true }); strip(g, F, q.filter((z) => z > z1), (z) => F.rail(z), CAP, { ends: true }); } else { g.paint('trim', 1.06).mat('wood'); strip(g, F, q, (z) => F.rail(z), CAP, { ends: true }); } 
     if (rich) { // stubby timber heads inside the bulwark
-      const e = Math.min(b, s.zq - 0.3); for (let z = a + 0.42; z < e - 0.3; z += 0.86) { if (F.bow(z) > 0.9) continue; const p = F.inner(z, s.deckY + 0.45, 0.19), t = F.inner(z, F.rail(z) - 0.1, 0.19), ht = F.rail(z) - s.deckY - 0.05; g.paint('hull', 0.86).push((p.x + t.x) / 2, s.deckY + ht / 2, p.z, 0, 0, Math.atan2(p.x - t.x, ht)).box(0, 0, 0, 0.13, ht, 0.13, 0.025).pop(); }
+      const e = Math.min(b, s.zq - 0.3); for (let z = a + 0.42; z < e - 0.3; z += 0.86) { if (F.bow(z) > 0.9) continue; const p = F.inner(z, s.deckY + 0.45, 0.19), t = F.inner(z, F.rail(z) - 0.1, 0.19), ht = F.rail(z) - s.deckY - 0.05; g.paint('hull', 0.86).push((p.x + t.x) / 2, s.deckY + ht / 2, p.z, 0, 0, Math.atan2(p.x - t.x, ht)).box(0, 0, 0, 0.13, ht, 0.13, 0).pop(); }
       // waterway: the heavy plank where deck and side meet
       const w = F.stations(Math.max(2, Math.round(((e - a) / s.L) * 24)), a, e); if (e > a) { g.paint('hull', 0.74); g.sheet(w.length - 1, 2, (i, j, o) => { const z = w[i], p = F.inner(z, s.deckY + 0.1); o[0] = Math.max(0, p.x - [0, 0.1, 0.13][j]); o[1] = s.deckY + [0.12, 0.1, 0][j]; o[2] = p.z; o[3] = z; o[4] = 0.06 + j * 0.15; o[5] = [0.7, 1, 0.7][j]; }, { flip: true }); }
     }
   }
  
   // posts at the openings, each with a turned knob
-  for (const q of F.gaps) for (const z of [q.z0 - 0.06, q.z1 + 0.06]) { const r = F.rail(z), p = F.side(z, r), tall = q.gate ? 0.3 : 0.06; g.paint('trim', 0.94).mat('wood').box(p.x - 0.07, (s.deckY + r + tall) / 2, p.z, 0.25, r + tall - s.deckY + 0.06, 0.15, 0.025); if (q.gate) { gold(g).push(p.x - 0.07, r + tall, p.z).lathe(rich ? [[0.1, 0], [0.112, 0.03], [0.05, 0.055], [0.082, 0.09], [0.098, 0.135], [0.085, 0.18], [0.05, 0.212], [0, 0.222]] : [[0.1, 0], [0.09, 0.13], [0, 0.2]], rich ? 12 : 5).pop(); } }
+  for (const q of F.gaps) for (const z of [q.z0 - 0.06, q.z1 + 0.06]) { const r = F.rail(z), p = F.side(z, r), tall = q.gate ? 0.3 : 0.06; g.paint('trim', 0.94).mat('wood').box(p.x - 0.07, (s.deckY + r + tall) / 2, p.z, 0.25, r + tall - s.deckY + 0.06, 0.15, 0.025); if (q.gate) { gold(g).push(p.x - 0.07, r + tall, p.z).lathe(rich ? [[0.11, 0], [0.11, 0.03], [0.05, 0.055], [0.098, 0.13], [0.06, 0.205], [0, 0.222]] : [[0.1, 0], [0.09, 0.13], [0, 0.2]], rich ? 9 : 5).pop(); } }
   // balustrade
   // turned posts where they are still whole, sticks and gaps where they are not
-  const z0 = s.zq + 0.35, st = rich ? 0.3 : 0.75; for (let z = z0, k = sd > 0 ? 0 : 3; z < H - 0.1; z += st, k++) { if (ghost && z > lerp(s.zq, H, 0.4) && z < lerp(s.zq, H, 0.68) && k % 4) continue; const p = F.side(z, s.qdY + 0.4), t = F.rail(z), h = t - s.qdY - 0.11, r = 0.055, q = k % 9; if (q === 5) continue; g.push(p.x - 0.1, s.qdY + 0.09, p.z); if (q === 2 || q === 6) g.color(q === 2 ? 0x8d6844 : 0x6d5a44).mat('wood').push(0, 0, 0, 0.3, q === 2 ? 0.13 : -0.08).box(0, h / 2, 0, 0.07, h + 0.03, 0.06, 0).pop(); else g.paint('trim', 1.05).mat('wood').lathe(rich ? [[r, 0], [r * 0.5, h * 0.14], [r * 1.1, h * 0.36], [r * 0.45, h * 0.8], [r * 0.8, h]] : [[r * 0.8, 0], [r, h * 0.35], [r * 0.5, h * 0.8], [r * 0.7, h]], rich ? 6 : 4); g.pop(); }
+  const z0 = s.zq + 0.35, st = rich ? 0.3 : 0.75; for (let z = z0, k = sd > 0 ? 0 : 3; z < H - 0.1; z += st, k++) { if (ghost && z > lerp(s.zq, H, 0.4) && z < lerp(s.zq, H, 0.68) && k % 4) continue; const p = F.side(z, s.qdY + 0.4), t = F.rail(z), h = t - s.qdY - 0.11, r = 0.055, q = k % 9; if (q === 5) continue; g.push(p.x - 0.1, s.qdY + 0.09, p.z); if (q === 2 || q === 6) g.color(q === 2 ? 0x8d6844 : 0x6d5a44).mat('wood').push(0, 0, 0, 0.3, q === 2 ? 0.13 : -0.08).box(0, h / 2, 0, 0.07, h + 0.03, 0.06, 0).pop(); else post(g, h, r, rich); g.pop(); }
   // newel where the quarterdeck rail begins, with a lantern on the cutter and a big finial on the brig
   { const z = s.zq + 0.12, r = F.rail(z), p = F.side(z, r); g.paint('trim', 0.94).mat('wood').box(p.x - 0.09, (s.deckY + r + 0.12) / 2, p.z, 0.24, r + 0.14 - s.deckY, 0.22, 0.03); gold(g).push(p.x - 0.09, r + 0.13, p.z).lathe([[0.13, 0], [0.13, 0.03], [0.06, 0.06], [0.1, 0.15], [0.07, 0.22], [0.02, 0.27], [0, 0.28]], rich ? 10 : 5).pop(); }
 }
@@ -98,14 +100,14 @@ function stern(y: Yard) {
   for (let i = 0; i < cnt; i++) { const sx = ((i + 0.5) / cnt) * 2 - 1; on(sx * 0.95, wy, () => pane(y, g, ww, wh, { bars: 2 })); }
   for (let i = 0; i <= cnt; i++) on(((i / cnt) * 2 - 1) * 0.95, wy - 0.16, () => { // pilasters, each ending in a scroll
     gold(g, 0.92); g.box(0, wh * 0.52, 0.05, 0.13, wh + 0.08, 0.12, 0.03).box(0, wh + 0.12, 0.08, 0.2, 0.1, 0.18, 0.025).box(0, 0.02, 0.08, 0.2, 0.1, 0.18, 0.025); if (rich) g.ball(0, -0.1, 0.07, 0.08, 0.11, 0.08, 8); });
-  const lineAt = (yy: number, r: number, slot: () => void, out = 0.03, wide = 1.0) => { slot(); g.tube(Array.from({ length: n + 1 }, (_, i) => F.stern(((i / n) * 2 - 1) * wide, yy, out)), r, rich ? 6 : 4); };
+  const lineAt = (yy: number, r: number, slot: () => void, out = 0.03, wide = 1.0) => { slot(); g.tube(Array.from({ length: n + 1 }, (_, i) => F.stern(((i / n) * 2 - 1) * wide, yy, out)), r, rich ? 5 : 4); };
   lineAt(yA, 0.085, () => gold(g)); lineAt(yB, 0.1, () => gold(g)); lineAt(yB + 0.14, 0.045, () => g.paint('trim', 1.15).mat('wood'), 0.03); lineAt(F.waist(F.H) + 0.1, 0.13, () => g.paint('hull', 0.6).mat('wood'), -0.02);
   // carved crest over the gallery: a shell between two big scrolls
   on(0, yB + 0.24, () => { gold(g); if (rich) { for (let i = -4; i <= 4; i++) { const a = i * 0.3, l = 0.5 - Math.abs(i) * 0.03; g.tube([[Math.sin(a) * 0.06, 0.02, 0.06], [Math.sin(a) * l * 0.55, Math.cos(a) * l * 0.55, 0.12], [Math.sin(a) * l, Math.cos(a) * l, 0.05]], [0.03, 0.062, 0.05], 6, { up: [0, 0, 1] }); } g.ball(0, 0.03, 0.1, 0.11, 0.09, 0.08, 10); for (const d of [-1, 1]) { curl(y, g, [d * 0.2, -0.02, 0.05], big ? 0.27 : 0.22, d, 1.4, 0.22, Math.PI * 0.9); curl(y, g, [d * (big ? 0.85 : 0.68), -0.02, 0.04], big ? 0.2 : 0.16, d, 1.3, 0.22, Math.PI * 0.9); g.tube([[d * 0.18, 0, 0.05], [d * (big ? 1.3 : 0.95), 0.03, 0.04], [d * (big ? 2 : 1.5), 0.0, 0.03]], [0.05, 0.04, 0.015], 5, { up: [0, 0, 1] }); } } else g.ball(0, 0.15, 0.06, 0.4, 0.26, 0.06, 8); });
   // ledge under the windows: a walkway with its own railing on the brig, brackets on the cutter
   const dep = big ? 0.62 : 0.3; g.paint('trim', 0.9).mat('wood'); g.sheet(n, 3, (i, j, o) => { const sx = ((i / n) * 2 - 1) * (big ? 1.02 : 0.98), p = F.stern(sx, yA - 0.02), q = [[0, 0.03], [dep, 0.03], [dep, -0.08], [0, -0.09]][j]; o[0] = p[0]; o[1] = yA + q[1]; o[2] = p[2] + q[0]; o[3] = p[0]; o[4] = j * 0.5 + 0.1; }, { flip: true }); gold(g); g.tube(Array.from({ length: n + 1 }, (_, i) => { const p = F.stern(((i / n) * 2 - 1) * (big ? 1.02 : 0.98), yA); return [p[0], yA - 0.02, p[2] + dep] as V; }), 0.06, rich ? 6 : 4);
   for (let i = 0; i <= cnt; i++) { const sx = ((i / cnt) * 2 - 1) * 0.9, p = F.stern(sx, yA - 0.1); g.push(p[0], yA - 0.1, p[2] - 0.02); gold(g, 0.9); if (rich) { g.push(0, 0, 0, -Math.PI / 2); g.plate([[0, 0], [dep * 0.92, 0], [dep * 0.9, -0.08], [dep * 0.55, -0.16], [dep * 0.34, -0.34], [0.12, -0.56], [0, -0.62]], 0.13, 0.03); g.pop(); } else g.box(0, -0.2, dep * 0.3, 0.12, 0.4, dep * 0.6, 0); g.pop(); }
-  if (big) { const rl = 0.5, pt = (sx: number): V => { const p = F.stern(sx * 1.02, yA); return [p[0], yA, p[2] + dep - 0.06]; }; g.paint('trim', 1.12).mat('wood'); for (let i = 0; i <= (rich ? 22 : 8); i++) { const p = pt((i / (rich ? 22 : 8)) * 2 - 1); baluster(y, g, p[0], yA + 0.03, p[2], rl - 0.06, 0.045); } gold(g); g.tube(Array.from({ length: n + 1 }, (_, i) => { const p = pt((i / n) * 2 - 1); return [p[0], yA + rl, p[2]] as V; }), 0.055, rich ? 6 : 4); }
+  if (big) { const rl = 0.5, pt = (sx: number): V => { const p = F.stern(sx * 1.02, yA); return [p[0], yA, p[2] + dep - 0.06]; }; g.paint('trim', 1.12).mat('wood'); for (let i = 0, k = rich ? 20 : 7; i <= k; i++) { if (i % 11 === 6) continue; const p = pt((i / k) * 2 - 1); g.push(p[0], yA + 0.03, p[2], 0, 0, i % 7 === 3 ? 0.14 : 0); post(g, rl - 0.06, 0.045, rich); g.pop(); } gold(g); g.tube(Array.from({ length: n + 1 }, (_, i) => { const p = pt((i / n) * 2 - 1); return [p[0], yA + rl, p[2]] as V; }), 0.055, rich ? 6 : 4); }
   // name board: three little medallions
   if (rich) for (const sx of [-0.55, 0.55]) on(sx, yB + 0.42, () => { gold(g); g.push(0, 0, 0.03, 0, Math.PI / 2).lathe([[0.17, 0], [0.18, 0.03], [0.13, 0.05], [0.12, 0.03], [0, 0.05]], 12).pop(); });
   // the crook: a carved hook that holds the big stern lantern over the deck
@@ -139,7 +141,7 @@ function stem(y: Yard) {
   const K: [number, number][] = [[0, -0.35], [0.32, 0.05], [0.5, 0.5], [0.78, yf - 0.5], [1.2, yf - 0.12], [1.5 + d * 0.4, yf + 0.12], [1.42 + d * 0.4, yf + 0.3], [1.1, yf + 0.34], [d + 0.1, yf + 0.52], [d, yf + 0.6], [0, 0.6]];
   g.paint('hull', 0.72).push(0, 0, -H - 0.02, Math.PI / 2).plate(K.map(([a, b]) => [a + (b < 0.6 ? 0 : 0), b]), 0.2, 0.05).pop();
   both([g], () => { // head rails sweep from the bow up to the figurehead
-    for (const [q, r, slot] of [[0, 0.06, 0], [0.42, 0.045, 1]] as [number, number, number][]) { if (!rich && q) continue; const z = -H + 1.15, yy = F.sheer(z) + 0.05 - q * 0.9, a = F.side(z, yy), m = F.side(-H + 0.4, yy - 0.12); if (slot) g.paint('trim', 1.05).mat('wood'); else gold(g); g.tube(smoothLine([[a.x + 0.05, yy, a.z], [m.x + 0.13, yy - 0.2, m.z - 0.3], [0.24, yf - 0.02 - q * 0.45, -H - 0.72], [0.12, yf + 0.16 - q * 0.45, -H - 1.25 - d * 0.35 + q * 0.5]], rich ? 4 : 2), r, rich ? 6 : 4); }
+    for (const [q, r, slot] of [[0, 0.06, 0], [0.42, 0.045, 1]] as [number, number, number][]) { if (!rich && q) continue; const z = -H + 1.15, yy = F.sheer(z) + 0.05 - q * 0.9, a = F.side(z, yy), m = F.side(-H + 0.4, yy - 0.12); if (slot) g.paint('hull', 1.1).mat('wood'); else gold(g); g.tube(smoothLine([[a.x + 0.05, yy, a.z], [m.x + 0.13, yy - 0.2, m.z - 0.3], [0.24, yf - 0.02 - q * 0.45, -H - 0.72], [0.12, yf + 0.16 - q * 0.45, -H - 1.25 - d * 0.35 + q * 0.5]], rich ? 4 : 2), taper(r * 0.5, r * 1.15, rich ? 13 : 7), rich ? 6 : 4, { oval: 0.7, up: [1, 0, 0] }); }
     if (rich) { gold(g); g.push(0.12, yf - 0.42, -H - 0.5, Math.PI / 2, 0, 0.55); curl(y, g, [0, 0, 0], 0.17, 1, 1.4, 0.2); curl(y, g, [-0.12, -0.16, 0], 0.13, -1, 1.3, 0.2); g.pop(); }
     // hawse hole with an iron lip
     const hz = -H + 1.1, hy = F.sheer(hz) - 0.32, p = F.side(hz, hy), yaw = Math.atan2(F.side(hz + 0.1, hy).z - F.side(hz - 0.1, hy).z, -(F.side(hz + 0.1, hy).x - F.side(hz - 0.1, hy).x)); g.push(p.x, hy, p.z, yaw, Math.PI / 2); g.color(0x0c0a0c).mat('plain').disc([0, 0.02, 0], [0, 1, 0], 0.14, 8); g.color(IRON).mat('metal').ring(0, 0.02, 0, 0.15, 0.045, rich ? 12 : 7, 5); g.pop();

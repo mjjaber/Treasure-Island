@@ -18,14 +18,14 @@ function chain(y: Yard, p: V, links: number, dx = 0) { const { g } = y; if (!y.r
 
 /** A great curling arm with suckers, half scroll, half something that once held on to the ship. */
 function scroll(y: Yard) {
-  const { g, rich } = y; g.push(0, -0.1, 0.15, Math.PI / 2); const n = rich ? 24 : 10, pts: V[] = [], r: number[] = []; for (let i = 0; i <= n; i++) { const t = i / n, a = -2.0 + t * 9.6, R = 0.62 * (1 - t * 0.86); pts.push([0.18 + Math.cos(a) * R * 0.98 + t * 0.1, 0.62 + Math.sin(a) * R, 0.05 * Math.sin(a * 0.7)]); r.push(0.21 * (1 - t * 0.62) * (rich && i % 2 ? 0.95 : 1.03)); }
-  g.paint('trim', 1.08).mat('wood').tube(pts, r, rich ? 9 : 5, { up: [0, 0, 1], oval: 1.05 });
-  // suckers along both flanks, smaller towards the tip
-  for (const d of [-1, 1]) for (let i = 1; i < n - 1; i += rich ? 2 : 4) { const p = pts[i], q = r[i]; gold(g, i % 3 ? 1 : 0.75).push(p[0], p[1], p[2] + d * q * 0.96, 0, (d * Math.PI) / 2).lathe(rich ? [[q * 0.5, -0.02], [q * 0.42, 0.045], [q * 0.22, 0.02]] : [[q * 0.5, 0], [0, 0.05]], rich ? 7 : 4).pop(); } gold(g).ball(pts[n][0], pts[n][1], 0, 0.1, 0.1, 0.17, rich ? 8 : 5);
+  const { g, rich } = y; g.push(0, -0.1, 0.15, Math.PI / 2); const n = rich ? 28 : 12, pts: V[] = [], r: number[] = []; for (let i = 0; i <= n; i++) { const t = i / n, a = -2.1 + t * 10.9, R = 0.1 + 0.6 * Math.pow(1 - t, 1.15); pts.push([0.24 + Math.cos(a) * R + t * 0.05, 0.66 + Math.sin(a) * R, 0.07 * Math.sin(a * 0.6)]); r.push((0.21 * Math.pow(1 - t, 0.9) + 0.022) * (rich && i % 2 ? 0.94 : 1.03)); }
+  g.paint('trim', 1.08).mat('wood').tube(pts, r, rich ? 9 : 5, { up: [0, 0, 1], oval: 0.92 });
+  // suckers, two rows along the inside of the curl, smaller and smaller
+  for (const d of [-1, 1]) for (let i = 2; i < n - 5; i += rich ? 2 : 4) { const p = pts[i], q = r[i], c = [0.27 - p[0], 0.66 - p[1]], l = Math.hypot(c[0], c[1]), k = q * 0.62; g.coat(0xd2bd92, i % 3 ? 1 : 0.8).mat('wood').aim([p[0] + (c[0] / l) * k, p[1] + (c[1] / l) * k, p[2] + d * k * 1.05], [-c[0], -c[1], -d * l]).push(0, 0, 0, 0, Math.PI / 2).lathe(rich ? [[q * 0.4, 0], [q * 0.34, 0.045], [q * 0.16, 0.02]] : [[q * 0.4, 0], [0, 0.04]], rich ? 7 : 4).pop().pop(); }
   for (const d of [-1, 1]) for (let i = 0; i < (rich ? 3 : 1); i++) { g.paint(i % 2 ? 'hull' : 'gold', 0.95).mat(i % 2 ? 'wood' : 'metal').tube(smoothLine([[-0.1 - i * 0.1, 0.15 - i * 0.16, d * 0.12], [0.1 - i * 0.12, -0.02 - i * 0.14, d * (0.26 - i * 0.03)], [0.4 - i * 0.14, -0.04 - i * 0.16, d * (0.24 - i * 0.03)], [0.55 - i * 0.16, 0.12 - i * 0.14, d * (0.14 - i * 0.02)]], 2), taper(0.1, 0.025, 7), rich ? 6 : 4, { up: [0, 0, 1], oval: 0.5 }); }
-  if (rich) { // it split once: strapped up with iron and tarred rope; an old bell for luck
-    for (const i of [3, 8]) strap(g, pts[i], [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], 0], r[i] * 1.03, 0.1); bound(g, pts[5], [pts[6][0] - pts[5][0], pts[6][1] - pts[5][1], 0], r[5], 4, TAR); iron(g).tube([[pts[n][0], pts[n][1], -0.26], [pts[n][0], pts[n][1], 0.26]], 0.035, 5);
-    const b: V = [pts[n][0], pts[n][1] - 0.06, 0.24]; chain(y, b, 4); gold(g).push(b[0], b[1] - 0.32, b[2]).lathe([[0.1, -0.13], [0.085, -0.08], [0.06, 0], [0, 0.03]], 8).pop(); }
+  if (rich) { // it split once: strapped up with iron and tarred rope; an old bell for luck hangs from its brow
+    for (const i of [3, 10]) strap(g, pts[i], [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], 0], r[i] * 1.03, 0.1); bound(g, pts[7], [pts[8][0] - pts[7][0], pts[8][1] - pts[7][1], 0], r[7] * 1.02, 4, TAR);
+    const b: V = [pts[6][0] + r[6] + 0.02, pts[6][1] - 0.02, 0]; iron(g).ring(b[0], b[1], 0, 0.05, 0.016, 7, 4); chain(y, [b[0] + 0.03, b[1] - 0.07, 0], 3); gold(g).push(b[0] + 0.03, b[1] - 0.38, 0).lathe([[0.15, -0.19], [0.135, -0.16], [0.105, -0.07], [0.085, 0.02], [0, 0.06]], 9).ball(0, -0.19, 0, 0.035, 0.05, 0.035, 5).pop(); }
   g.pop();
 }
 
