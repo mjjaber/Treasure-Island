@@ -14,7 +14,7 @@ type Bind = [number, number, number];
  */
 export const spine = (y: number): Bind => (y < 103 ? [B.hips, B.waist, smooth(93, 108, y)] : y < 112 ? [B.hips, B.waist, smooth(93, 108, y)] : y < 131 ? [B.waist, B.chest, smooth(112, 127, y)] : [B.chest, B.head, smooth(146, 155, y)]);
 /** Shoulder, elbow and forearm down to the wrist. `near` how far up the body still pulls: 0 = sleeve only. */
-export const armBind = (x: number, y: number): Bind => { if (y > 119) { const s = smooth(13.2, 20.5, x + (y - 134) * -0.16); return [B.chest, B.uarmR, y > 130 || x > 14 ? s : 0]; } if (y > 106) return [B.uarmR, B.farmR, smooth(119, 106.5, y)]; return y > 91 ? [B.farmR, B.twistR, smooth(106, 91, y)] : [B.twistR, B.handR, smooth(91.5, 85.2, y)]; };
+export const armBind = (x: number, y: number): Bind => { if (y > 119) return [B.chest, B.uarmR, smooth(13.2, 20.5, x + (y > 134 ? (134 - y) * 0.16 : (134 - y) * 0.47))]; /* below the armpit everything goes with the arm, or a raised arm drags a web of cloth along */ if (y > 106) return [B.uarmR, B.farmR, smooth(119, 106.5, y)]; return y > 91 ? [B.farmR, B.twistR, smooth(106, 91, y)] : [B.twistR, B.handR, smooth(91.5, 85.2, y)]; };
 /** Hip, knee and ankle. `inner` lets the crotch follow the hips longer than the outside. */
 export const legBind = (x: number, y: number, z: number): Bind => { if (y > 62) { const t = smooth(97, 79, y - Math.max(0, 7 - x) * 1.1 - (z > 0 ? 2 : 0)); return [B.hips, B.thighR, mix(t, 0.5, sat(1 - x / 1.6) * 0.8)]; } if (y > 30) return [B.thighR, B.shinR, smooth(54.5, 40.5, y + (z < 0 ? 0.8 : -0.8))]; return [B.shinR, B.footR, smooth(15.5, 7.5, y)]; };
 /** Ball of the foot and everything else below the ankle moves with the foot. */
