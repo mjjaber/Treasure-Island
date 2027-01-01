@@ -59,6 +59,7 @@ export class Sim {
       case 'anchor': if (s && n(1)) { if (!s.anchorDown) { s.anchorDown = true; this.ev('sfx', 'anchor', s.x, 0, s.z); } } break;
       case 'crank': if (s) { s.anchor = Math.max(0, s.anchor - Math.min(0.4, n(1))); s.anchorDown = false; if (s.anchor <= 0) this.ev('sfx', 'aweigh', s.x, 0, s.z); } break;
       case 'fire': { const q = this.ships.find((k) => k.id === n(1)); if (q) { this.fire(q, n(2), n(3), n(4)); if (q === s && this.tales.soup.friend && !this.krak && isNear(s, INKWELL, INKWELL.r)) { this.ev('toast', 0, 'It had been such a nice friendship.'); this.startKraken(s); } } break; }
+      case 'fling': { const q = this.ships.find((k) => k.id === n(1)), i = n(2); if (q && q.cd[i] <= 0 && !q.sink) { q.cd[i] = 2.1; muzzle(q, i, n(3), n(4), V, D); this.ev('can', 0, q.id, i, +V.x.toFixed(2), +V.y.toFixed(2), +V.z.toFixed(2), +(D.x * BALL_V).toFixed(2), +(D.y * BALL_V).toFixed(2), +(D.z * BALL_V).toFixed(2)); } break; }
       case 'patch': { const q = this.ships.find((k) => k.id === n(1)); if (q && q.holes & (1 << n(2)) && q.planks > 0) { q.planks--; q.holes &= ~(1 << n(2)); q.patched |= 1 << n(2); this.ev('sfx', 'hammer', q.x, 0, q.z); } break; }
       case 'bail': { const q = this.ships.find((k) => k.id === n(1)); if (q) q.water = Math.max(0, q.water - 0.06); break; }
       case 'hit': { const m = this.mobs.find((k) => k.id === n(1)); if (m) this.hurt(m, n(2), n(3), n(4), pid); break; }

@@ -37,7 +37,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 
 ## What is in it
 
-- Two ships, the cutter and the brigantine: sails, wind, anchor, wheel, cannons, holes to patch and water to bail
+- Two ships, the cutter and the brigantine: sails, wind, anchor, wheel, cannons (climb in and fire yourself ashore), holes to patch and water to bail
 - Twenty islands and one that is hidden: three havens with traders and a tavern, two forts, jungles, atolls, a volcano and sandbars
 - Villages under upturned hulls, with shops, market carts, a tavern, hens, a cat, parrots on the notice board, and lanterns strung over the square at night
 - A sea made from a real wave spectrum: calm in harbours, and up to seventy feet from trough to crest in the worst storms, with sea legs to match
