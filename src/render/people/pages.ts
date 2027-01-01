@@ -19,7 +19,7 @@ let gl: THREE.WebGLRenderer | null = null, size = 1024, aniso = 4, dirty = 0; co
 /** The page size for a quality level. Call at the start and whenever the level changes. */
 export function setPages(r: THREE.WebGLRenderer, tier: number) { const s = tier >= 2 ? 1024 : tier === 1 ? 512 : 0, first = !gl; gl = r; aniso = tier >= 2 ? 4 : 1; if (s === size && !first) return; size = s; if (pages) void compose(); }
 /** Asks for a set; `then` runs once it can be drawn (at once if it is there already). */
-export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); asked.delete(name); })); }
+export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); setTimeout(() => { asked.delete(name); if (waiting.size) want(name); }, 15000); /* no network: everybody stays a stand-in, and we ask again later */ })); }
 export const ready = (name: SetName) => sets.has(name) && !!PAGES.uPaint.value;
 /** Forget a wish from `want`. */
 export const unwant = (then: () => void) => waiting.delete(then);

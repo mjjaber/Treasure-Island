@@ -1,6 +1,6 @@
 # How Saltlight is drawn
 
-Notes for anyone changing the look of the game. Everything you see is made in code: no image or model files.
+Notes for anyone changing the look of the game. Everything you see is made in code: no image or model files from anywhere. People are sculpted in code too, but baked beforehand: see [CHARACTERS.md](CHARACTERS.md).
 
 ## The mood
 Warm, painterly, generous. Rounded chunky shapes with crisp silhouettes, saturated but natural colour, big soft light, lots of small movement (leaves, grass, cloth, fish, birds, water). It should feel relaxing to just stand still and look. Never grey, never noisy, never "programmer art": no bare icosahedrons, no flat untextured boxes, no naked cylinders. All designs, names and text are original.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, makeMat } from '../materials';
+import { makeMat } from '../materials';
 import { PAGES } from './pages';
 
 /**
@@ -81,4 +81,4 @@ const FLAT = /* glsl */ `
 export interface Skin { uPal: { value: THREE.Vector4[] }; uMat: { value: THREE.Vector4[] }; uFace: { value: THREE.Vector4 }; }
 export const newSkin = (): Skin => ({ uPal: { value: PALETTE.map(() => new THREE.Vector4(0.5, 0.5, 0.5, 0)) }, uMat: { value: PALETTE.map(() => new THREE.Vector4(0.1, 0, 0, 0)) }, uFace: { value: new THREE.Vector4() } });
 export function dye(s: Skin, d: Partial<Record<Tint, Dye>>) { for (const k of Object.keys(d) as Tint[]) { const q = d[k]!, i = SLOT[k]; s.uPal.value[i].set(q.c.r, q.c.g, q.c.b, q.glow ?? 0); s.uMat.value[i].set(...(FEEL[q.feel] as unknown as [number, number, number, number])); } }
-export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin) { void G; return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length) }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s } as never, vhead: HEAD_V, vert: VERT, wvert: WVERT, fhead: HEAD_F, frag: FRAG, flat: FLAT, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }
+export function personMat(bones: THREE.Matrix4[], tint: { value: THREE.Color }, s: Skin) { return makeMat('base', { side: THREE.DoubleSide, lined: true, defs: { TINT: '1', NB: String(bones.length), NPAL: String(PALETTE.length) }, uniforms: { uB: { value: bones }, uTint: tint, ...PAGES, ...s } as never, vhead: HEAD_V, vert: VERT, wvert: WVERT, fhead: HEAD_F, frag: FRAG, flat: FLAT, lit: '(eyeK>.5?eyeLit(vW,n,gn,alb,ao):person(vW,n,gn,alb,gloss,ao,red))' }); }
