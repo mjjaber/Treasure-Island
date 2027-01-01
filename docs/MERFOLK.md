@@ -57,3 +57,5 @@ A move fills `MPose` from nothing every frame: `p.p` is the pose of a sailor (`b
 
 ## Budget
 Near 11-13 thousand triangles, middle 3 000 (up to 22 m), far 700. One draw call each, and one for the shadow. Two pages (14 MB of graphics memory at level 2, 4 MB at level 1), 1.5 MB to download, and only when the first of them comes into view; until then `merMesh` from `mer.ts` stands in.
+
+The game only uses `idle swim lead dart greet beckon point give sing laugh fear` so far. `sit` and `sleep` start as soon as a mob of type 'f' has that state (`src/sim/folk.ts`); for `sit` the hem of Pim's apron still needs a look from close by.
