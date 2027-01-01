@@ -37,7 +37,7 @@ const FLUTTER = /* glsl */ `
   float s=aP.w*6.2832, moth=aS.y, far=1.-smoothstep(15.,22.,distance(aP.xz,uCam.xz)); float up=mix(smoothstep(-.35,.25,sin(t*.21+s*3.)+.35*sin(t*.53+s*7.)),1.,moth);
   tint=mix(mix(vec3(1.),aC,c4.a),vec3(1.1,.95,.75),moth*.8); c4.a=0.;
   float fl=mix(.75+.6*sin(t*1.3+s*9.),.28+1.02*sin(t*(19.+6.*aP.w)+s*9.),up); float sd=sign(prt);
-  if(abs(prt)>.0){ float a=fl, c=cos(a), q=sin(a); p=vec3(sd*(c*abs(p.x)-q*p.y*0.),q*abs(p.x)+p.y,p.z); n=normalize(vec3(-sd*q,c,0.)*sign(n.y+.0001)); }
+  if(abs(prt)>.0){ float a=fl, c=cos(a), q=sin(a); p=vec3(sd*c*abs(p.x),q*abs(p.x)+p.y,p.z); n=normalize(vec3(-sd*q,c,0.)*sign(n.y+.0001)); }
   #define WAY(T) mix(vec3((sin(T*.47+s*5.)+.55*sin(T*1.21+s*2.)+.25*sin(T*2.7+s))*1.7,.55+.35*sin(T*.9+s)+.22*sin(T*2.3+s*4.),(cos(T*.39+s*4.)+.55*cos(T*1.07+s*3.)+.25*sin(T*2.9+s*6.))*1.7)*up, vec3(sin(T*2.3+s)*(.35+.15*sin(T*.9+s*3.)),.12*sin(T*3.7+s*2.)+.15*sin(T*1.3+s),cos(T*(2.1+aP.w)+s*2.)*(.35+.15*sin(T*.7+s*5.))), moth)
   vec3 w0=WAY(t), w1=WAY((t+.06)); vec2 dr=w1.xz-w0.xz+vec2(cos(s*8.),sin(s*8.))*.012*(1.-.7*moth); dr=normalize(dr); float pi=.5*up;
   p.yz=vec2(p.y*cos(pi)-p.z*sin(pi),p.y*sin(pi)+p.z*cos(pi)); n.yz=vec2(n.y*cos(pi)-n.z*sin(pi),n.y*sin(pi)+n.z*cos(pi));
@@ -46,7 +46,7 @@ const FLUTTER = /* glsl */ `
 const DART = /* glsl */ `
   float s=aP.w*6.2832, far=1.-smoothstep(16.,23.,distance(aP.xz,uCam.xz)); tint=mix(vec3(1.),aC,c4.a); c4.a=0.; float T=t*(.5+.25*aP.w)+s*4., i=floor(T), f=T-i;
   #define HOP(k) vec3(fract(sin((k)*12.9+s*78.2)*437.5)-.5,(fract(sin((k)*39.3+s*11.1)*214.1)-.5)*.35,fract(sin((k)*26.7+s*35.7)*853.3)-.5)*5.
-  vec3 a=HOP(i-1.), b=HOP(i), c=HOP(i+1.); float g=smoothstep(.0,.34,f); vec3 w0=mix(b,c,g); w0.y+=.05*sin(t*2.3+s); float e=smoothstep(0.,.1,f); vec2 dr=normalize(mix(normalize((b-a).xz),normalize((c-b).xz),e)+vec2(.013,.007));
+  vec3 h0=HOP(i-1.), h1=HOP(i), h2=HOP(i+1.); float g=smoothstep(.0,.34,f); vec3 w0=mix(h1,h2,g); w0.y+=.05*sin(t*2.3+s); float e=smoothstep(0.,.1,f); vec2 dr=normalize(mix(normalize((h1-h0).xz),normalize((h2-h1).xz),e)+vec2(.013,.007));
   if(abs(prt)>0.){ float q=sin(t*58.+s+step(0.,p.z)*2.)*.42, x=abs(p.x); p.y+=x*q; n.x-=sign(p.x)*q; } float pi=-.25*sin(smoothstep(0.,.34,f)*3.1416); p.yz=vec2(p.y*cos(pi)-p.z*sin(pi),p.y*sin(pi)+p.z*cos(pi));
   mat2 R=mat2(-dr.y,dr.x,-dr.x,-dr.y); p.xz=R*p.xz; n.xz=R*n.xz; p*=aS.x*far; p+=aP.xyz+w0;`;
 
