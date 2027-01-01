@@ -11,7 +11,7 @@ export interface Solid { x: number; z: number; y0: number; y1: number; hw: numbe
 export const box = (x: number, z: number, y0: number, y1: number, hw: number, hd: number, yaw = 0): Solid => ({ x, z, y0, y1, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), r: Math.hypot(hw, hd) });
 export const cyl = (x: number, z: number, y0: number, y1: number, r: number): Solid => ({ x, z, y0, y1, hw: 0, hd: r, c: 1, s: 0, r });
 
-export const PROP_TYPES = ['palm', 'palmB', 'tree', 'pine', 'bloom', 'bush', 'fern', 'grass', 'rockS', 'rockM', 'rockL', 'flower', 'coralA', 'coralB', 'kelp', 'coralC', 'stump', 'crate', 'barrel', 'post'] as const;
+export const PROP_TYPES = ['palm', 'palmB', 'tree', 'pine', 'bloom', 'bush', 'fern', 'grass', 'rockS', 'rockM', 'rockL', 'flower', 'stump', 'crate', 'barrel', 'post'] as const;
 export type PropType = (typeof PROP_TYPES)[number];
 export interface Prop { t: PropType; x: number; y: number; z: number; yaw: number; s: number; tint: number; }
 
@@ -203,7 +203,6 @@ export class Island {
       scatter(Math.round(8 * area * (type === 'spires' || type === 'fort' ? 2 : 1)), 5, (_x, _z, y, sl) => y > -5 && y < 14 && (sl > 0.25 || y < 0) && ['rockL', rng.range(0.7, 1.5)], rock(4.4));
       scatter(Math.round(30 * area), 0.5, (_x, _z, y) => y > -1 && y < 12 && ['rockS', rng.range(0.6, 1.6)]);
     }
-    scatter(Math.round(150 * area), 0, (_x, _z, y, _s, n) => y < -2.2 && y > -19 && (n > 0.42 ? [rng.pick(['coralA', 'coralB', 'coralC', 'coralA'] as const), rng.range(0.7, 2)] : y < -4 ? ['kelp', rng.range(0.7, 1.5)] : false));
     // dig sites, enemy spawns, barrels
     for (let t = 0; t < 1400 && (this.digs.length < 22 || this.spawns.length < 14 || this.stashes.length < 9); t++) {
       const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * r, x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, y = this.height(x, z), sl = this.slope(x, z);

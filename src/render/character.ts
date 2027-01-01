@@ -10,7 +10,7 @@ export const HAIRS = [0x3a2a24, 0x7a4a2c, 0xc8803c, 0xe8d8b0, 0x8a8a90, 0xb0402c
 export const HATS = [{ name: 'Bare head', cost: 0 }, { name: 'Headscarf', cost: 0 }, { name: 'Wool cap', cost: 120 }, { name: 'Straw brim', cost: 200 }, { name: "Captain's hat", cost: 600 }, { name: 'Lantern helm', cost: 1100 }, { name: 'Crab crown', cost: 1800 }];
 /** [skin, coat, hair, hat, beard, build] */
 export type Look = [number, number, number, number, number, number];
-export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit';
+export type Anim = 'idle' | 'walk' | 'air' | 'swim' | 'helm' | 'cannon' | 'carry' | 'dig' | 'attack' | 'dead' | 'dance' | 'wave' | 'play' | 'fish' | 'hoist' | 'eat' | 'aim' | 'cheer' | 'sit' | 'cast' | 'reel' | 'show';
 const NB = 11;
 const J = { hip: 0.9, sh: 0.45, shx: 0.255, ua: 0.27, th: 0.43, thx: 0.11, hd: 0.55 };
 
@@ -67,7 +67,7 @@ export class Character {
     if (a === 'hoist') { p.lx = 1.9 + s * 0.6; p.rx = 1.9 - s * 0.6; p.le = p.re = 0.6; p.tx = 0.1 + s * 0.06; }
     if (a === 'carry') { p.lx = p.rx = 1.05; p.lz = p.rz = -0.05; p.le = p.re = 0.55; p.tx = 0.12; }
     if (a === 'dig') { const k = Math.sin(t * 1.1); p.tx = -0.55 + k * 0.3; p.lx = 1 + k * 0.5; p.rx = 0.8 + k * 0.6; p.llx = 0.35; p.lk = -0.4; p.rlx = -0.25; p.le = p.re = 0.4; }
-    if (a === 'aim' || a === 'fish') { p.rx = 1.45 + look * 0.8; p.re = 0.12; p.rz = 0; p.ty = 0.12; } if (a === 'eat') { p.rx = 1.1; p.re = 1.7; p.rz = -0.3; }
+    if (a === 'aim' || a === 'fish' || a === 'cast' || a === 'reel' || a === 'show') { p.rx = 1.45 + look * 0.8; p.re = 0.12; p.rz = 0; p.ty = 0.12; } if (a === 'eat') { p.rx = 1.1; p.re = 1.7; p.rz = -0.3; }
     if (a === 'attack') { p.rx = 0.8; p.re = 0.9; p.lx = 0.4; } if (a === 'wave') { p.rx = 2.7; p.rz = 0.35 + Math.sin(t * 2.6) * 0.35; p.re = 0.25; } if (a === 'cheer') { p.lx = p.rx = 2.8; p.lz = p.rz = 0.25 + s * 0.15; p.y = Math.abs(s) * 0.16; }
     if (a === 'dance') { const b = t * 1.5; p.y = Math.abs(Math.sin(b)) * 0.1; p.hz = Math.sin(b) * 0.1; p.ty = Math.sin(b * 0.5) * 0.5; p.llx = Math.max(0, Math.sin(b)) * 1; p.lk = -p.llx * 1.1; p.rlx = Math.max(0, -Math.sin(b)) * 1; p.rk = -p.rlx * 1.1; p.lx = 0.5 + Math.sin(b) * 0.4; p.rx = 0.5 - Math.sin(b) * 0.4; p.lz = p.rz = 0.9; p.le = p.re = 1.1; }
     if (a === 'play') { const k = Math.sin(t * 1.3); p.lx = p.rx = 0.75; p.le = p.re = 1.05; p.lz = -0.1 + k * 0.22; p.rz = -0.1 + k * 0.22; p.tz = k * 0.06; p.nx = 0.1; } if (a === 'sit') { p.y = -0.42; p.llx = p.rlx = 1.5; p.lk = p.rk = -1.5; p.lx = p.rx = 0.5; p.le = p.re = 0.6; }

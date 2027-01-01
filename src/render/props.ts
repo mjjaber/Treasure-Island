@@ -24,20 +24,15 @@ const build: Record<PropType, (lo: boolean) => GB> = {
   rockS: () => { const g = new GB(); g.grad = { y0: -0.3, y1: 0.6, amt: 0.4 }; g.color(0xffffff).ball(0, 0.1, 0, 0.55, 0.4, 0.48, 0, 0.2); g.ball(0.55, 0, 0.2, 0.28, 0.24, 0.3, 0, 0.2); return g; },
   rockM: () => { const g = new GB(); g.grad = { y0: -0.6, y1: 1.7, amt: 0.45 }; g.color(0xffffff).ball(0, 0.35, 0, 1.5, 1.25, 1.25, 1, 0.2); g.ball(1, 0, 0.5, 0.8, 0.7, 0.8, 1, 0.2); return g; },
   rockL: () => { const g = new GB(); g.grad = { y0: -2, y1: 4, amt: 0.5 }; g.color(0xffffff).ball(0, 0.4, 0, 3.1, 3.3, 2.7, 1, 0.24); g.ball(2, -0.4, 1, 1.8, 2.2, 1.9, 1, 0.24); g.ball(-1.8, -0.8, -1, 1.7, 1.9, 1.6, 1, 0.2); return g; },
-  coralA: () => { const g = new GB(), r = new Rng(4); g.grad = { y0: 0, y1: 2, amt: 0.35 }; g.color(0xffffff); const br = (x: number, y: number, z: number, a: number, b: number, l: number, w: number, d: number) => { const e: V = [x + Math.cos(a) * Math.sin(b) * l, y + Math.cos(b) * l, z + Math.sin(a) * Math.sin(b) * l]; g.cyl([x, y, z], e, w, w * 0.7, 4, d === 0); if (d > 0) for (let i = 0; i < 2; i++) br(e[0], e[1], e[2], a + r.range(-1.6, 1.6), b * 0.6 + r.range(0, 0.6), l * 0.75, w * 0.7, d - 1); }; for (let i = 0; i < 4; i++) br(0, -0.1, 0, i * 1.6, 0.5, 0.75, 0.13, 2); return g; },
-  coralB: () => { const g = new GB(); g.grad = { y0: 0, y1: 1.2, amt: 0.4 }; g.color(0xffffff).ball(0, 0.25, 0, 0.85, 0.7, 0.85, 1, 0.05); g.ball(0.8, 0.1, 0.4, 0.45, 0.4, 0.45, 1, 0.05); g.ball(-0.5, 0.1, 0.7, 0.4, 0.45, 0.4, 0, 0.05); return g; },
-  coralC: () => { const g = new GB(); g.color(0xffffff); for (let i = 0; i < 5; i++) { const a = i * 1.3, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, h = 0.7 + (i % 3) * 0.5; g.lathe([[0.1, -0.1], [0.16, h * 0.6], [0.3, h], [0.16, h * 0.95], [0, h * 0.7]].map(([r, y]) => [r, y]) as [number, number][], 6); g.pos.splice(-1, 0); g.push(x, 0, z); g.cyl([0, -0.1, 0], [0, h, 0], 0.1, 0.2, 6, true); g.pop(); } return g; },
-  kelp: () => { const g = new GB(); for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, h = 3 + (i % 3) * 1.3, n = 5; g.color(i % 2 ? 0x5c9a4a : 0x86a848); for (let k = 0; k < n; k++) { const y0 = (k / n) * h, y1 = ((k + 1) / n) * h, w = 0.16, o0 = Math.sin(k * 1.4 + i) * 0.18, o1 = Math.sin((k + 1) * 1.4 + i) * 0.18, s0 = (k / n) * 0.9, s1 = ((k + 1) / n) * 0.9; g.quad([x + o0 - w, y0, z], [x + o0 + w, y0, z], [x + o1 + (k === n - 1 ? 0 : w), y1, z], [x + o1 - (k === n - 1 ? 0 : w), y1, z], 0.7 + 0.3 * (k / n), [s0, s0, s1, s1]); } } return g; },
   stump: () => new GB().color(0x7c5a46).cyl([0, -0.5, 0], [0, 0.6, 0], 0.5, 0.42, 7),
   crate: () => { const g = new GB(); g.grad = { y0: 0, y1: 1, amt: 0.3 }; g.color(0xb98c58).box(0, 0.45, 0, 0.84, 0.84, 0.84); g.color(0x8c6540); for (const y of [0.08, 0.82]) { g.box(0, y, 0, 0.93, 0.13, 0.93); } for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(a * 0.41, 0.45, b * 0.41, 0.12, 0.8, 0.12); return g; },
   barrel: () => { const g = new GB(); g.grad = { y0: 0, y1: 1.1, amt: 0.35 }; g.color(0x9c6b42).lathe([[0, 0.02], [0.33, 0.02], [0.42, 0.3], [0.44, 0.52], [0.42, 0.75], [0.34, 1.02], [0, 1.02]], 9); g.color(0x4c4a52).lathe([[0.415, 0.22], [0.435, 0.24], [0.45, 0.33], [0.42, 0.34]], 9); g.lathe([[0.42, 0.7], [0.45, 0.71], [0.43, 0.8], [0.4, 0.81]], 9); return g; },
   post: () => new GB().color(0x7c5a46).cyl([0, -3, 0], [0, 1.1, 0], 0.18, 0.15, 6),
 };
 export const propGeo = new Map<string, THREE.BufferGeometry>();
-const SWAY = new Set<PropType>(['palm', 'palmB', 'tree', 'pine', 'bloom', 'bush', 'fern', 'grass', 'flower', 'kelp']);
-const RANGE: Partial<Record<PropType, number>> = { grass: 62, flower: 62, fern: 95, bush: 190, rockS: 90, coralA: 75, coralB: 75, coralC: 60, kelp: 75, crate: 130, barrel: 130 };
+const SWAY = new Set<PropType>(['palm', 'palmB', 'tree', 'pine', 'bloom', 'bush', 'fern', 'grass', 'flower']);
+const RANGE: Partial<Record<PropType, number>> = { grass: 62, flower: 62, fern: 95, bush: 190, rockS: 90, crate: 130, barrel: 130 };
 const CAP: Partial<Record<PropType, number>> = { grass: 520, flower: 120, fern: 200, bush: 260 };
-const CORAL = [0xff7f6e, 0xffb45c, 0xd77fd0, 0xf2e07a, 0x7fd8c8, 0xff9db0];
 
 /** All scattered props: one instanced draw per type and detail level, refilled as the camera moves. */
 export class PropsView {
@@ -48,7 +43,7 @@ export class PropsView {
   }
   private tint(p: Prop, isl: (typeof islands)[number]) {
     const c = this.c, k = p.tint; const set = (h: number, m = 1) => c.setRGB(Math.pow(((h >> 16) & 255) / 255, 2) * k * m, Math.pow(((h >> 8) & 255) / 255, 2) * k * m, Math.pow((h & 255) / 255, 2) * k * m);
-    if (p.t === 'rockS' || p.t === 'rockM' || p.t === 'rockL') return set(isl.pal.rock, 1.08); if (p.t === 'grass') return set(k > 0.97 ? isl.pal.grass : isl.pal.grass2, 1.25); if (p.t === 'bloom') return set(isl.def.seed % 2 ? (k > 1 ? 0xf0a040 : k > 0.9 ? 0xe2763a : 0xd8503e) : (k > 1 ? 0xf6b6d2 : k > 0.9 ? 0xe88ab8 : 0xb78ae0)); if (p.t.startsWith('coral')) return set(CORAL[Math.floor((p.x * 7 + p.z * 3) % 6 + 6) % 6]); return c.setRGB(k, k, k);
+    if (p.t === 'rockS' || p.t === 'rockM' || p.t === 'rockL') return set(isl.pal.rock, 1.08); if (p.t === 'grass') return set(k > 0.97 ? isl.pal.grass : isl.pal.grass2, 1.25); if (p.t === 'bloom') return set(isl.def.seed % 2 ? (k > 1 ? 0xf0a040 : k > 0.9 ? 0xe2763a : 0xd8503e) : (k > 1 ? 0xf6b6d2 : k > 0.9 ? 0xe88ab8 : 0xb78ae0)); return c.setRGB(k, k, k);
   }
   update(x: number, z: number, y: number, yaw: number, fov: number) {
     let dy = Math.abs(yaw - this.lyaw) % TAU; if (dy > Math.PI) dy = TAU - dy; if (Math.hypot(x - this.lx, z - this.lz) < 5 && dy < 0.22) return; this.lx = x; this.lz = z; this.lyaw = yaw;
