@@ -33,7 +33,7 @@ function plate(s: Shape, x: number, y: number, z: number, rad: number, seed: num
 }
 function table(s: Shape, lod = 0) {
   const r = R(21); s.paint(1, PAT.polyp, POLYP); s.tube([[0, -0.1, 0], [0.03, 0.2, 0], [0.02, 0.5, 0.02]], [0.2, 0.13, 0.17], lod ? 5 : 8, { k: [0.3, 0.45], cap: false });
-  plate(s, 0.02, 0.62, 0.02, 0.92, 1, lod ? 11 : 21, lod ? 0 : 44, r); plate(s, -0.38, 0.38, 0.3, 0.55, 4, lod ? 8 : 15, lod ? 0 : 16, r); if (!lod) plate(s, 0.42, 0.28, -0.3, 0.48, 7, 13, 12, r);
+  plate(s, 0.02, 0.62, 0.02, 0.92, 1, lod ? 11 : 26, lod ? 0 : 44, r); plate(s, -0.38, 0.38, 0.3, 0.55, 4, lod ? 8 : 18, lod ? 0 : 16, r); if (!lod) plate(s, 0.42, 0.28, -0.3, 0.48, 7, 13, 12, r);
 }
 /** Brain coral: a great dome with a maze of ridges. */
 function brain(s: Shape) { const look = (n: V) => ({ k: 0.42 + 0.58 * sat(n[1] * 0.75 + 0.5), glow: 0.03 }); s.paint(3, PAT.brain); s.blob([0, 0.2, 0], [0.72, 0.6, 0.68], 3, { dome: true, bump: (n) => 1 + 0.05 * Math.sin(n[0] * 5 + 1) * Math.cos(n[2] * 4) + 0.03 * Math.sin(n[1] * 9), look }); s.blob([0.62, 0.02, 0.34], [0.34, 0.3, 0.34], 2, { dome: true, look }); }

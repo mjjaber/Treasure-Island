@@ -110,20 +110,21 @@ export function reefMats(): ReefMats {
   #ifdef USE_INSTANCING_COLOR
   H=instanceColor.g;
   #endif
-  float h=aux.y; vec3 q=mat3(M)*p*sz; vec2 s=surge(org+vec3(0.,h*3.,0.),t-h*.9); vec2 lean=vec2(sin(rnd*40.),cos(rnd*57.))*.5;
+  float h=aux.y; vec3 q=mat3(M)*p*sz; q*=mix(.3,1.,smoothstep(.35,1.5,distance(uCam,org+vec3(0.,h*H*sz,0.)))); vec2 s=surge(org+vec3(0.,h*3.,0.),t-h*.9); vec2 lean=vec2(sin(rnd*40.),cos(rnd*57.))*.5;
   wp=org+vec3(0.,h*H*sz,0.)+q; wp.xz+=(s*1.15+lean)*h*h*H*.11; float w=h*23.+rnd*20.; float l=aux.z*sz; wp.xz+=vec2(sin(t*1.25+w),cos(t*1.05+w*1.7))*l*.16; wp.y+=sin(t*1.1+w*2.)*l*.12; }
   tint=mix(vec3(.80,.72,.55),vec3(.62,.84,.62),rnd); c4.a=.05+.07*aux.z;`,
     frag: 'gloss=.22; em=alb*vC.a*(1.+uNight);',
   });
   const CRUST = /* glsl */ `
 /** Old coral rock, pitted and lumpy, with living crust on it: patches of pink, orange, green and cream. Also turns the normal. */
-vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.63,.49); vec4 A=texture2D(uNoise,q*.13),B=texture2D(uNoise,q.yx*.33+.31),C=texture2D(uNoise,q*1.1+.7); float a=A.g,b=B.g,c=C.g; vec4 pt=texture2D(uPat,q*.9),pn=texture2D(uPatN,q*.9);
-  float up=clamp(gn.y,0.,1.),pits=smoothstep(.35,.65,B.g); h=clamp((a*.5+b*.7+c*1.1-.75)*1.3+.2*pt.g*pits,0.,1.); alb*=.35+1.5*h*h;
-  float g=smoothstep(.44,.58,a*.6+c*.45)*(.3+.7*up); alb=mix(alb,vec3(.13,.19,.05)*(.25+1.5*h),g*.8);
-  float p=smoothstep(.55,.60,b*.7+c*.33); alb=mix(alb,mix(vec3(.50,.11,.22),vec3(.30,.11,.40),smoothstep(.4,.6,a))*(.3+.9*h+.25*pt.g),p*.9);
-  float o=smoothstep(.62,.655,c*.6+b*.45); alb=mix(alb,vec3(.80,.26,.06)*(.45+.45*h+.35*pt.g),o*.9);
-  float w=smoothstep(.63,.665,texture2D(uNoise,q*.71+.13).g*.8+a*.25); alb=mix(alb,vec3(.62,.52,.36)*(.4+.5*h+.3*pt.g),w*.6);
-  vec2 s=(C.ba-.5)*1.5+(B.ab-.5)*1.1+(pn.ba-.5)*.7*pits; vec3 t=s.x*vec3(1.,.63,0.)+s.y*vec3(0.,.49,1.); n=normalize(n+t-gn*dot(t,gn));
+vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.63,.49); vec4 A=texture2D(uNoise,q*.13),B=texture2D(uNoise,q.yx*.33+.31),C=texture2D(uNoise,q*1.1+.7),K=texture(uSurf,vec3(q*.62,12.)),D=texture2D(uNoise,q.yx*3.1+.17); float a=A.g,b=B.g,c=C.g*.8+K.g*.2; vec4 pt=texture2D(uPat,q*1.3),pn=(texture2D(uPatN,q*1.3)-.5)*2.;
+  float up=clamp(gn.y,0.,1.); h=clamp(K.g*.55+(a*.4+b*.6+C.g*.7-.62)*1.1+(D.g-.5)*.5,0.,1.); float pit=smoothstep(.40,.33,D.g*.55+b*.45); h*=1.-.75*pit; alb*=.22+1.7*h*h;
+  float g=smoothstep(.47,.55,a*.6+c*.45)*(.3+.7*up); alb=mix(alb,vec3(.10,.16,.03)*(.2+1.9*h),g*.8);
+  // colonies with a dark seam around them and little cups on top
+  float pv=b*.68+c*.34,p=smoothstep(.566,.580,pv); alb*=1.-.55*smoothstep(.535,.566,pv); alb=mix(alb,mix(vec3(.46,.07,.17),vec3(.24,.07,.36),smoothstep(.4,.6,a))*(.12+.9*pt.g+.5*h),p);
+  float ov=c*.66+b*.42,o=smoothstep(.640,.652,ov); alb*=1.-.55*smoothstep(.612,.640,ov); alb=mix(alb,vec3(.78,.20,.035)*(.2+1.1*pt.b),o);
+  float wv=texture2D(uNoise,q*.71+.13).g*.72+K.g*.1+a*.25,w=smoothstep(.655,.668,wv); alb=mix(alb,vec3(.50,.42,.27)*(.15+1.*pt.g),w*.8);
+  vec2 s=(C.ba-.5)*1.1+(B.ab-.5)*.9+(K.ba-.5)*2.1+(D.ba-.5)*1.1+pn.ba*.5*max(p,w); vec3 t=s.x*vec3(1.,.63,0.)+s.y*vec3(0.,.49,1.); n=normalize(n+t-gn*dot(t,gn));
   return alb; }`;
   const rock = makeMat('base', {
     uniforms: reefU, vhead: VHEAD, fhead: FHEAD + CRUST, wvert: INST + 'wp=org+(wp-org)*sz; c4.a=0.;',
@@ -163,13 +164,13 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.6
     frag: /* glsl */ `
   { vec2 u=vW.xz,dx=dFdx(u),dy=dFdy(u); float mac=texture2D(uNoise,u*.019).g,mid=texture2D(uNoise,u*.083+.2).g,fin=texture2D(uNoise,u*.9).g;
     // ripples in two directions, each ruling its own stretches of sand: no visible repeat
-    mat2 R=mat2(.79,.61,-.61,.79)*.83; vec4 s=surfTex(1.,u,dx,dy),s2=surfTex(1.,R*u,R*dx,R*dy); float w=smoothstep(.44,.56,mac+(mid-.5)*.3); s2.ba=(transpose(R)*(s2.ba-.5))+.5; s=mix(s,s2,w); vec2 g=(s.ba-.5)*1.5; float h=s.g;
+    mat2 R=mat2(.79,.61,-.61,.79)*.83; vec4 s=surfTex(1.,u,dx,dy),s2=surfTex(1.,R*u,R*dx,R*dy); float w=smoothstep(.44,.56,mac+(mid-.5)*.3); s2.ba=(transpose(R)*(s2.ba-.5))+.5; s=mix(s,s2,w); vec2 g=(s.ba-.5)*2.4; float h=s.g; vec4 gr=texture2D(uNoise,u*3.7+.4); g+=(gr.ba-.5)*.35; s.r=.5+(s.r-.5)*1.7+(gr.g-.5)*.10;
     vec3 sand=alb*s.r*2.1*(.84+.2*mac+.16*mid); float fleck=smoothstep(.70,.74,fin*.6+mid*.5); sand=mix(sand,vec3(.92,.84,.76),fleck*.45);
     // broken coral and small stones
     if(vAux.w>.02){ vec4 d=surfTex(5.,u*1.7,dx*1.7,dy*1.7); float k=smoothstep(.55,.8,vAux.w*.8+d.g*.5-.1); sand=mix(sand,mix(vec3(.62,.50,.44),vec3(.72,.44,.46),step(.5,mid))*d.r*2.1,k*.85); g=mix(g,(d.ba-.5)*2.,k); h=mix(h,d.g,k); }
     sand=mix(sand,vec3(.13,.21,.08)*(.35+fin*1.1+mid*.5),smoothstep(.05,.75,vAux.z+(fin-.5)*.4)*.85);
     alb=sand; ao=.74+.32*h; n=normalize(gn+vec3(g.x,0.,g.y)*.6);
-    float r=vAux.y; if(r>.02){ float e=smoothstep(.34,.52,r+(fin-.5)*.35+(mid-.5)*.45); if(e>0.){ float ch; vec3 rn=gn; vec3 rk=mix(crust(vec3(.27,.17,.235),gn,rn,ch),vec3(.20,.135,.17)*(.35+1.3*ch),.42); alb=mix(alb*mix(1.,.6,smoothstep(0.,.5,e)),rk,e); n=normalize(mix(n,rn,e)); ao=mix(ao,.5+.5*ch,e); } }
+    float r=vAux.y; if(r>.02){ float e=smoothstep(.34,.52,r+(fin-.5)*.35+(mid-.5)*.45); if(e>0.){ float ch; vec3 rn=gn; vec3 rk=crust(vec3(.25,.165,.215),gn,rn,ch); rk=mix(rk,vec3(.19,.13,.15)*(.3+1.5*ch),.34); alb=mix(alb*mix(1.,.6,smoothstep(0.,.5,e)),rk,e); n=normalize(mix(n,rn,e)); ao=mix(ao,.5+.5*ch,e); } }
     // melt into the coarse ground beyond
     alb=mix(alb,vC.rgb*(.84+.2*mac+.16*mid)*.95*mix(vec3(1.),vec3(.55,.5,.55),smoothstep(.4,.7,vAux.y)),vDz.x); n=normalize(mix(n,gn,vDz.x*.7)); em=alb*.02; }`,
   };
