@@ -5,7 +5,7 @@ import type { Yard } from './kit';
 import { hull } from './hull';
 import { decks, gear, spar } from './deck';
 import { movers } from './movers';
-import { flags, garland, jibs, rigging, sail } from './rig';
+import { flags, garland, jibs, lean, rigging, sail } from './rig';
 import { holdShell, holdThings } from './hold';
 import { ShipKind, SHIPS } from '../../world/shipspec';
 import type { Paint } from '../shipModel';
@@ -53,6 +53,6 @@ export const sailKey = (kind: ShipKind, p: Paint, rich: boolean, ghost: boolean)
 /** Sails of every mast, then the headsails, then the flags. */
 export function canvas(kind: ShipKind, p: Paint, rich: boolean, ghost: boolean): THREE.BufferGeometry[] {
   const s = SHIPS[kind], F = new Form(s), y = { F, s, rich, ghost } as Yard, c = slots(p, ghost), flag = ghost ? 0x3c4f4b : flagCol(p), out: THREE.BufferGeometry[] = [];
-  for (const m of s.masts) { const z = Math.min(s.zq + 0.6, m.z + 5), q = F.inner(z, F.rail(z)), to: V = [q.x, F.rail(z) + 0.05, z - (m.z - 0.32)]; out.push(sail(m, p, rich, to, ghost).paint(c)); }
+  for (const [i, m] of s.masts.entries()) { const z = Math.min(s.zq + 0.6, m.z + 5), q = F.inner(z, F.rail(z)), to: V = [q.x, F.rail(z) + 0.05, z - (m.z - 0.32)]; out.push(sail(m, p, rich, to, ghost, lean(s, i)).paint(c)); }
   out.push(jibs(y, p).paint(c), flags(s, rich, (m) => m.top + 1.15, flag, ghost ? 0x6c8a80 : 0xe8b04c).paint(c)); return out;
 }

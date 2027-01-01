@@ -30,8 +30,8 @@ float wh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return
 vec3 bend(vec3 n,float h){ vec3 a=dFdx(vW),b=dFdy(vW),r=cross(b,n),q=cross(n,a); float d=dot(a,r); return normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*q)); }
 /** Pitted iron with flaking rust. \`more\` pushes the rust on. */
 vec3 iron(vec2 q,float more,inout float H,inout float gl){
-  vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*3.3+.3); float r=a.g*.55+b.g*.45+more,k=smoothstep(.43,.49,r),o=smoothstep(.515,.6,r);
-  vec3 c=vec3(.048,.045,.047)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.25,.083,.02)*(.35+1.2*b.g),o*.85); c=mix(c,vec3(.42,.18,.055),o*smoothstep(.57,.66,b.g)*.45);
+  vec4 a=texture2D(uNoise,q*.77),b=texture2D(uNoise,q*3.3+.3); float r=a.g*.55+b.g*.45+more,k=smoothstep(.43,.49,r),o=smoothstep(.53,.61,r);
+  vec3 c=vec3(.048,.045,.047)*(.5+b.g); c=mix(c,vec3(.10,.032,.013)*(.5+1.1*b.g),k); c=mix(c,vec3(.19,.066,.019)*(.3+1.2*b.g),o*.8); c=mix(c,vec3(.31,.135,.05),o*smoothstep(.58,.67,b.g)*.5);
   c*=1.-.65*smoothstep(.03,0.,abs(r-.44)); H+=k*b.g*.003-.0022*smoothstep(.55,.9,b.r)*(1.-o); gl=mix(.4,.03,k); return c; }`;
 const WEAR = /* glsl */ `
   em*=1.; float slot=floor(vKin.x+.5),form=floor(vKin.z+.5),pid=floor(vKin.y+.5)/255.,px=length(fwidth(vO))+1e-4,near=smoothstep(.04,.009,px),H=0.; vec3 base=vC.rgb; float lum=dot(base,vec3(.3,.55,.15)),tx=dot(alb,vec3(1.))/max(dot(base,vec3(1.)),.003);
@@ -47,21 +47,21 @@ const WEAR = /* glsl */ `
     old*=(many?.5+.62*k3:.68+.3*k3)*(.55+.9*B.g)*mix(.8,1.1,A.g);
     DECK
     // checks and splits along the grain, open seams filled with tar
-    float split=smoothstep(.016,.003,abs(B.g-.47+(C.g-.5)*.05))*smoothstep(.5,.62,A.g+k3*.2)*near; old*=1.-.75*split; H-=split*.004;
-    float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.36,.285,.2)*(.6+.8*B.g),pale*.7);
+    float sg=B.g-.47+(C.g-.5)*.05,split=smoothstep(.009+fwidth(sg)*1.1,.002,abs(sg))*smoothstep(.52,.66,A.g+k3*.2)*near; old*=1.-.7*split; H-=split*.003;
+    float pale=smoothstep(.035,0.,ed+(C.g-.5)*.05)*(.25+.5*max(gn.y,0.)); old=mix(old,vec3(.33,.255,.175)*(.6+.8*B.g),pale*(coat?.4:.7));
     alb=old*tx; gloss*=.55;
     if(coat){ // ── thick old paint, an older colour under it, wood where it has gone
       float thick=A.g*.3+C.g*.36+B.g*.34,lose=smoothstep(.06,0.,ed+(C.g-.5)*.07)*.34+smoothstep(.045,0.,ds+(C.g-.5)*.04)*.07+smoothstep(.07,0.,db)*.1+max(gn.y,0.)*.05+odd*.4, T=(slot<1.5?.40:.405)+(uSeed.w-.5)*.04+lose;
-      float pa=smoothstep(T,T+.011+px,thick),un=smoothstep(T-.045,T-.034+px,thick); vec3 was=uSeed.y<.33?vec3(.27,.085,.05):uSeed.y<.66?vec3(.40,.34,.225):vec3(.055,.085,.09);
-      vec3 pc=mix(base*1.12,lum*vec3(1.1,1.05,.95)+.03,.1+.16*max(gn.y,0.)+.16*k3)*(.66+.6*B.g)*(.84+.3*A.g); pc*=1.-.5*split;
-      alb=mix(alb,was*(.5+.8*B.g),un*(1.-pa)); alb=mix(alb,pc*mix(1.,tx,.6),pa); H+=pa*.0016+un*.0008; alb*=1.-.35*smoothstep(.02,0.,abs(thick-T+.004))*near; gloss=max(gloss,.16*pa); }
+      float sf=.007+fwidth(thick)*.9,pa=smoothstep(T-sf,T+sf,thick),un=smoothstep(T-.045-sf,T-.045+sf,thick); vec3 was=uSeed.y<.33?vec3(.27,.085,.05):uSeed.y<.66?vec3(.40,.34,.225):vec3(.055,.085,.09);
+      if(slot<1.5) base*=vec3(.7,.76,.74); vec3 pc=mix(base*1.12,lum*vec3(1.1,1.05,.95)+.03,.1+.16*max(gn.y,0.)+.16*k3)*(.66+.6*B.g)*(.84+.3*A.g); pc*=1.-.5*split;
+      alb=mix(alb,was*(.5+.8*B.g),un*(1.-pa)); alb=mix(alb,pc*mix(1.,tx,.6),pa); H+=pa*.0012+un*.0005; alb*=1.-.35*smoothstep(.02,0.,abs(thick-T+.004))*near; gloss=max(gloss,.16*pa); }
     if(many){ float sm=smoothstep(.013+px*.6,.003,ds+(C.g-.5)*.012)*smoothstep(.09,.02,px); alb=mix(alb,vec3(.008,.007,.006),sm*.9); H-=sm*.005; float bt=smoothstep(.011+px*.5,.003,db)*near; alb*=1.-.85*bt; H-=bt*.004;
       // rows of square nail heads, black rings round them
       vec2 nd=vec2(abs(fract(vT.x/.62)-.5)*.62,abs(abs(f-.5)-.27)*.27); float q=max(nd.x,nd.y),nl=smoothstep(.016,.011,q)*near; alb*=1.-.55*smoothstep(.045,.01,length(nd))*near; alb=mix(alb,mix(vec3(.05,.03,.022),vec3(.22,.075,.022),C.g),nl); H+=nl*.005; }
     alb*=1.-.45*wall*smoothstep(.52,.66,texture2D(uNoise,vec2((vO.z+vO.x)*.81,vO.y*.13)+uSeed.yw).g); }
   else if(ly>12.5&&ly<13.5){ // ── metal
     vec2 q=vec2(vO.x+vO.z*.83,vO.y+vO.z*.31+vO.x*.17)+pid*3.; float gl; if(slot>4.5||base.r-base.b>.12){ // brass and old gilding: brown, green in the hollows, bright only on the ridges
-      C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.5+C.g*.5; float k=smoothstep(slot>4.5?.5:.44,.6,w+.1*ridge+gn.y*.05); vec3 c=mix(vec3(.062,.036,.019),base*vec3(.6,.52,.4),k); float gr=smoothstep(.53,.62,(1.-a)*.55+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
+      C=texture2D(uNoise,q*2.3); float a=texture2D(uNoise,q*.6).g,w=a*.5+C.g*.5; float k=smoothstep(slot>4.5?.53:.44,.6,w+.1*ridge+gn.y*.05); vec3 c=mix(vec3(.062,.036,.019),base*(slot>4.5?vec3(.46,.4,.3):vec3(.56,.48,.38)),k); float gr=smoothstep(.53,.62,(1.-a)*.55+C.g*.5-.09*gn.y-.1*ridge); c=mix(c,vec3(.06,.135,.095)*(.5+C.g),gr*.62); H-=.002*smoothstep(.5,.3,w);
       alb=c*(.6+.8*C.g)*tx; gloss=.5*(1.-gr)*smoothstep(.4,.56,w); vec3 mr=reflect(normalize(vW-uCam),n); alb*=mix(.6,1.1,smoothstep(-.35,.3,mr.y))+1.1*exp(-pow((mr.y-.38)*5.,2.))*gloss; n=normalize(mix(n,gn,.6)); }
     else { alb=iron(q,.02-.05*ridge+(pid-.5)*.1,H,gl)*mix(1.,tx,.5); gloss=gl; n=normalize(mix(n,gn,.5));
       if(form>.5&&min(vRim.z,vRim.w)>.1&&vRim.z+vRim.w<2.4){ // rivets round the edge of a plate
@@ -85,9 +85,9 @@ const HULL = /* glsl */ `
     // every nail row weeps, some more than others; then the long streaks of the sheer
     float nc=al/.62,ni=floor(nc); weep=max(weep,smoothstep(.034,.006,abs(nc-ni-.5+(texture2D(uNoise,vec2(ni*.37,Y*.3)).g-.5)*.07)*.62)*smoothstep(.46,.58,run+.04)*step(.3,wh(ni+hand*17.+uSeed.z*50.))*.9);
     weep*=smoothstep(.34,.56,run2)*1.15; weep=clamp(weep*smoothstep(-.2,.35,Y),0.,1.); alb=mix(alb,alb*vec3(.8,.4,.2)+vec3(.075,.021,.004)*(.4+1.2*fine),weep*.88); gloss*=1.-.6*weep;
-    alb*=1.-.38*smoothstep(.54,.64,run2)*smoothstep(.45,.6,broad+.06); alb=mix(alb,vec3(.42,.39,.33),smoothstep(.6,.7,run2)*smoothstep(.55,.66,fine)*smoothstep(1.5,.9,Y)*.45);
+    alb*=1.-.38*smoothstep(.54,.64,run2)*smoothstep(.45,.6,broad+.06); alb=mix(alb,vec3(.42,.39,.33),smoothstep(.6,.7,run2)*smoothstep(.57,.66,fine)*smoothstep(1.5,.9,Y)*.35);
     // the water's edge: salt bloom, a dark wet band, green weed, barnacles in crusts
-    float e=Y+(broad-.5)*.7+(run-.5)*.5; alb=mix(alb,vec3(.44,.42,.37),smoothstep(.86,.7,e)*smoothstep(.52,.66,e)*smoothstep(.5,.62,fine)*.5); float wb=smoothstep(.62,.5,e+(fine-.5)*.2); alb*=1.-.62*wb; gloss=max(gloss,wb*.34);
+    float e=Y+(broad-.5)*.7+(run-.5)*.5; alb=mix(alb,vec3(.44,.42,.37),smoothstep(.86,.7,e)*smoothstep(.52,.66,e)*smoothstep(.54,.64,fine)*.38); float wb=smoothstep(.62,.5,e+(fine-.5)*.2); alb*=1.-.62*wb; gloss=max(gloss,wb*.34);
     float weed=smoothstep(.34,-.02,e+(fine-.5)*.35); alb=mix(alb,mix(vec3(.018,.036,.012),vec3(.085,.12,.028),fine)*(.5+1.2*run2),weed*.86); H+=weed*fine*.01;
     vec4 c5=texture2D(uNoise,w*.83+.2),c6=texture2D(uNoise,w*1.9); float crust=smoothstep(.47,.57,texture2D(uNoise,w*.27+uSeed.wx).g*.7+c5.g*.3+smoothstep(.3,-.9,Y)*.1)*smoothstep(.36,.1,e),b1=smoothstep(.55,.1,c5.r)*crust,b2=smoothstep(.55,.1,c6.r)*smoothstep(.3,.7,crust)*(1.-b1);
     float bb=max(b1,b2); alb=mix(alb,mix(vec3(.3,.28,.22),vec3(.62,.58,.48),fine)*(.45+.75*bb),bb*.92); alb*=1.-.5*crust*(1.-bb); H+=(b1*.02+b2*.01)*(.5+.5*near); gloss*=1.-bb;
@@ -166,7 +166,7 @@ export const flagMat = (u: Record<string, { value: unknown }>, ghost: boolean) =
     float o=A*(sin(a1)*.62+sin(a2)*.26+sin(a3)*.5); float dn_=A*(cos(a1)*w1*.62+cos(a2)*w1*1.9*.26+cos(a3)*w1*.55*.5);
     float lift=sin(a3+.9)*A*.35; float drop=s*fr*(1.-str)*(.55+wg*.3); float back=1.-.28*(1.-str)*fr;
     p=pole+vec3(dir.x*s*back+nrm.x*o,h+lift-drop,dir.y*s*back+nrm.y*o); n=normalize(vec3(nrm.x-dir.x*dn_,.25*cos(a2)*gr,nrm.y-dir.y*dn_)); vFl=vec4(fr,h,wg,s); }`,
-  fhead: 'varying vec4 vFl; uniform sampler2D uEmb;', frag: 'em=vec3(0.); if(vFl.z>.9){ float e=texture2D(uEmb,clamp(vec2(vFl.w-1.12,vFl.y)/1.05+.5,0.,1.)).r; alb=mix(alb,vec3(.9,.82,.64),e*.95); alb*=1.-.35*(1.-smoothstep(.0,.03,abs(abs(vFl.y)-.6))); }', cut: ghost ? '{ float h=texture2D(uNoise,vFl.xy*vec2(.5,.33)+.2).g; if(h<.3+.28*vFl.x*vFl.x) discard; }' : '',
+  fhead: 'varying vec4 vFl; uniform sampler2D uEmb; uniform vec4 uSeed;', frag: 'em=vec3(0.); { float a=texture2D(uNoise,vFl.wy*.37+uSeed.xy).g,l=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,l*vec3(1.15,1.,.8),.22)*(.5+.75*a)*(1.-.3*vFl.x); alb*=1.-.25*smoothstep(.03,.0,abs(fract(vFl.w*1.6)-.5)*.6); } if(vFl.z>.9){ float e=texture2D(uEmb,clamp(vec2(vFl.w-1.12,vFl.y)/1.05+.5,0.,1.)).r; alb=mix(alb,vec3(.66,.57,.42),e*(.45+.55*smoothstep(.38,.48,texture2D(uNoise,vFl.wy*.9).g))); alb*=1.-.35*(1.-smoothstep(.0,.03,abs(abs(vFl.y)-.6))); }', cut: `{ float h=texture2D(uNoise,vec2(vFl.w*.31,vFl.y*.9)+uSeed.zw).g,q=texture2D(uNoise,vec2(vFl.w*.12,vFl.y*1.7+uSeed.x*9.)).g; if(h<${ghost ? '.34+.24' : '.27+.15'}*vFl.x*vFl.x||vFl.x>.99-.55*max(q-.4,0.)) discard; }`,
 });
 
 /** Water that has come into the hold. */

@@ -3,7 +3,7 @@ import { MAP_HALF, heightMap, MAP_N } from '../world/world';
 import { giants, NG, NW, OPEN_N, openMap, sea, SEA_GLSL, sets, waves } from '../world/waves';
 import { SURF_GLSL } from './surf';
 import { TIDE_GLSL } from './shore';
-import { SAIL_ALB, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
+import { SAIL_ALB, SAIL_CUT, SAIL_EMB, SAIL_FHEAD, SAIL_FRAG, SAIL_VERT, SAIL_VHEAD } from './ship/sailGlsl';
 
 /** Uniforms shared by every material; updated once per frame. */
 /** Stands in for the ground cover picture until that has been painted. */
@@ -255,6 +255,7 @@ ${kind === 'sail' ? SAIL_FHEAD : ''}
 ${kind === 'terrain' ? 'varying vec4 vSpl,vLow,vRock; uniform sampler2D uTurf;' : ''}
 ${o.fhead ?? ''}
 void main(){
+  ${kind === 'sail' ? SAIL_CUT : ''}
   ${o.cut ?? ''}
   #ifdef SHADOW
   gl_FragColor=vec4(1.); return;
