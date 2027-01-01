@@ -129,7 +129,12 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=wallUV(vW,true); v
   vec2 s=(C.ba-.5)*1.1+(B.ab-.5)*.9+(K.ba-.5)*2.1+(D.ba-.5)*1.1+pn.ba*.5*max(p,w); vec3 t=s.x*vec3(1.,.5,0.)+s.y*vec3(0.,.5,1.); n=normalize(n+t-gn*dot(t,gn));
   return alb; }`;
   const rock = makeMat('base', {
-    uniforms: reefU, vhead: VHEAD, fhead: FHEAD + CRUST, wvert: INST + 'wp=org+(wp-org)*sz; c4.a=0.;',
+    uniforms: reefU, vhead: VHEAD, fhead: FHEAD + CRUST, wvert: INST + /* glsl */ `wp=org+(wp-org)*sz; c4.a=0.;
+  #ifndef HI
+  // without the crust: patches of weed and pink in the vertex colours
+  { float v=sin(wp.x*1.7+sin(wp.y*2.1)*1.3)*sin(wp.z*1.9+sin(wp.y*1.6+1.)); c4.rgb*=v>0.?mix(vec3(1.05,1.,.95),vec3(1.35,.78,1.15),min(v*1.6,1.)):mix(vec3(1.05,1.,.95),vec3(.86,1.14,.72),min(-v*1.6,1.)); }
+  #endif
+`,
     frag: 'ao*=clamp(vAux.z*1.15,0.,1.); { float h; alb=crust(alb,gn,n,h); ao*=.6+.5*h; } em=alb*(.03+.05*uNight);',
   });
   // wrecks and ruins: wood, stone and metal with what has grown over them. aux.z = how much may grow there
