@@ -2,6 +2,7 @@ import { Rng, fbm, noise2, ridge } from '../core/rng';
 import { clamp, hyp, lerp, smooth, TAU, sat } from '../core/math';
 import { DIVES, IslandDef, ISLANDS } from './layout';
 import { setDepthFn, setOpen } from './waves';
+import { Isle, ISLES, loadIsles, Noise, Secret, Sight, Site, Spot, Tools, Woods, Zone } from './isle';
 
 export const CELL = 2;
 export const SEA_FLOOR = -27;
@@ -36,7 +37,7 @@ const PAL: Record<string, Palette> = {
 
 const TREES = new Set<PropType>(['tree', 'treeB', 'bloom', 'pine', 'cypress', 'palm', 'palmB']);
 /** What grows on each kind of island: palms, trees and giant trees per hectare-and-a-bit, which trees, how lush and how tropical; above `high` metres only pines. */
-const WOODS: Record<Exclude<IslandDef['type'], 'bar'>, { palms: number; trees: number; giants: number; kinds: [PropType, number][]; lush: number; tropic: number; high: number }> = {
+const WOODS: Record<Exclude<IslandDef['type'], 'bar'>, Woods> = {
   jungle: { palms: 48, trees: 165, giants: 9, kinds: [['tree', 6], ['palm', 1], ['palmB', 1]], lush: 1.7, tropic: 1, high: 99 },
   bloom: { palms: 24, trees: 140, giants: 0, kinds: [['bloom', 9], ['cypress', 1], ['tree', 0.8]], lush: 1.25, tropic: 0.25, high: 99 },
   atoll: { palms: 95, trees: 46, giants: 0, kinds: [['palm', 2], ['palmB', 2], ['tree', 1]], lush: 0.95, tropic: 0.8, high: 99 },
@@ -57,7 +58,10 @@ export class Island {
   readonly def: IslandDef; readonly half: number; readonly n: number; readonly h: Float32Array; readonly pal: Palette;
   readonly id: number;
   solids: Solid[] = []; props: Prop[] = []; landmarks: Landmark[] = []; npcs: Npc[] = []; buildings: Building[] = [];
-  lanterns: { x: number; y: number; z: number }[] = [];
+  /** Lamps. `c` colour, `r` reach in metres, `size` of the glow, `day` how bright in daylight. */
+  lanterns: { x: number; y: number; z: number; c?: [number, number, number]; r?: number; size?: number; day?: number }[] = [];
+  /** What makes this island its own, see isle.ts. */
+  readonly isle: Isle; sites: Site[] = []; sights: Sight[] = []; spots: Spot[] = []; zones: Zone[] = []; secrets: Secret[] = []; noises: Noise[] = []; private ways: [number, number][][] = [];
   /** Good places to bury things, stash barrels and stand enemies. */
   digs: { x: number; z: number }[] = []; spawns: { x: number; z: number }[] = []; stashes: { x: number; y: number; z: number; yaw: number }[] = [];
   dock = { x: 0, z: 0, dx: 1, dz: 0, yaw: 0, y: 1.35, len: 30 };
@@ -72,7 +76,7 @@ export class Island {
     this.half = Math.ceil((def.r * 1.5 + 30) / (CELL * 24)) * CELL * 24;
     this.n = (this.half * 2) / CELL + 1;
     this.h = new Float32Array(this.n * this.n);
-    this.pal = def.type === 'bloom' ? (def.seed % 2 ? PAL.bloomB : PAL.bloomA) : PAL[def.type];
+    this.isle = ISLES[def.name] ?? { line: '' }; this.pal = { ...(def.type === 'bloom' ? (def.seed % 2 ? PAL.bloomB : PAL.bloomA) : PAL[def.type]), ...this.isle.pal };
     this.plan();
     for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) {
       const v = this.shape(i * CELL - this.half, j * CELL - this.half);
@@ -150,7 +154,7 @@ export class Island {
     // ledges: hillsides step up in beds of rock here and there, with plain slopes between them to walk up
     const ledge = { jungle: 0.75, mesa: 0.3, bloom: 0.6, haven: 0.6, volcano: 0.35, atoll: 0, bar: 0, spires: 0, fort: 0 }[def.type];
     if (ledge && h > 3.5) { const st = 5.5, q = (h + (noise2((this.x + x) * 0.05, (this.z + z) * 0.05, s + 33) - 0.5) * 4) / st, f = q - Math.floor(q); h += (smooth(0.3, 0.8, f) - f) * st * ledge * smooth(0.4, 0.62, noise2((this.x + x) * 0.027, (this.z + z) * 0.027, s + 21)) * smooth(3.5, 7, h); }
-    h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h);
+    h += (N(0.13, 2, 12) - 0.5) * 0.7 * smooth(-3, 2, h); if (this.isle.shape) h = this.isle.shape(x, z, h, this);
     const k = smooth(this.half - 2, this.half - 26, d0);
     return lerp(bed, Math.max(h, bed), k);
   }
@@ -182,9 +186,10 @@ export class Island {
     for (const b of this.buildings) busy.push({ x: b.x, z: b.z, r: b.kind === 'fort' ? 30 : b.kind === 'dock' ? 10 : 7.5 * b.s });
     if (type === 'haven') busy.push({ x: this.plaza.x, z: this.plaza.z, r: 13 });
     const free = (x: number, z: number, m: number) => busy.every((b) => d2s(b.x - x, b.z - z) > (b.r + m) * (b.r + m));
+    if (this.isle.build) this.isle.build(this, this.tools(rng, busy, free));
     // landmarks used by riddles
     if (type !== 'haven' && type !== 'bar' && type !== 'fort') {
-      const kinds = [...LM]; const want = 4;
+      const kinds = [...LM]; const want = 4 - this.landmarks.length;
       for (let t = 0, got = 0; t < 900 && got < want; t++) {
         const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * r * 0.85, x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, y = this.height(x, z);
         if (y < 1.5 || y > 20 || this.slope(x, z) > 0.35 || !free(x, z, 16)) continue;
@@ -205,7 +210,7 @@ export class Island {
     const area = (r * r) / (100 * 100), room = new Map<number, { x: number; z: number; r: number }[]>(), cell = (v: number) => Math.floor(v / 10);
     const claim = (x: number, z: number, q: number) => { const k = cell(x) * 4096 + cell(z), l = room.get(k); if (l) l.push({ x, z, r: q }); else room.set(k, [{ x, z, r: q }]); };
     const open = (x: number, z: number, m: number) => { if (!free(x, z, m)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = room.get((cell(x) + a) * 4096 + cell(z) + b); if (l) for (const o of l) if (d2s(o.x - x, o.z - z) < (o.r + m) * (o.r + m)) return false; } return true; };
-    if (type !== 'haven' && type !== 'bar' && type !== 'fort') this.trails(); if (type !== 'haven') for (const p of this.path) claim(p.x, p.z, 0.9);
+    if (type !== 'haven' && type !== 'bar' && type !== 'fort') this.trails(); for (const w of this.ways) this.pave(w.map(([x, z]) => ({ x: this.x + x, z: this.z + z })), 0.35); if (type !== 'haven') for (const p of this.path) claim(p.x, p.z, 0.9);
     const woods: Prop[] = [], U = (x: number, z: number) => noise2(x * 0.045, z * 0.045, this.def.seed);
     /** Sizes of trunks and stones that block the way, in step with the models in render/flora.ts. */
     const block = (p: Prop) => {
@@ -232,7 +237,7 @@ export class Island {
       scatter(3, 2, (y) => y > 1.1 && [some(['palm', 1], ['palmB', 1]), R(0.8, 1.15)]); scatter(4, 0.9, (y) => y > 1.7 && [some(['bush', 1], ['bushF', 1]), R(0.6, 0.95)]); scatter(1, 1.5, (y) => y > 0.5 && y < 1.5 && ['drift', R(0.9, 1.3)], { lie: true }); scatter(1, 2, (y) => y > -1.5 && y < 0.6 && ['rockM', R(0.7, 1)]);
       scatter(5, 0.6, (y) => y > -1.5 && y < 1.1 && ['rockS', R(0.7, 1.5)]); scatter(12, 0.3, (y) => y > 0.35 && y < 1.5 && [some(['shells', 2], ['pebble', 1]), R(0.8, 1.25)], { lie: true });
     } else {
-      const L = WOODS[type], lush = L.lush;
+      const L = { ...WOODS[type], ...this.isle.woods }, lush = L.lush;
       // palms lean over the beach, denser behind it
       scatter(L.palms * area, 2, (y, sl, n) => y > 1.5 && y < 5 && sl < 0.5 && (y > 2 || n > 0.55) && [some(['palm', 1], ['palmB', 1]), R(0.82, 1.28)]);
       if (L.giants) scatter(L.giants * area, 5, (y, sl, n) => y > 5 && y < 26 && sl < 0.5 && n > 0.42 && ['treeB', R(0.82, 1.15)], { tries: 60 });
@@ -263,12 +268,28 @@ export class Island {
     }
   }
 
+  private tools(rng: Rng, busy: { x: number; z: number; r: number }[], free: (x: number, z: number, m: number) => boolean): Tools {
+    const keep = (x: number, z: number, r: number) => { busy.push({ x, z, r }); }, T: Tools = {
+      rng, free, keep,
+      find: (o) => { const [lo, hi] = o.y ?? [1.5, 20], r = o.r ?? 3; for (let t = 0; t < (o.tries ?? 400); t++) { const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * (o.near ? o.near[2] : this.r * 1.1), x = (o.near ? o.near[0] : this.x) + Math.cos(a) * d, z = (o.near ? o.near[1] : this.z) + Math.sin(a) * d, y = this.height(x, z); if (y >= lo && y <= hi && this.slope(x, z) <= (o.slope ?? 0.4) && free(x, z, r)) return { x, y, z }; } return null; },
+      site: (k, x, z, o = {}) => { const s: Site = { k, x, z, y: o.y ?? this.height(x, z), yaw: o.yaw ?? 0, s: o.s ?? 1, n: o.n ?? 0 }; this.sites.push(s); if (o.room) keep(x, z, o.room); return s; },
+      solid: (...s) => { this.solids.push(...s); }, trail: (...p) => { this.ways.push(p); }, prop: (t, x, z, s) => this.addProp(t, x, z, s, rng),
+      sight: (id, name, text, x, z, r = 9, y = this.height(x, z)) => { this.sights.push({ id, name, text, x, y, z, r }); },
+      spot: (s) => { this.spots.push({ ...s, y: s.y ?? this.height(s.x, s.z), n: s.n ?? 0 }); }, zone: (q) => { this.zones.push(q); },
+      secret: (loot, x, z, y = this.height(x, z)) => this.secrets.push({ x, y, z, loot }) - 1,
+      riddle: (label, x, z, r = 7) => { this.landmarks.push({ kind: 'own', label, x, z, y: this.height(x, z), yaw: 0 }); keep(x, z, r); },
+      noise: (k, x, y, z, r, v = 1) => { this.noises.push({ k, x, y, z, r, v }); },
+      lamp: (x, y, z, o = {}) => { this.lanterns.push({ x, y, z, ...o }); },
+    }; return T;
+  }
   /** Worn trails from the beach past the landmarks; they only colour the ground and keep plants away. */
   private trails() {
     const L = [...this.landmarks].sort((a, b) => Math.atan2(a.z - this.z, a.x - this.x) - Math.atan2(b.z - this.z, b.x - this.x)); if (!L.length) return;
     const f = L[0], a = Math.atan2(f.z - this.z, f.x - this.x); let d = hyp(f.x - this.x, f.z - this.z); while (d < this.r * 1.3 && this.height(this.x + Math.cos(a) * d, this.z + Math.sin(a) * d) > 1.3) d += 2;
-    const way = [{ x: this.x + Math.cos(a) * d, z: this.z + Math.sin(a) * d }, ...L];
-    for (let i = 1; i < way.length; i++) { const p = way[i - 1], q = way[i], len = hyp(q.x - p.x, q.z - p.z), n = Math.max(2, Math.ceil(len / 1.7)), nx = -(q.z - p.z) / (len || 1), nz = (q.x - p.x) / (len || 1); for (let k = 0; k <= n; k++) { const t = k / n, o = (noise2(t * len * 0.035, i * 7.3, this.def.seed + 50) - 0.5) * Math.min(34, len * 0.5) * Math.sin(t * Math.PI), x = lerp(p.x, q.x, t) + nx * o, z = lerp(p.z, q.z, t) + nz * o; if (this.height(x, z) > 1 && this.slope(x, z) < 0.8) this.path.push({ x, z }); } }
+    this.pave([{ x: this.x + Math.cos(a) * d, z: this.z + Math.sin(a) * d }, ...L]);
+  }
+  private pave(way: { x: number; z: number }[], bend = 1) {
+    for (let i = 1; i < way.length; i++) { const p = way[i - 1], q = way[i], len = hyp(q.x - p.x, q.z - p.z), n = Math.max(2, Math.ceil(len / 1.7)), nx = -(q.z - p.z) / (len || 1), nz = (q.x - p.x) / (len || 1); for (let k = 0; k <= n; k++) { const t = k / n, o = (noise2(t * len * 0.035, i * 7.3, this.def.seed + 50) - 0.5) * Math.min(34, len * 0.5) * bend * Math.sin(t * Math.PI), x = lerp(p.x, q.x, t) + nx * o, z = lerp(p.z, q.z, t) + nz * o; if (this.height(x, z) > 1 && this.slope(x, z) < 0.8) this.path.push({ x, z }); } }
   }
 
   private put(kind: Building['kind'], x: number, z: number, yaw: number, s = 1, v = 0, y = this.height(x, z)) { const b: Building = { kind, x, y, z, yaw, s, v }; this.buildings.push(b); return b; }
@@ -351,7 +372,7 @@ export const heightMap = new Uint8Array(MAP_N * MAP_N);
 const enc = (h: number) => clamp(Math.round(((h + 24) / 32) * 255), 0, 255);
 
 export function buildWorld(progress?: (p: number) => void) {
-  if (islands.length) return;
+  if (islands.length) return; loadIsles();
   ISLANDS.forEach((d, i) => { islands.push(new Island(d, i)); progress?.((i + 1) / ISLANDS.length); });
   const px = (MAP_HALF * 2) / MAP_N;
   const fill = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number) => number) => {

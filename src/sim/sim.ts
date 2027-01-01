@@ -75,6 +75,8 @@ export class Sim {
       case 'look': if (s) { s.look = [n(1), n(2), n(3), n(4)]; this.lastLook = s.look; } break;
       case 'emote': this.ev('emote', pid, a[1]); break;
       case 'say': this.ev('say', pid, n(1)); break;
+      case 'deed': if (islands[n(1)]?.spots[n(2)]) this.ev('deed', pid, n(1), n(2)); break;
+      case 'secret': { const i = islands[n(1)], q = i?.secrets[n(2)], k = `s${n(1)}:${n(2)}`; if (!q) break; if ((this.stashT.get(k) ?? 0) > this.env.t) { this.ev('toast', pid, 'It lies open and empty. Give the tide time to fill it.'); break; } this.stashT.set(k, this.env.t + 1800); this.spawnItem(q.loot, q.x, q.y, q.z, 0); this.ev('secret', pid, n(1), n(2)); break; }
       case 'flare': this.ev('flare', n(1), n(2), n(3)); break;
       case 'dev': this.dev(a); break;
     }

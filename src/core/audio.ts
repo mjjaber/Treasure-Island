@@ -1,3 +1,4 @@
+import type { Noise } from '../world/isle';
 import { clamp } from './math';
 import { makeReverb, Mood, Music } from './music';
 /** Everything you hear is synthesised here; there are no audio files. All tunes are original to this game. */
@@ -10,6 +11,13 @@ export const TUNES: { name: string; bpm: number; mel: N[]; bass: number[] }[] = 
   { name: "The Cook's Wet Boots", bpm: 126, mel: [[4, 1], [4, 1], [2, 1], [4, 1], [5, 1], [6, 1], [7, 2], [4, 1], [4, 3], [5, 1], [4, 1], [3, 1], [5, 1], [4, 1], [3, 1], [2, 2], [0, 1], [0, 3], [4, 1], [4, 1], [2, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [7, 1], [6, 2], [4, 1], [3, 1], [4, 1], [5, 1], [4, 1], [2, 1], [1, 1], [0, 3], [0, 3]], bass: [0, 0, 3, 0, 0, 6, 3, 0] },
   { name: 'Tallow and Tar', bpm: 108, mel: [[0, 3], [4, 2], [3, 1], [4, 3], [2, 3], [1, 2], [2, 1], [3, 2], [1, 1], [0, 3], [-3, 3], [0, 3], [4, 2], [5, 1], [6, 3], [7, 2], [6, 1], [4, 2], [3, 1], [2, 1], [1, 1], [-1, 1], [0, 6]], bass: [0, 0, 6, 0, 0, 3, 6, 0] },
 ];
+/** A hand-made sound. Times are seconds from now, `v` loudness (0.02 quiet to 0.5 loud), `d` how long it fades, `a` how long it swells. `note` is a midi number. `r` is a random number for this playing. */
+export interface Voice { t: number; g: number; k: number; r: number; tone(at: number, type: OscillatorType, f0: number, f1: number, v: number, d: number, a?: number): void; air(at: number, v: number, d: number, f0: number, f1: number, type?: BiquadFilterType, q?: number, a?: number): void; bell(at: number, note: number, v: number): void; }
+const VOICES: Record<string, (v: Voice) => void> = {};
+/** Add sounds by name, for `sound.play` and for the calls of an island. */
+export const voices = (o: Record<string, (v: Voice) => void>) => { Object.assign(VOICES, o); };
+/** filter, frequency, sharpness, loudness */
+const BEDS: Record<Noise['k'], [BiquadFilterType, number, number, number]> = { fall: ['lowpass', 1500, 0.3, 0.3], lava: ['lowpass', 95, 1.2, 0.9], wind: ['bandpass', 620, 9, 0.5], hiss: ['highpass', 3600, 0.4, 0.1], hum: ['bandpass', 196, 34, 2.4], fire: ['bandpass', 1900, 0.8, 0.16] };
 export class Sound {
   ctx: AudioContext | null = null; private out!: GainNode; private lp!: BiquadFilterNode; private mus!: GainNode; private sfxG!: GainNode; private noiseB!: AudioBuffer; private seaG!: GainNode; private windG!: GainNode; private rainG!: GainNode; private deepG!: GainNode; private creakT = 3; private gullT = 4; vol = 0.8; musVol = 0.6; private lis = { x: 0, y: 0, z: 0, yaw: 0 }; mood: 'title' | 'calm' | 'fight' | 'deep' = 'title'; private music: Music | null = null; private rev!: ConvolverNode; private revG!: GainNode; private echo!: GainNode; private surf: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode | null; t: number }[] = []; private cricG!: GainNode; private lifeT = 2; private lapT = 1; private whaleT = 25;
   start() {
@@ -32,7 +40,10 @@ export class Sound {
   private tone(node: AudioNode, t: number, type: OscillatorType, f0: number, f1: number, peak: number, dec: number, a = 0.004) { const o = this.ctx!.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + a + dec); o.connect(this.env(node, t, a, peak, dec)); o.start(t); o.stop(t + a + dec + 0.05); }
   play(n: string, x?: number, y?: number, z?: number, k = 1) {
     if (!this.ctx || this.ctx.state !== 'running') return; const big = n === 'cannon' || n === 'boom' || n === 'roar' || n === 'thunder' || n === 'crash'; const p = this.at(x, y, z, big ? 190 : n.startsWith('bell') ? 90 : 42); if (!p) return; const t = this.ctx.currentTime + p.lag, g = p.g * k, o = p.node; const r = Math.random();
+    const own = VOICES[n]; if (own) { own({ t, g, k, r, tone: (at, type, f0, f1, v, d, a) => this.tone(o, t + at, type, f0, f1, v * g, d, a), air: (at, v, d, f0, f1, type = 'bandpass', q = 1, a = 0.01) => this.nz(o, t + at, v * g, d, f0, f1, type, q, a), bell: (at, note, v) => { for (const [m, a, d] of [[1, 1, 0.9], [2, 0.35, 0.5], [3.01, 0.14, 0.25]]) { this.tone(o, t + at, 'sine', hzOf(note) * m, hzOf(note) * m, v * a * g, d); this.tone(this.echo, t + at, 'sine', hzOf(note) * m, hzOf(note) * m, v * a * g * 0.5, d); } } }); return; }
     switch (n) {
+      case 'found': [0, 7, 12].forEach((d, i) => this.bellish(hzOf(69 + d), t + i * 0.12, 0.17 * k)); break; case 'ashore': [0, 5, 7].forEach((d, i) => this.bellish(hzOf(57 + d), t + i * 0.3, 0.13 * k)); break;
+      case 'boing': this.tone(o, t, 'sine', 130, 330, 0.3 * g, 0.22, 0.01); this.tone(o, t + 0.02, 'triangle', 190, 420, 0.08 * g, 0.2, 0.01); this.nz(o, t, 0.12 * g, 0.12, 700, 1600, 'bandpass', 1, 0.01); break;
       case 'cannon': this.nz(o, t, 0.9 * g, 0.55, 2200, 120); this.tone(o, t, 'sine', 130, 36, 0.95 * g, 0.42); this.nz(o, t + 0.05, 0.25 * g, 1.1, 500, 90); break;
       case 'boom': this.nz(o, t, 1 * g, 1.1, 1600, 60); this.tone(o, t, 'sine', 92, 26, 1 * g, 0.9); break;
       case 'splash': this.nz(o, t, 0.4 * g, 0.5 + 0.2 * k, 2600, 500, 'bandpass', 0.5, 0.02); this.nz(o, t + 0.1, 0.2 * g, 0.6, 1200, 300); break;
@@ -66,16 +77,26 @@ export class Sound {
   private bellish(f: number, t: number, v: number) { for (const [m, a, d] of [[1, 1, 0.9], [2, 0.35, 0.5], [3.01, 0.14, 0.25]]) { this.tone(this.sfxG, t, 'sine', f * m, f * m, v * a, d); this.tone(this.echo, t, 'sine', f * m, f * m, v * a * 0.5, d); } }
   private tick = 0;
   /** shore: 0..1 how close the beach is. night: 0..1. land: kind of island underfoot, '' at sea. */
-  update(dt: number, o: { under: boolean; speed: number; wind: number; storm: number; aboard: boolean; shore: number; night?: number; land?: string; depth?: number }) {
+  update(dt: number, o: { under: boolean; speed: number; wind: number; storm: number; aboard: boolean; shore: number; night?: number; land?: string; depth?: number; calls?: [string, number][] }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, night = o.night ?? 0, land = o.land ?? '', set = (g: GainNode, v: number, k = 0.4) => g.gain.setTargetAtTime(v, t, k);
     set(this.seaG, o.under ? 0.02 : 0.05 + Math.min(0.13, o.speed * 0.011) + o.storm * 0.07); set(this.windG, o.under ? 0 : (0.01 + o.wind * 0.014) * (0.75 + 0.25 * Math.sin(t * 0.31) + 0.2 * Math.sin(t * 0.83)) + o.storm * 0.11 + o.speed * 0.002, 0.8); set(this.rainG, o.under ? 0 : o.storm * 0.075); set(this.deepG, o.under ? 0.22 : 0); this.lp.frequency.setTargetAtTime(o.under ? 620 : 18000, t, 0.1);
     for (const s of this.surf) { s.t -= dt; if (s.t < 0) { const d = 6.5 + Math.random() * 3.5; s.t = d; const v = o.under ? 0 : (0.02 + o.shore * 0.15) * (0.75 + Math.random() * 0.5); s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(v, t, d * 0.13); s.g.gain.setTargetAtTime(v * 0.12, t + d * 0.42, d * 0.17); s.f.frequency.cancelScheduledValues(t); s.f.frequency.setTargetAtTime(1500, t, d * 0.14); s.f.frequency.setTargetAtTime(2600, t + d * 0.38, d * 0.08); s.f.frequency.setTargetAtTime(420, t + d * 0.55, d * 0.16); } }
     set(this.cricG, o.under || !land ? 0 : Math.max(0, night - 0.35) * 0.02 * (land === 'bar' ? 0.3 : 1) * (1 - o.storm), 1.5);
     if (o.aboard && !o.under) { this.creakT -= dt * (1 + o.speed * 0.1); if (this.creakT < 0) { this.creakT = 3 + Math.random() * 6; this.play('creak', undefined, undefined, undefined, 0.8); } this.lapT -= dt; if (this.lapT < 0) { this.lapT = 0.8 + Math.random() * 2.2; this.play('lap', undefined, undefined, undefined, 1 + o.speed * 0.08); } }
     if (o.shore > 0.3 && !o.under && night < 0.5) { this.gullT -= dt; if (this.gullT < 0) { this.gullT = 9 + Math.random() * 16; this.near('gull', 24, 0.6); } }
-    this.lifeT -= dt; if (this.lifeT < 0) { this.lifeT = 1.6 + Math.random() * 5; if (o.under) { this.lifeT = 2 + Math.random() * 4; this.near('bubble', 8, 0.5); } else if (land && land !== 'bar' && o.storm < 0.3) { const q = Math.random(); if (night > 0.5) { this.lifeT += 3; this.near(q < 0.6 ? 'frog' : 'owl', 22, 0.8); } else this.near(land === 'jungle' && q < 0.18 ? 'parrot' : q < 0.6 ? 'chirp' : 'warble', 20, 0.9); } }
+    this.lifeT -= dt; if (this.lifeT < 0) { this.lifeT = 1.6 + Math.random() * 5; if (o.under) { this.lifeT = 2 + Math.random() * 4; this.near('bubble', 8, 0.5); } else if (land && land !== 'bar' && o.storm < 0.3 && !o.calls) { const q = Math.random(); if (night > 0.5) { this.lifeT += 3; this.near(q < 0.6 ? 'frog' : 'owl', 22, 0.8); } else this.near(land === 'jungle' && q < 0.18 ? 'parrot' : q < 0.6 ? 'chirp' : 'warble', 20, 0.9); } }
+    if (o.calls && land && o.storm < 0.4) for (const [n, m] of o.calls) if (Math.random() < (dt * m) / 60) this.near(n, 12 + Math.random() * 18, 0.9);
     if (o.under && (o.depth ?? 0) > 5) { this.whaleT -= dt; if (this.whaleT < 0) { this.whaleT = 38 + Math.random() * 50; this.near('whale', 30, 0.9); } }
     this.tick += dt; if (this.tick > 0.1) { const d = this.tick; this.tick = 0; if (this.musVol > 0.01 && this.ctx.state === 'running') { const m: Mood = this.mood === 'title' ? 'title' : this.mood === 'fight' ? 'fight' : this.mood === 'deep' ? 'dread' : o.under ? 'below' : night > 0.6 ? 'night' : land === 'haven' ? 'haven' : land ? 'isle' : 'day'; this.music!.update(m, d); } }
+  }
+  /** The sounds that never stop near a place: the two loudest are heard. */
+  private bedN: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode | null; of: Noise | null }[] = []; private bedT = 0;
+  beds(dt: number, all: Noise[], under: boolean) {
+    const c = this.ctx; if (!c || c.state !== 'running') return; this.bedT -= dt; if (this.bedT > 0) return; this.bedT = 0.15; const L = this.lis, loud = (n: Noise) => { const d = Math.hypot(n.x - L.x, n.y - L.y, n.z - L.z) / n.r; return d > 1 ? 0 : (1 - d) * (1 - d) * n.v; };
+    const top = all.map((n) => [loud(n), n] as const).filter((q) => q[0] > 0.004).sort((a, b) => b[0] - a[0]).slice(0, 2); if (!top.length && !this.bedN.length) return;
+    while (this.bedN.length < 2) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner?.() ?? null; s.buffer = this.noiseB; s.loop = true; s.playbackRate.value = 0.6 + this.bedN.length * 0.13; g.gain.value = 0; s.connect(f).connect(g); if (p) g.connect(p).connect(this.sfxG); else g.connect(this.sfxG); s.start(0, this.bedN.length); this.bedN.push({ g, f, p, of: null }); }
+    const t = c.currentTime; for (const b of this.bedN) { const q = top.find((w) => w[1] === b.of) ?? top.find((w) => !this.bedN.some((o) => o.of === w[1])); if (!q) { b.g.gain.setTargetAtTime(0, t, 0.3); if (b.g.gain.value < 0.002) b.of = null; continue; } const [v, n] = q; if (b.of !== n) { if (b.g.gain.value > 0.01) { b.g.gain.setTargetAtTime(0, t, 0.1); continue; } b.of = n; const [type, f, Q] = BEDS[n.k]; b.f.type = type; b.f.frequency.setValueAtTime(f, t); b.f.Q.value = Q; }
+      const wob = n.k === 'wind' ? 0.55 + 0.45 * Math.sin(t * 0.7 + n.x) : n.k === 'fire' ? 0.4 + Math.random() * 0.9 : n.k === 'lava' ? 0.75 + 0.25 * Math.sin(t * 0.4) : 1; if (n.k === 'wind') b.f.frequency.setTargetAtTime(BEDS.wind[1] * (0.8 + 0.5 * wob), t, 0.5); b.g.gain.setTargetAtTime(under ? 0 : v * BEDS[n.k][3] * wob, t, n.k === 'fire' ? 0.03 : 0.25); if (b.p) { const dx = n.x - L.x, dz = n.z - L.z; b.p.pan.setTargetAtTime(clamp((dx * Math.cos(L.yaw) - dz * Math.sin(L.yaw)) / (Math.hypot(dx, dz) + 3), -0.9, 0.9), t, 0.15); } }
   }
   /** Play something a little way off in a random direction. */
   private near(n: string, r: number, k: number) { const a = Math.random() * 6.28; this.play(n, this.lis.x + Math.cos(a) * r, this.lis.y + 3, this.lis.z + Math.sin(a) * r, k); }
