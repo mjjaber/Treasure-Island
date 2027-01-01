@@ -1,7 +1,7 @@
 /** Touch, mouse, keyboard and gamepad folded into one small state object. */
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
 export type Btn = 'fire' | 'jump' | 'use' | 'alt' | 'down' | 'aim';
-const KEY: Record<string, Btn> = { Space: 'jump', KeyE: 'use', KeyF: 'use', KeyR: 'alt', KeyG: 'alt', KeyC: 'down', ControlLeft: 'down' };
+const KEY: Record<string, Btn> = { Space: 'jump', KeyE: 'use', KeyF: 'use', KeyR: 'alt', KeyG: 'alt', KeyC: 'down' };
 export class Input {
   mx = 0; my = 0; /** wants to run: Shift, the stick pushed past its rim, or the left stick of a gamepad pressed in */ run = false; private dash = false; private padRun = false; lx = 0; ly = 0; held: Record<Btn, boolean> = { fire: false, jump: false, use: false, alt: false, down: false, aim: false }; private hit: Record<Btn, boolean> = { fire: false, jump: false, use: false, alt: false, down: false, aim: false };
   keys = new Set<string>(); enabled = false; sens = 1; invert = false; locked = false; onKey: (code: string) => void = () => {}; private stick: { id: number; x: number; y: number } | null = null; private look: { id: number; x: number; y: number } | null = null; private padPrev: boolean[] = []; touch = isTouch; private sx = 0; private sy = 0;
