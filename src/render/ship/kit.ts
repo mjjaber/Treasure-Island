@@ -23,15 +23,24 @@ export function strip(g: Forge, F: Form, zs: number[], yAt: (z: number) => numbe
 /** Half-round moulding profile of height h standing out by d. */
 export const round = (h: number, d: number): [number, number][] => [[-0.02, -h / 2], [d * 0.75, -h * 0.36], [d, 0], [d * 0.75, h * 0.36], [-0.02, h / 2]];
 /** A rope hanging a little between two points. */
-export function rope(y: Yard, a: V, b: V, r = 0.022, sag = 0, hex = TAR, seg = y.rich ? 4 : 3) {
+export function rope(y: Yard, a: V, b: V, r = 0.022, sag = 0, hex = TAR, seg = y.rich && !(y.F.big && r < 0.03) ? 4 : 3) {
   const g = y.r, n = sag > 0 ? (y.rich ? 7 : 3) : 1, p: V[] = []; for (let i = 0; i <= n; i++) { const t = i / n; p.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t)]); } g.x4[0] = r; g.color(hex).mat(y.rich ? 'plain' : 'plain').tube(p, r, seg, { caps: false });
 }
-/** Coil of rope hanging on a peg, seen from the front (local -z is the wall side). */
+/** Many turns of rope in one body: the little alpha tells the shader to draw the single turns on it (see mats.ts), `TURN` is one of them across the texture. */
+const turnsOf = (g: Forge, hex: number) => g.color(hex, 0.02).mat('cloth'), TURN = 1 / 7.5;
+/** Hank of rope hanging on a peg, seen from the front (local -z is the wall side): a long loop, bound under its neck, one end left over. */
 export function coil(y: Yard, g: Forge, x: number, yy: number, z: number, s = 1, hex = ROPE) {
-  const seg = y.rich ? (y.F.big ? 6 : 8) : 5; g.color(hex).mat('cloth'); if (y.rich) g.box(x, yy - 0.06 * s, z + 0.04 * s, 0.11 * s, 0.045 * s, 0.085 * s, 0); for (let k = 0; k < 1; k++) { const p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832; const w = 0.045 + 0.035 * (1 - Math.cos(a)) * 0.5 + k * 0.02; p.push([x + Math.sin(a) * w * s * (k === 1 ? 0.8 : 1), yy - (0.19 + k * 0.012) * s + Math.cos(a) * (0.2 + k * 0.022) * s, z + 0.03 * s + (k % 2) * 0.02]); } g.tube(p, 0.038 * s, 3, { caps: false, up: [0, 0, 1] }); }
+  const seg = y.rich && !y.F.big ? 7 : 5, v = Math.sin(x * 37 + z * 23 + yy * 5), L = 0.2 + 0.035 * v, p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832, w = 0.026 + 0.05 * (1 - Math.cos(a)) * 0.5; p.push([x + (Math.sin(a) * w + 0.012 * v * (1 - Math.cos(a))) * s, yy + (0.02 - L + Math.cos(a) * L) * s, z + 0.03 * s]); }
+  turnsOf(g, hex).tube(p, 0.034 * s, y.rich && !y.F.big ? 4 : 3, { caps: false, up: [0, 0, 1], oval: 1.25 }); if (!y.rich) return;
+  g.sheet(5, 1, (i, j, o) => { const a = (i / 5) * 6.2832; o[0] = x + Math.cos(a) * 0.066 * s; o[1] = yy - (0.15 - j * 0.085) * s; o[2] = z + (0.03 - Math.sin(a) * 0.05) * s; o[3] = i * 0.07; o[4] = 0.035 + j * 3 * TURN; }, { loop: true });
+  g.color(hex).tube([[x + 0.03 * s, yy - 0.12 * s, z + 0.075 * s], [x + (0.05 + 0.02 * v) * s, yy - (L * 2 + 0.06 + 0.05 * v) * s, z + 0.06 * s]], 0.0125 * s, 3, { caps: false });
 }
-/** Coil lying on deck. */
-export function flake(y: Yard, g: Forge, x: number, yy: number, z: number, R: number, hex = ROPE, n = 3) { g.color(hex).mat('cloth'); for (let k = 0; k < n; k++) g.ring(x, yy + 0.03 + (k % 3) * 0.045, z, R - Math.floor(k / 3) * 0.07 - (k % 2) * 0.012, 0.032, y.rich ? 9 : 6, 3); }
+/** Coil lying on deck, `n` turns high, with its end let go. */
+export function flake(y: Yard, g: Forge, x: number, yy: number, z: number, R: number, hex = ROPE, n = 3) {
+  const h = 0.05 + n * 0.016, P: [number, number][] = y.rich ? [[R + 0.03, 0], [R + 0.035, h * 0.6], [R - 0.02, h], [R - 0.09, h * 0.92], [R - 0.13, 0.01]] : [[R + 0.03, 0], [R, h], [R - 0.12, 0.01]], k = y.rich ? 12 : 7; let run = 0; const at = P.map((p, i) => (run += i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0));
+  turnsOf(g, hex).sheet(k, P.length - 1, (i, j, o) => { const a = (i / k) * 6.2832, q = P[j][0] + 0.014 * Math.sin(a * 2 + x * 7) + 0.01 * Math.sin(a * 3 + z * 5); o[0] = x + Math.cos(a) * q; o[1] = yy + P[j][1]; o[2] = z - Math.sin(a) * q; o[3] = a * R; o[4] = 0.035 + (at[j] / 0.034) * TURN; }, { loop: true });
+  if (y.rich) g.color(hex).tube([[x + R * 0.9, yy + 0.02, z + R * 0.3], [x + R + 0.1, yy + 0.016, z + R * 0.75], [x + R * 0.7, yy + 0.016, z + R + 0.16], [x + R * 0.75, yy + 0.016, z + R + 0.3]], 0.016, 3, { caps: false });
+}
 /** Barrel standing on y. */
 export function barrel(y: Yard, g: Forge, x: number, yy: number, z: number, R = 0.34, H = 0.8, hex = OAK, lid = true) {
   const s = y.rich ? 12 : 7; g.push(x, yy, z, g.rnd() * 6); g.color(hex).mat('wood').lathe([[R * 0.78, 0], [R * 0.93, H * 0.2], [R, H * 0.5], [R * 0.93, H * 0.8], [R * 0.78, H]], s, { stave: true }); g.color(hex).lathe([[R * 0.78, H], [R * 0.68, H - 0.03]], s, { k: () => 0.9 }); if (lid) { g.color(hex).disc([0, H - 0.045, 0], [0, 1, 0], R * 0.7, s); }

@@ -2,7 +2,7 @@ import type { Forge, V } from './forge';
 import { lerp } from './form';
 import { at, bucket } from './deck';
 import { smoothLine } from './hull';
-import { coil, CREAM, crate, DARK, flake, IRON, OAK, PINE, rope, ROPE, Yard } from './kit';
+import { coil, CREAM, crate, DARK, flake, IRON, PINE, rope, ROPE, Yard } from './kit';
 import { moving } from './movers';
 import { lean, mastAt } from './rig';
 import { board, plank, SIGN_Z } from './papers';
@@ -93,7 +93,7 @@ const magazine: Corner = (y) => { const { g } = y; powder(y, g, -0.32, 0, 0.23);
 /** The parrot lives by the quarterdeck rail, where it can shout at whoever steers. */
 const perch: Corner = (y, r) => { const { g } = y, h = 1.12, C: [number, number][] = [[0x2f8f4a, 0xc23a2a], [0xc8342a, 0xd99a2e], [0x2f78b8, 0xd9a92e], [0xd9a92e, 0x2f8f6a]], [body, wing] = pickOf(r, C); g.color(0x7a5a3c).mat('bark').tube([[0, 0, 0.12], [0.02, 0.5, 0.15], [0, h, 0.2]], [0.045, 0.036, 0.032], 6).tube([[-0.42, h + 0.03, 0.2], [0, h, 0.2], [0.42, h + 0.045, 0.2]], [0.022, 0.03, 0.02], 6); g.color(ROPE).mat('cloth').push(0, h, 0.2, 0, 0, Math.PI / 2).lathe([[0.034, -0.06], [0.042, 0], [0.034, 0.06]], 7).pop(); g.color(0x9a5a38).mat('plaster').push(0.3, h + 0.03, 0.2).lathe([[0.03, 0], [0.07, 0.03], [0.075, 0.06], [0.06, 0.06], [0, 0.03]], 8).pop(); g.color(0xe8e4d8).mat('plain'); for (const [a, b, q] of [[-0.05, 0.3, 0.035], [0.1, 0.34, 0.02], [-0.18, 0.26, 0.025]]) g.disc([a, 0.006, b], [0, 1, 0], q, 6); parrot(y, -0.08, h + 0.03, 0.2, 0.35, wing, body); charm(y, -0.36, h + 0.01, 0.2, 0.16, 1); charm(y, 0.17, h, 0.2, 0.12, 0);
   // a sack of nuts that it opened itself
-  g.color(0xb89a68).mat('cloth').push(0.36, 0, 0.24).lathe([[0.12, 0], [0.17, 0.1], [0.14, 0.24], [0.1, 0.3], [0.13, 0.33]], 8).pop(); g.color(0x8a5a34).mat('bark').ball(0.36, 0.28, 0.24, 0.09, 0.04, 0.09, 6); for (let i = 0; i < 5; i++) g.ball(0.1 + 0.1 * Math.sin(i * 9), 0.02, 0.36 + 0.09 * Math.cos(i * 7), 0.022, 0.018, 0.022, 4); };
+  g.color(0xa88a5a).mat('cloth').push(0.36, 0, 0.24).lathe([[0.12, 0], [0.17, 0.1], [0.14, 0.24], [0.1, 0.3], [0.13, 0.33]], 8, { sack: true }).pop(); g.color(0x8a5a34).mat('bark').ball(0.36, 0.28, 0.24, 0.09, 0.04, 0.09, 6); for (let i = 0; i < 5; i++) g.ball(0.1 + 0.1 * Math.sin(i * 9), 0.02, 0.36 + 0.09 * Math.cos(i * 7), 0.022, 0.018, 0.022, 4); };
 /** A telescope on three legs that do not match. */
 const lookout: Corner = (y) => { const { g } = y, h = 1.12; for (const [i, a] of [0.5, 2.6, 4.7].entries()) g.color([0x8a6240, 0xa9825a, 0x6a4a34][i]).mat('wood').tube([[0, h - 0.04, 0.26], [Math.cos(a) * 0.22, 0, 0.26 + Math.sin(a) * 0.2]], [0.022, 0.018], 5); g.push(0, h + 0.03, 0.26, 0.5, 0.06); g.color(0xb0803a).mat('metal').tube([[0, 0, 0.34], [0, 0, 0.1], [0, 0, 0.1], [0, 0, -0.14], [0, 0, -0.14], [0, 0, -0.42]], [0.026, 0.028, 0.038, 0.04, 0.05, 0.054], 8); g.color(0x5a2a22).mat('cloth').tube([[0, 0, 0.08], [0, 0, -0.1]], 0.043, 8); g.color(0xb0803a).mat('metal').lathe([[0.03, -0.08], [0.04, -0.03]], 6); g.pop(); crate(y, g, 0.42, 0, 0.26, 0.38, 0.3, 0x8f7a5c); g.color(0xd8bd88).mat('cloth').push(0.42, 0.42, 0.26, 0.9).tube([[-0.2, 0, 0], [0.2, 0, 0]], 0.035, 6).tube([[-0.16, 0.03, 0.07], [0.22, 0.01, 0.06]], 0.03, 6).pop(); candle(y, g, 0.5, 0.38, 0.38, 0.08); };
 

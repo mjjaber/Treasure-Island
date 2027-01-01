@@ -15,7 +15,7 @@ const back = (k: number, yy: number) => k * Math.max(0, yy - LEAN0);
 export const mastAt = (s: ShipSpec, i: number, yy: number) => s.masts[i].z + back(lean(s, i), yy);
 /** Masts, tops (crow's nests), shrouds with ratlines, stays. */
 export function rigging(y: Yard) {
-  const { F, s, g, rich, ghost } = y, n = rich ? 12 : 6, gold = () => g.paint('gold').mat('metal'), iron = () => g.color(IRON).mat('metal'), tar = () => g.color(TAR).mat('cloth');
+  const { F, s, g, rich, ghost } = y, n = rich ? 12 : 6, gold = () => g.paint('gold').mat('metal'), iron = () => g.color(IRON).mat('metal');
   const hoop = (r: number, h = 0.05) => iron().lathe(rich ? [[r, -h], [r + 0.022, -h * 0.8], [r + 0.022, h * 0.8], [r, h]] : [[r, -h], [r + 0.02, 0], [r, h]], n), turns = (r: number, k: number, c = ROPE) => { g.color(c).mat('cloth'); const p: [number, number][] = []; for (let i = 0; i <= k; i++) { p.push([r + 0.006, i * 0.056]); if (i < k) p.push([r + 0.032, i * 0.056 + 0.028]); } if (rich) g.lathe(p, 8); else g.lathe([[r, 0], [r + 0.025, 0.02], [r + 0.025, k * 0.05], [r, k * 0.056]], n); };
   s.masts.forEach((m, mi) => {
     const k = lean(s, mi), Z = (yy: number) => m.z + back(k, yy), R = (yy: number) => lerp(0.25, 0.12, (yy - s.holdY) / (m.h - s.holdY)), T = top(m), up = (yy: number, f: () => void) => { g.push(0, yy, Z(yy), 0, yy > LEAN0 ? Math.atan(k) : 0); f(); g.pop(); };
@@ -95,11 +95,6 @@ export function jibs(y: Yard, p: Paint) {
     const lx = (v: number) => lerp(fx, hx, v), y0 = (u: number) => lerp(fy, cy, u), ry = (v: number, u: number) => lerp(y0(u), hy, v), rx = (v: number) => lerp(fx - base, hx - 0.12, v) + Math.sin(v * Math.PI) * 0.22;
     g.mat('cloth'); for (let k = 0; k < N; k++) { g.color(p.pattern === 1 ? (k % 2 ? p.sailB : p.sailA) : p.pattern === 2 ? p.sailB : q ? p.sailB : p.sailA); g.sheet(X, Y, (i, j, o) => { const u = i / X, v = Math.min((k + j / Y) / N, 0.99999); g.x4 = [u, v, y0(u), hy]; o[0] = lerp(lx(v), rx(v), u); g.y4 = [0, lx(v) - o[0], 1, 0]; o[1] = ry(v, u); o[2] = 0; o[3] = o[0]; o[4] = o[1]; }, { flip: false }); } });
   return g.done(false);
-}
-/** Streamers and the swallow-tailed flag with the ship's emblem. */
-export function flags(s: ShipSpec, rich: boolean, trimOf: (m: Mast) => number, main: number, second: number) {
-  const g = new Forge(2), X = rich ? 18 : 7; g.mat('cloth'); const strip = (pole: V, yard: number, len: number, h0: number, h1: number, tail: number, hex: number, weight: number) => { g.color(hex); g.sheet(X, 4, (i, j, o) => { const t = i / X, h = lerp(h0, h1, t) * (j / 4 - 0.5), cut = tail * (1 - Math.abs(j / 4 - 0.5) * 2); g.x4 = [pole[0], pole[1], pole[2], yard]; g.y4 = [t * (len - cut), h, len, weight]; o[0] = pole[0] + t * len; o[1] = pole[1] + h; o[2] = pole[2]; o[3] = t * len; o[4] = h; }); };
-  s.masts.forEach((m, i) => { const last = i === s.masts.length - 1, k = lean(s, i), zt = m.z + back(k, m.h) + 0.17, yy = trimOf(m), zy = back(k, yy); if (last) strip([0, m.h + STAFF - 0.75, zt], -1, 3.3, 1.45, 1.05, 0.95, main, 1); else strip([0, m.h + STAFF - 0.35, zt], -1, 5.2, 0.62, 0.12, 0.4, main, 0.6); const e = outline(m.w); strip([e.r(0) + 0.1, yy, m.z - 0.3 + zy], m.z + zy, 3.6, 0.36, 0.1, 0.3, second, 0.5); }); return g.done(false);
 }
 export const yardTip = (m: Mast) => m.top + 1.3;
 

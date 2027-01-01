@@ -1,7 +1,7 @@
 import { mastAt } from './rig';
 import * as THREE from 'three';
 import { Forge, V } from './forge';
-import { Form, lerp } from './form';
+import { Form } from './form';
 import { makeMat } from '../materials';
 import { dice } from './luck';
 import type { Make } from './yard';
@@ -33,7 +33,7 @@ function paintAll(c: Pen, name: string, n: number) {
   // ── her name: cream or old gold on a dark board ──
   on('name', 1, (w, h, r) => { grain(w, h, r, ['#2a1f1c', '#2b1a1a', '#1a2528', '#2c2416'][Math.floor(r() * 4)], '#0e0a09', 30); const gold = r() > 0.5; c.strokeStyle = gold ? '#9a7434' : '#8d7f62'; c.lineWidth = 7; c.strokeRect(13, 13, w - 26, h - 26); const px = 128; text(name, w / 2 + 3, h / 2 + 11, px, w - 92, '#0b0706'); text(name, w / 2, h / 2 + 6, px, w - 92, gold ? '#d9a548' : '#dccaa0'); wear(w, h, r, 560, '#241914', 26); flake(w, h, r, 34, '#241914'); wear(w, h, r, 60, '#8c7a5e', 40); c.strokeStyle = '#090606'; c.lineWidth = 3; for (let i = 0; i < 3; i++) { const x = r() * w; c.beginPath(); c.moveTo(x, r() > 0.5 ? 0 : h); c.lineTo(x + 50 * r() - 25, h * (0.3 + 0.3 * r())); c.stroke(); } });
   // ── a sign that used to hang somewhere else ──
-  on('sign', 2, (w, h, r) => { const i = Math.floor(r() * SIGNS.length); grain(w, h, r, ['#4d6a5c', '#7c3b2c', '#35506a', '#9a7a42', '#5d5a3a', '#6a3f52'][i], '#1e1612', 24); c.strokeStyle = '#d9c593'; c.lineWidth = 5; c.strokeRect(14, 14, w - 28, h - 28); text(SIGNS[i], w / 2, h / 2 + 7, 96, w - 66, '#eddcae'); wear(w, h, r, 420, '#5a3d28', 20); flake(w, h, r, 18, '#5a3d28'); c.fillStyle = '#120c0a'; for (const x of [26, w - 26]) for (const y of [26, h - 26]) { c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); } });
+  on('sign', 2, (w, h, r) => { const i = Math.floor(r() * SIGNS.length); grain(w, h, r, ['#3c5a4e', '#74301f', '#2c4660', '#5e4426', '#4a4828', '#5a3348'][i], '#1e1612', 24); c.strokeStyle = '#b59c68'; c.lineWidth = 5; c.strokeRect(14, 14, w - 28, h - 28); text(SIGNS[i], w / 2 + 3, h / 2 + 11, 100, w - 60, '#140d0a'); text(SIGNS[i], w / 2, h / 2 + 7, 100, w - 60, '#e6d09a'); wear(w, h, r, 460, '#4a3020', 20); flake(w, h, r, 26, '#4a3020'); c.fillStyle = '#120c0a'; for (const x of [26, w - 26]) for (const y of [26, h - 26]) { c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); } });
   // ── wanted ──
   on('want', 3, (w, h, r) => { paper(w, h, r); text('WANTED', w / 2, 42, 62, w - 34, '#3a2012'); c.fillStyle = 'rgba(120,76,34,.35)'; c.fillRect(30, 76, w - 60, 168); c.strokeStyle = '#3a2012'; c.lineWidth = 3; c.strokeRect(30, 76, w - 60, 168); head(w / 2, 166, 1.32, r, '#2c1810'); text(name.split("'")[0].slice(0, 12), w / 2, 272, 38, w - 40, '#3a2012'); text(`${(2 + Math.floor(r() * 8)) * 500} gold`, w / 2, 312, 42, w - 40, '#8c2a1c'); c.strokeStyle = 'rgba(58,32,18,.6)'; c.lineWidth = 2.5; for (const x of [0.3, 0.68]) { c.beginPath(); c.moveTo(w * x, 334); c.lineTo(w * (x + 0.14), 334); c.stroke(); } c.fillStyle = '#1c1310'; for (const [x, y] of [[20, 16], [w - 20, 18], [w - 18, h - 20]]) { c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); } if (r() > 0.4) { c.strokeStyle = '#2b2118'; c.lineWidth = 3.5; c.stroke(new Path2D(`M${w / 2 - 4} 190q-12-9-22 1q11 6 22-1q12-9 22 1q-11 6-22-1`)); } });
   // ── the chart on the mast: a coast, a wandering line, a cross, and something with tentacles in the corner ──

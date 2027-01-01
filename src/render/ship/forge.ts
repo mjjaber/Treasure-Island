@@ -61,7 +61,7 @@ export class Forge {
   /** Triangles that must be drawn even for a ship far away; later ones are small things (see `mark`). */
   far = 0; mark() { this.far = this.ni / 3; return this; }
   constructor(extra = 0) { this.ext = extra > 0 ? new Float32Array(this.cap * 4) : null; this.ext2 = extra > 1 ? new Float32Array(this.cap * 4) : null; }
-  /** Everything made in `f` is one piece: 0 turned or round, 1 one timber or plate, 2 a wall of planks. */
+  /** Everything made in `f` is one piece: 0 turned or round, 1 one timber or plate, 2 a wall of planks, 3 a sack or a puddle. */
   private piece(form: number, f: () => void) { const o = this.form; if (!this.deep++) { this.form = form; this.id = (this.id * 73 + 41) & 255; } f(); if (!--this.deep) this.form = o; return this; }
   /** Repeatable random number, 0..1. */
   rnd() { this.sd = (this.sd * 48271) % 2147483647; return this.sd / 2147483647; }
@@ -105,7 +105,7 @@ export class Forge {
    * A smooth sheet of (nu+1) x (nv+1) points. `f` fills o = [x, y, z, u, v, shade]. The outside is where
    * (step in i) x (step in j) points, unless `flip`. `loop` joins the last column to the first (tubes).
    */
-  sheet(nu: number, nv: number, f: (i: number, j: number, o: number[]) => void, opt: { loop?: boolean; flip?: boolean; glow?: number; /** half width and height of a loose plate; then f also fills o[6], o[7] = where on it (-1..1) */ rim?: [number, number] } = {}) { return this.piece(opt.rim ? 1 : 2, () => this.cloak(nu, nv, f, opt)); }
+  sheet(nu: number, nv: number, f: (i: number, j: number, o: number[]) => void, opt: { loop?: boolean; flip?: boolean; glow?: number; /** half width and height of a loose plate; then f also fills o[6], o[7] = where on it (-1..1) */ rim?: [number, number]; /** see `form` */ form?: number } = {}) { return this.piece(opt.form ?? (opt.rim ? 1 : 2), () => this.cloak(nu, nv, f, opt)); }
   private cloak(nu: number, nv: number, f: (i: number, j: number, o: number[]) => void, opt: { loop?: boolean; flip?: boolean; rim?: [number, number] }) {
     const W = nu + 1, N = W * (nv + 1); if (this.tmp.length < N * 3) { this.tmp = new Float64Array(N * 4); this.tn = new Float64Array(N * 4); } this.grow(N, nu * nv * 6);
     const p = this.tmp, q = this.tn, o = [0, 0, 0, 0, 0, 1, 0, 0], rm = opt.rim ? new Float32Array(N * 2) : null, uvs = new Float32Array(N * 3), E = this.ext ? new Float32Array(N * 8) : null; q.fill(0, 0, N * 3); // f may set x4 and y4 for every point
@@ -158,7 +158,7 @@ export class Forge {
     this.grow(seg + 1, seg * 3); const row = 0.25, c = this.put(p[0], p[1], p[2], nx, ny, nz, 0, row, 1); for (let i = 0; i < seg; i++) { const t = (i / seg) * 6.283185, x = Math.cos(t) * r, y = Math.sin(t) * r; this.put(p[0] + sx * x + ux * y, p[1] + sy * x + uy * y, p[2] + sz * x + uz * y, nx, ny, nz, x, row + y * 0.4, 1); } for (let i = 0; i < seg; i++) this.tri(c, c + 1 + i, c + 1 + ((i + 1) % seg)); return this;
   }
   /** Turned shape from [radius, height] pairs, bottom to top. Edges sharper than about 45 degrees stay crisp. */
-  lathe(pts: [number, number][], seg = 10, o: { k?: (t: number) => number; stave?: boolean } = {}) { return this.piece(o.stave ? 2 : 0, () => this.turn(pts, seg, o)); }
+  lathe(pts: [number, number][], seg = 10, o: { k?: (t: number) => number; stave?: boolean; /** a full sack: no rope lay on its cloth */ sack?: boolean } = {}) { return this.piece(o.stave ? 2 : o.sack ? 3 : 0, () => this.turn(pts, seg, o)); }
   private turn(pts: [number, number][], seg: number, o: { k?: (t: number) => number; stave?: boolean }) {
     if (this.coarse) { const m = Math.max(...pts.map((p) => p[0])); seg = Math.min(seg, m < 0.07 ? 4 : m < 0.2 ? 5 : 7); }
     // split the profile at its sharp corners, so that each piece shades smoothly by itself

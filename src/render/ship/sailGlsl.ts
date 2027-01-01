@@ -65,7 +65,7 @@ export const SAIL_FRAG = /* glsl */ `if(cloth>.5){ vec2 m=vS.zw; float f=fract(v
     alb*=1.-(s1*.5+st*.3+pocket*.2)*smoothstep(.09,.014,px); alb=mix(alb,alb*vec3(.7,.38,.2),smoothstep(.16,.0,length(vec2((fract(cu)-.5)*.78,hem-.06))+(dm-.5)*.1)*.7); alb*=1.-edge*.4;
     // other cloth, sewn on by somebody with a big needle; never over the emblem
     vec2 pg=m/vec2(1.75,1.35)+SEED.yz*5.,id=floor(pg); float r=sHash(id+SEED.xw*31.),q=fract(r*57.31),open=step(.4,max(abs(sq.x-.5),abs(sq.y-.5))); if(r>.66){ vec2 c=(fract(pg)-.5)*vec2(1.75,1.35)+(vec2(q,fract(q*7.))-.5)*.3; float a=(q-.5)*.9; c=mat2(cos(a),sin(a),-sin(a),cos(a))*c; vec2 hb=vec2(.24+.2*fract(q*13.),.2+.13*fract(q*29.)); float bx=sBox(c,hb)+(dm-.5)*.03,in1=(1.-smoothstep(-.006,.006+px,bx))*open;
-      vec3 o=q<.25?vec3(.23,.085,.05):q<.45?vec3(.12,.155,.15):q<.7?vec3(.36,.25,.11):q<.85?vec3(.40,.34,.25)*mix(1.,.35,step(.5,fract(c.x*6.))):vec3(.19,.15,.1); alb=mix(alb,o*(.55+.9*dm),in1*.9); alb*=1.-.35*smoothstep(.05,0.,abs(bx))*(1.-in1)*open;
+      vec3 o=q<.25?vec3(.23,.085,.05):q<.45?vec3(.12,.155,.15):q<.7?vec3(.36,.25,.11):q<.85?mix(vec3(.36,.29,.19),vec3(.27,.085,.05),smoothstep(-.02-px*4.,.02+px*4.,abs(fract(c.y*5.)-.5)-.25)):vec3(.19,.15,.1); alb=mix(alb,o*(.55+.9*dm),in1*.9); alb*=1.-.35*smoothstep(.05,0.,abs(bx))*(1.-in1)*open;
       float stp=(1.-smoothstep(.007,.014+px,abs(bx+.012)))*step(.5,fract((abs(c.x)>hb.x-.03?c.y:c.x)*13.))*open*smoothstep(.06,.02,px); alb=mix(alb,vec3(.5,.42,.29),stp*.8); }
     // the emblem: thick paint brushed on, flaked where the cloth folds
     float worn=mix(.58,1.,smoothstep(.34,.43,texture2D(uNoise,vec2(m.x*.5,m.y*.8)).g*.5+dm*.5))*(1.-.5*s1)*(1.-.35*pocket); emb*=worn; alb=mix(alb,uEmbC*uEmbC*(.55+.6*dm),emb);
