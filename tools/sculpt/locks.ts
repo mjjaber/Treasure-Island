@@ -24,7 +24,7 @@ export function grow(f: Sdf, root: V3, g: Growth): { p: V3[]; n: V3[] } {
   return { p: P, n: N };
 }
 /** Evenly spread places on the skin where `where` allows, at least `gap` apart. */
-export function roots(f: Sdf, c: V3, r: V3, gap: (q: V3) => number, where: (q: V3) => boolean, seed: number, most = 400): V3[] { const rnd = dice(seed), out: V3[] = []; for (let t = 0; t < 14000 && out.length < most; t++) { const u = rnd(-1, 1), g = rnd(0, 6.2832), k = Math.sqrt(1 - u * u), q = over(f, [c[0] + k * Math.cos(g) * r[0], c[1] + u * r[1], c[2] + k * Math.sin(g) * r[2]], 0.02, 0.4); if (!where(q)) continue; const w = gap(q); if (out.some((o) => len(...sub(o, q)) < w)) continue; out.push(q); } return out; }
+export function roots(f: Sdf, c: V3, r: V3, gap: (q: V3) => number, where: (q: V3) => boolean, seed: number, most = 400): V3[] { const rnd = dice(seed), out: V3[] = []; for (let t = 0; t < 14000 && out.length < most; t++) { const u = rnd(-1, 1), g = rnd(0, 6.2832), k = Math.sqrt(1 - u * u); let q = over(f, [c[0] + k * Math.cos(g) * r[0], c[1] + u * r[1], c[2] + k * Math.sin(g) * r[2]], 0.02, 0.4); if (Math.abs(f(...q) - 0.02) > 0.05) q = over(f, q, 0.02, 0.4); if (Math.abs(f(...q) - 0.02) > 0.15 || !where(q)) continue; /* far from the skin the field is only a guess: never root in the air */ const w = gap(q); if (out.some((o) => len(...sub(o, q)) < w)) continue; out.push(q); } return out; }
 
 /** Makes the mesh of a head of hair. `dark`: what else throws shade on it. */
 export function weave(L: Lock[], dark?: Sdf): Hand {

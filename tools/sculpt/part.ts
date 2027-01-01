@@ -20,7 +20,7 @@ export interface Part {
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
   /** sculpted once for +X, used for both sides with the same texture */ mirror?: boolean;
   /** with `mirror`: the right half of something in the middle of the body. The cut at x = 0 is closed exactly */ half?: boolean;
-  /** how strongly hollows are darkened (1) */ sky?: number;
+  /** how strongly hollows are darkened (1), everywhere alike or by place */ sky?: number | Sdf;
   /** a flat picture instead of a body: the sheet z = 0 from the origin to this width and height (cm), seen from +z */ sheet?: [number, number];
   /** made by hand: no sculpt, no place of its own on the page */ mesh?: () => Hand; /** heads: see `fit` in src/render/people/format.ts */ fit?: () => number[];
   /** smile, brows, strain, puffed cheeks: move a point, in cm. Two or four of them */ morphs?: ((x: number, y: number, z: number) => V3)[];
