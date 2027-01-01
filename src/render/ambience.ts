@@ -6,7 +6,7 @@ import { tileUV } from './leafart';
 import { G, LIGHT_GLSL, look, rawMat, SHADE_GLSL } from './materials';
 
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
-const BOX = [26, 11, 26], MOST = 110;
+const BOX = [26, 11, 26], MOST = 150;
 
 /**
  * Petals that sail down from the blossom trees, a leaf now and then on green islands, and the smoke of the volcano.
@@ -20,7 +20,7 @@ export class Ambience {
     this.petals = new THREE.Mesh(g, rawMat({ uniforms: { ...FU, uHow: this.how, uCols: this.cols, uOff: this.off, uT: { value: new THREE.Vector4(t.u0, t.v0, t.u1 - t.u0, t.v1 - t.v0) } } as never, side: THREE.DoubleSide, vertexShader: LIGHT_GLSL + /* glsl */ `
 attribute vec4 iS; uniform float uHow; uniform vec3 uCols[3],uOff; uniform vec4 uT; varying vec2 vU; varying vec3 vL,vW; varying vec4 vF;
 void main(){ float t=uFogP.w; const vec3 B=vec3(${BOX[0]}.,${BOX[1]}.,${BOX[2]}.); vec3 p=iS.xyz*B+uOff*(.75+.5*iS.w); p.y-=t*(.42+.3*iS.w); p.xz+=vec2(sin(t*(.7+iS.x)+iS.y*40.),cos(t*(.6+iS.y)+iS.x*40.))*(.35+.5*iS.z);
-  vec3 q=fract((p-uCam)/B+.5)-.5; vec3 e=smoothstep(.5,.36,abs(q)); float s=(.032+.03*iS.w)*e.x*e.y*e.z*smoothstep(iS.w*.85,iS.w*.85+.15,uHow)*smoothstep(.02,.05,length(q)); vW=uCam+q*B; s*=smoothstep(.2,.7,vW.y);
+  vec3 q=fract((p-uCam)/B+.5)-.5; vec3 e=smoothstep(.5,.36,abs(q)); float s=(.05+.04*iS.w)*e.x*e.y*e.z*smoothstep(iS.w*.85,iS.w*.85+.15,uHow)*smoothstep(.02,.05,length(q)); vW=uCam+q*B; s*=smoothstep(.2,.7,vW.y);
   float a=t*(1.6+2.*iS.z)+iS.x*50.,b=t*(1.1+1.7*iS.x)+iS.y*50.; vec3 X=vec3(cos(a),.35*sin(b),sin(a)),Y=normalize(vec3(-sin(a)*cos(b),sin(b)+.3,cos(a)*cos(b)))*.72; vU=uT.xy+(position.xy*.5+.5)*uT.zw; vec3 n=normalize(cross(X,Y)); vec3 pos=vW+(X*position.x+Y*position.y)*s;
   vec3 c=iS.z<.45?uCols[0]:iS.z<.8?uCols[1]:uCols[2]; float l=abs(dot(n,uSunDir)); vL=c*(mix(uAmbGnd,uAmbSky,.7)*.9+uSunCol*(.35+.75*l)+lampsAt(vW,n)); vF=fogAt(vW); gl_Position=s<.0005?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(pos,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
 uniform sampler2D uLeaf; varying vec2 vU; varying vec3 vL,vW; varying vec4 vF; void main(){ vec4 s=texture2D(uLeaf,vU); if(s.a<.4) discard; gl_FragColor=vec4(outc(mix(vL*s.r*2.,vF.rgb,vF.a)),1.); }` }));

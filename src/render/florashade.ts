@@ -73,7 +73,7 @@ varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 varying vec4 vF;
 #endif
 void main(){
-  float kd=floor(vU.z+.5),a=1.,flo=0.; vec3 alb=vC.rgb; bool leafy=kd>15.5&&kd<17.5; vec3 X=dFdx(vE),Y=dFdy(vE);
+  float kd=floor(vU.z+.5),a=1.,flo=0.; vec3 alb=max(vC.rgb,vec3(0.)); bool leafy=kd>15.5&&kd<17.5; vec3 X=dFdx(vE),Y=dFdy(vE);
   if(leafy){
     vec4 s=texture2D(uLeaf,vU.xy); a=s.a;
     #ifndef BAKE
@@ -115,7 +115,7 @@ uniform sampler2D uTurf; varying vec3 vW,vN,vTint,vE; varying vec4 vC,vU;
 varying vec4 vF;
 #endif
 void main(){
-  vec3 alb=vC.rgb;
+  vec3 alb=max(vC.rgb,vec3(0.));
   #ifdef SHADOW
   gl_FragColor=vec4(1.);
   #elif !defined(HI)
@@ -187,7 +187,7 @@ void main(){ vec4 s=texture2D(uFarA,vU); float a=s.a; vec2 q=vU*1024.,dx=dFdx(q)
  */
 export const GRASS = {
   vertexShader: LIGHT_GLSL + WIND + /* glsl */ `
-attribute vec4 iA,iB,blade,root; uniform vec4 uR,uShP; uniform mat4 uShM; uniform highp sampler2DShadow uShadow; varying vec3 vW,vA,vS;
+attribute vec4 iA,iB,blade,root; uniform vec4 uR,uShP; uniform mat4 uShM; uniform highp sampler2DShadow uShadow; centroid varying vec3 vW,vA,vS;
 #ifndef HI
 varying vec4 vF;
 #endif
@@ -221,13 +221,13 @@ void main(){
   gl_Position=live<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
   fragmentShader: LIGHT_GLSL + SHADE_GLSL + /* glsl */ `
-varying vec3 vW,vA,vS;
+centroid varying vec3 vW,vA,vS; // centroid, and never below zero: thin blades would otherwise give wild values at their edges
 #ifndef HI
 varying vec4 vF;
 #endif
 void main(){
   #ifdef HI
-  gl_FragColor=vec4(outc(veil(vA+vS*cloudLit(vW.xz),vW)),1.);
+  gl_FragColor=vec4(outc(veil(max(vA,vec3(0.))+max(vS,vec3(0.))*cloudLit(vW.xz),vW)),1.);
   #else
   gl_FragColor=vec4(mix(vA,vF.rgb,vF.a),1.);
   #endif

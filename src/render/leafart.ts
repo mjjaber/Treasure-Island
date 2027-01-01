@@ -84,7 +84,7 @@ const PAINT: Record<Tile, (c: C2, W: number, H: number, r: Rng) => void> = {
     const edge = (t: number) => H * 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.55);
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, ink(0.56, 0, 0.62)); g.addColorStop(0.35, ink(0.46, 0, 0.52)); g.addColorStop(1, ink(0.42, 0, 0.48)); c.fillStyle = g;
     c.beginPath(); c.moveTo(0, 0); for (let i = 0; i <= 40; i++) c.lineTo((i / 40) * W * 0.99, edge(i / 40)); c.lineTo(W * 0.99, 0); c.fill();
-    c.lineWidth = 1.1; for (let i = 2; i < 90; i++) { const t = i / 92; c.strokeStyle = ink(i % 3 ? 0.39 : 0.54, 0, 0.53); c.beginPath(); c.moveTo(t * W, 0); c.quadraticCurveTo(t * W + H * 0.1, H * 0.5, t * W + H * 0.3, H); c.stroke(); }
+    c.globalCompositeOperation = 'source-atop'; c.lineWidth = 1.1; for (let i = 2; i < 90; i++) { const t = i / 92; c.strokeStyle = ink(i % 3 ? 0.39 : 0.54, 0, 0.53); c.beginPath(); c.moveTo(t * W, 0); c.quadraticCurveTo(t * W + H * 0.1, H * 0.5, t * W + H * 0.3, H); c.stroke(); }
     c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; for (const t of [0.24, 0.37, 0.49, 0.57, 0.68, 0.77, 0.86]) { const w = W * r.range(0.006, 0.018), y = H * r.range(0.25, 0.6), x = t * W; c.beginPath(); c.moveTo(x + y * 0.22, y); c.lineTo(x + H * 0.3 - w, H * 1.05); c.lineTo(x + H * 0.3 + w, H * 1.05); c.fill(); } c.globalCompositeOperation = 'source-atop';
     c.fillStyle = ink(0.66, 0, 0.68); c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(0, H * 0.07); c.fill(); c.globalCompositeOperation = 'source-over';
   },

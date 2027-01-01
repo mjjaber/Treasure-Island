@@ -24,14 +24,14 @@ export interface Palette { sand: number; sandWet: number; grass: number; grass2:
 const PAL: Record<string, Palette> = {
   haven: { sand: 0xe2c48f, sandWet: 0xb99668, grass: 0x8fae56, grass2: 0x629350, rock: 0x9a8a80, rock2: 0x6f6468 },
   jungle: { sand: 0xe6cb98, sandWet: 0xbd9c6e, grass: 0x78a552, grass2: 0x46804e, rock: 0x8d8078, rock2: 0x5f585e },
-  atoll: { sand: 0xeed9b6, sandWet: 0xcbab82, grass: 0xa1b962, grass2: 0x74a056, rock: 0xb8a596, rock2: 0x8c7a78 },
+  atoll: { sand: 0xeed9b6, sandWet: 0xcbab82, grass: 0x94ae62, grass2: 0x6c9a58, rock: 0xb8a596, rock2: 0x8c7a78 },
   spires: { sand: 0xd9c2a4, sandWet: 0xa98d74, grass: 0x879a5e, grass2: 0x5f7c54, rock: 0x77708a, rock2: 0x4c4862 },
-  mesa: { sand: 0xe3b884, sandWet: 0xc4966a, grass: 0xb3ab5c, grass2: 0x86924e, rock: 0xbf8a6a, rock2: 0x8e5c50 },
+  mesa: { sand: 0xe3b884, sandWet: 0xc4966a, grass: 0xa3a662, grass2: 0x7b8f52, rock: 0xbf8a6a, rock2: 0x8e5c50 },
   volcano: { sand: 0x736870, sandWet: 0x443e48, grass: 0x6c8c48, grass2: 0x476a42, rock: 0x554a54, rock2: 0x342e3a },
   fort: { sand: 0xd6c09c, sandWet: 0xa58a6a, grass: 0x7d9a52, grass2: 0x5a7c48, rock: 0x7f7c80, rock2: 0x56545e },
   bar: { sand: 0xeed7ac, sandWet: 0xc8a97c, grass: 0x9ab662, grass2: 0x78aa50, rock: 0xa89a8c, rock2: 0x7c7070 },
   bloomA: { sand: 0xe9ccb4, sandWet: 0xbf9682, grass: 0x7aa86a, grass2: 0x4f8468, rock: 0x8c7c92, rock2: 0x5f5470 },
-  bloomB: { sand: 0xe5c68e, sandWet: 0xba945f, grass: 0xd7a840, grass2: 0xb0803a, rock: 0x94806e, rock2: 0x665650 },
+  bloomB: { sand: 0xe5c68e, sandWet: 0xba945f, grass: 0xc8a050, grass2: 0xa67c42, rock: 0x94806e, rock2: 0x665650 },
 };
 
 const TREES = new Set<PropType>(['tree', 'treeB', 'bloom', 'pine', 'cypress', 'palm', 'palmB']);
@@ -219,6 +219,7 @@ export class Island {
       for (let t = 0, made = 0; t < count * (o.tries ?? 14) && made < count; t++) {
         let x: number, z: number; const a = rng.range(0, TAU);
         if (o.near) { const w = woods[Math.floor(rng.next() * woods.length)], d = rng.range(1.3, o.near); x = w.x + Math.cos(a) * d; z = w.z + Math.sin(a) * d; } else { const d = Math.sqrt(rng.next()) * r * 1.35; x = this.x + Math.cos(a) * d; z = this.z + Math.sin(a) * d; }
+        if (type === 'volcano' && d2s(x - this.x, z - this.z) < (r * 0.25) ** 2) continue; // nothing grows in the crater
         const y = this.height(x, z), g = want(y, this.slope(x, z), U(x, z)); if (!g || !open(x, z, pad)) continue;
         this.addProp(g[0], x, z, g[1], rng); made++; const p = this.props[this.props.length - 1];
         if (o.lie) { const e = 0.8, gx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e), gz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e), k = hyp(gx, gz); p.tilt = Math.atan(k); if (k > 0.06) p.yaw = Math.atan2(-gx, -gz); }
