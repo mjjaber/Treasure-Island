@@ -99,7 +99,7 @@ export const HUSHWATER: Isle = {
 
     t.trail([87, 3], [80, 4.5], [74, 3.5], [66, 4], [58, 5]); t.trail([68, 4], [68, -14], [64, -34], [52, -50], [28, -62], [2, -65], [-20, -64], [-34, -60], [-46, -55]); t.trail([68, 4], [68, 24], [58, 44], [34, 60], [6, 64], [-22, 66], [-42, 56], [-55, 40]); t.trail([6, 64], [4, 55]);
     t.trail([20, -1.5], [13, 1], [6, 2.5], [-6, 2], [-16, 3], [-24, -4], [-29, -13]); t.trail([-16, 3], [-32, 4], [-40, 1]);
-    for (const [x, z, r] of [[64, -46, 7], [-16, 62, 7], [70, 16, 6]]) put(i, t, 'motes', { k: 'dust', x: i.x + x, z: i.z + z, rx: r, h: 3, n: 16, col: 0xe8eef0 }); for (const [x, z] of [[34, -12], [32, 10], [2, 40], [-10, 42], [14, -34]]) put(i, t, 'life', { k: 'koi', x: i.x + x, z: i.z + z, y: z > 39 ? -2.2 : -0.5, r: 5, n: 4, col: 0x9fb0b4 });
+    for (const [x, z, r] of [[64, -46, 7], [-16, 62, 7], [70, 16, 6]]) put(i, t, 'motes', { k: 'dust', x: i.x + x, z: i.z + z, rx: r, h: 3, n: 16, col: 0xe8eef0 }); for (const [x, z] of [[36, -11], [2, 40], [-10, 42], [14, -34]]) put(i, t, 'life', { k: 'koi', x: i.x + x, z: i.z + z, y: z > 39 ? -2.2 : -0.5, r: 5, n: 4, col: 0x9fb0b4 });
     put(i, t, 'life', { k: 'bird', x: i.x + 36, z: i.z - 7.2, y: 8.9, r: 0.8, n: 2, col: 0xa8b0b4 }); put(i, t, 'life', { k: 'frog', x: rx - 1.4, z: rz + 1.4, r: 1, n: 2 }); put(i, t, 'motes', { k: 'fireflies', x: rx, z: rz, rx: 4, h: 3, n: 14 }); put(i, t, 'motes', { k: 'drips', x: rx, z: rz, y: 1.8, rx: 3, h: 3.2, n: 7 }); t.noise('wind', hx, hy + 2, hz, 22, 0.5); t.noise('hum', tx, 1, tz, 16, 0.25);
   },
 };
