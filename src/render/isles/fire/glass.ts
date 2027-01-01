@@ -8,7 +8,7 @@ import { from } from '../../../world/isles/fire/ground';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
 import type { IsleArt, Kit } from '../kit';
 import { lively, Skin, Stuff } from '../stuff';
-import { add, block, brick, cross, hexa, kit, len, part, put3, shard, sub, unit } from './bits';
+import { add, block, brick, cross, hexa, kit, len, part, put3, shard, slab, sub, unit } from './bits';
 import { bolt, Rays } from './light';
 import { sheet } from './woman';
 
@@ -33,6 +33,13 @@ function egg(s: Stuff, fine: boolean) {
   for (let j = 1; j <= m; j++) for (let i = 1; i <= n; i++) { const q = [I[j - 1][i - 1], I[j - 1][i], I[j][i], I[j][i - 1]], mid = [0, 1, 2].map((e) => (q[0][e] + q[1][e] + q[2][e] + q[3][e]) / 4) as V3; if (mid[1] < EGG.floor - 1.4) continue; const inn = unit([cx - mid[0], (EGG.y + 4 - mid[1]) * 0.7, cz - mid[2]]), tip = add(add(mid, inn, R.range(0.45, 1.5)), [R.range(-0.5, 0.5), R.range(-0.4, 0.5), R.range(-0.5, 0.5)]), c = mixHex(hue(mid[1]), R.chance(0.14) ? 0x62d8d0 : 0xb080ff, R.next() * 0.3), sd = R.next(); for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4]; let nn = unit(cross(sub(b, a), sub(tip, a))); const back = nn[0] * inn[0] + nn[1] * inn[1] + nn[2] * inn[2] < 0; if (back) nn = [-nn[0], -nn[1], -nn[2]]; const W = len(sub(a, b)), v = [a, b, tip].map((p, w) => { const j2 = G.v(p, nn, c, 1, w === 2 ? 1 : 0.15, sd); G.x('wa', mid[0], mid[1], mid[2], 0.42).x('wb', w === 0 ? 0 : w === 1 ? W : W * 0.5, w === 0 ? W : w === 1 ? 0 : W * 0.5, 9, 0); return j2; }); back ? G.f(v[0], v[2], v[1]) : G.f(...v); } }
   if (fine) for (let k = 0; k < (s.tier > 1 ? 96 : 40); k++) { const u = R.range(0.04, 0.96), v = k % 3 ? R.range(0.16, 0.42) : R.range(0.4, 0.97), p = at(u, v, k1 * 1.03, 0), t = at(u + R.range(-0.02, 0.02), v, k1 * R.range(0.66, 0.84), 0), low = v < 0.3; if (Math.hypot(p[0] - s.k.isl.x - HEART[0], p[2] - s.k.isl.z - HEART[1] + 2) < 3.6 && p[1] < 11) continue; if (low) t[1] += R.range(0.6, 3); shard(G, R, p, t, R.range(0.2, 0.62), mixHex(hue(p[1]), R.chance(0.16) ? 0x58d8cc : 0xe8d0ff, R.next() * 0.5), { glow: 0.5, col2: 0xe8dcff }); }
   s.geo('glass', G.build());
+}
+/** What one walks on inside the egg: the flat ends of crystals that grew up to here and stopped, and the crumbs of the ones that did not. */
+function ground(s: Stuff) {
+  const x = s.k.isl.x + EGG.x, z = s.k.isl.z + EGG.z, g = new Skin(), G = new Skin(), R = new Rng(191), r0 = 1.02, hue = [0x6a4cb0, 0x8a68d0, 0x5a3c9c, 0x9c84d8, 0x5c8cb0];
+  for (let b = -9; b <= 9; b++) for (let a = -8; a <= 8; a++) { const X = (a + (b & 1) * 0.5) * r0 * 1.78 + R.range(-0.05, 0.05), Z = b * r0 * 1.54 + R.range(-0.05, 0.05), d = Math.hypot(X / (EGG.rx - 4), (Z - 0.5) / (EGG.rz - 4)); if (d > 1.02 || Math.hypot(X, Z) < 4.1 || (Z > 9 && Math.abs(X) > 2.5) || R.chance(s.tier ? 0.24 + 0.2 * (1 - d) : 0.6)) continue; slab(g, R, x + X, s.ground(x + X, z + Z) + R.range(0.0, 0.05), z + Z, r0 * R.range(0.82, 0.99), tone(mixHex(hue[R.int(0, 4)], 0xb8a8d8, R.next() * 0.35), R.range(0.8, 1.15)), R.range(-0.05, 0.05)); }
+  for (let k = 0; k < [14, 40, 84][Math.min(2, s.tier)]; k++) { const t = R.range(0, TAU), q = k % 4 ? R.range(0.84, 1.02) : R.range(0.45, 0.84), X = x + Math.cos(t) * q * (EGG.rx - 3.4), Z = z + Math.sin(t) * q * (EGG.rz - 3.4); if (Math.sin(t) > 0.8) continue; const y = s.ground(X, Z), h = (k % 4 ? R.range(0.25, 1.0) : R.range(0.08, 0.3)), v = R.range(0, TAU), o = k % 4 ? 0.35 : 1.4; shard(G, R, [X, y - 0.12, Z], [X - Math.cos(t) * h * o * 0.6 + Math.cos(v) * h * 0.2, y + h, Z - Math.sin(t) * h * o * 0.6 + Math.sin(v) * h * 0.2], h * R.range(0.16, 0.24) + 0.03, mixHex(hue[R.int(0, 4)], 0xd8c8ff, R.next() * 0.5), { glow: 0.5, m: 5 }); }
+  s.stones(g, 0); s.geo('glass', G.build());
 }
 /** Pieces of the shell where they fell, hollow side up: dull below, banded at the edge, a small garden of crystal inside. And the splinters in between. */
 function pieces(s: Stuff) {
@@ -128,7 +135,7 @@ const F = { ray: 0, flare: 5, end: 11, sing: 12, bolt: 20, strike: 18, n: 20 + 4
 
 export const GLASS_ART: IsleArt = {
   far(k) { const s = kit(k); for (const _ of s.all('far')); tall(s, false); egg(s, false); for (const _ of s.done()); },
-  *near(k) { const s = kit(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; pipes(s); yield; camp(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
+  *near(k) { const s = kit(k); yield* s.all(); tall(s, true); yield; egg(s, true); yield; ground(s); yield; pieces(s); yield; heart(s); yield; needle(s); yield; for (let i = 0; i < WOOD.length; i += 2) { wood(s, i, i + 2); yield; } eye(s); yield; for (let m = 0; m < 4; m++) { mirror(s, m); yield; } choir(s); yield; pebbles(s); yield; sister(s); yield; pipes(s); yield; camp(s); yield; yield* s.done(); rays.set(k, new Rays(k, F.n)); },
   live(k) {
     const go = lively(k), r = rays.get(k), i = k.isl, W = (p: [number, number], y = LIGHT): V3 => [i.x + p[0], y, i.z + p[1]], q = TALL[0], tip: V3 = [i.x + q.x + q.lx, i.height(i.x + q.x, i.z + q.z) + q.h, i.z + q.z + q.lz]; let state = '', strike = -1, lit = [0, 0, 0, 0, 0, 0], n = 0; const ease = new Float32Array(6);
     return (c) => {
