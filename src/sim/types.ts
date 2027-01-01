@@ -13,7 +13,7 @@ export interface ShipS {
   seed?: number; feats?: Feats; scars?: number[];
 }
 export interface PlayerS { id: number; name: string; look: Look; x: number; y: number; z: number; yaw: number; pitch: number; space: number; anim: string; tool: string; hp: number; carry: number; st: string; sp: number; dead: boolean; seen: number; /** what the fishing line is doing, packed small for the crew: see LINE in player/fishing.ts */ fi?: number[]; }
-export type MobType = 'd' | 's' | 'm' | 'k' | 't' | 'c' | 'f' | 'w';
+export type MobType = 'd' | 's' | 'm' | 'k' | 't' | 'c' | 'f' | 'w' | 'v';
 export interface Mob {
   id: number; type: MobType; v: number; x: number; y: number; z: number; yaw: number; hp: number; mhp: number; st: string; t: number; space: number; tx: number; tz: number; name?: string;
   // host only

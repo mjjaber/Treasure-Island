@@ -30,6 +30,8 @@ export const INKWELL = { name: 'The Inkwell', x: 430, z: -400, r: 120 };
 export const GALLOW = { name: 'Gallow Deep', x: -560, z: -260, r: 0 };
 /** Where the great whale sings. */
 export const HOLLOW = { name: 'The Hollow Sound', x: -540, z: 780, r: 150 };
+/** Cold water in the north, where something very long is asleep. */
+export const COIL = { name: 'The Cold Coil', x: 0, z: -1040, r: 120 };
 export const MAWS = { name: 'The Maw', x: 60, z: 560, r: 120 };
 /** Sunken ships and ruins: [x, z, kind, depth of the floor there] */
 export const DIVES: { name: string; x: number; z: number; kind: 'wreck' | 'ruin'; yaw: number; floor: number }[] = [

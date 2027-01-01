@@ -122,7 +122,8 @@ export class Sculpt {
   }
 
   /** Round or flattened tube along a path. `r` per point: one radius, or [sideways, along `up`]. Ends close to a soft tip unless `open`. */
-  tube(path: V3[], r: (number | [number, number])[], seg: number, o: { up?: V3; open?: boolean; loop?: boolean; col?: (i: number, j: number) => number; bind?: (i: number) => Bind; glow?: (i: number) => number; cross?: boolean; e?: number } = {}) {
+  tube(path: V3[], r: number | (number | [number, number])[], seg: number, o: { up?: V3; open?: boolean; loop?: boolean; col?: (i: number, j: number) => number; bind?: (i: number) => Bind; glow?: (i: number) => number; cross?: boolean; e?: number } = {}) {
+    if (typeof r === 'number') r = path.map(() => r as number);
     const n = this.seg(seg, 3), R: V3[][] = [], N = path.length; let up = unit(o.up ?? [0.13, 0.99, 0.05]); const two = (k: number): [number, number] => { const q = r[Math.min(r.length - 1, k)]; return typeof q === 'number' ? [q, q] : q; };
     const map: number[] = []; const ring = (c: V3, sd: V3, ud: V3, a: number, b: number, k: number) => { const row: V3[] = [], pw = 2 / (o.e ?? 2); for (let j = 0; j <= n; j++) { const t = (j / n) * TAU, s0 = Math.sin(t), c0 = Math.cos(t), s = Math.sign(s0) * Math.pow(Math.abs(s0), pw) * a, q = Math.sign(c0) * Math.pow(Math.abs(c0), pw) * b; row.push([c[0] + sd[0] * s + ud[0] * q, c[1] + sd[1] * s + ud[1] * q, c[2] + sd[2] * s + ud[2] * q]); } row[n] = [...row[0]]; R.push(row); map.push(k); };
     for (let i = 0; i < N; i++) {
