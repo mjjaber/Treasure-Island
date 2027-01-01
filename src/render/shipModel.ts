@@ -107,7 +107,7 @@ export class ShipModel {
     const r = this.now!, [h, g, rp, m, i] = r.parts, M = m.userData, c = r.fit.plan.cut, E = Infinity, ax = Math.abs(cam.x), az = Math.abs(cam.z);
     const inside = ax < s.B * 0.5 && az < s.L * 0.5 && cam.y < (cam.z > s.zq ? s.qdY : s.deckY) + 0.1, hatch = Math.hypot(cam.x, cam.y - s.deckY, cam.z - (s.hatch.z0 + s.hatch.z1) / 2), peek = inside || hatch < 6.5, deep = inside && hatch > 3.6, aboard = az < s.L * 0.5 - 1 && ax < halfW(s, cam.z) - 0.4 && cam.y < s.deckY + 3.4;
     this.afar = d > (this.afar ? SMALL - 15 : SMALL); const ashore = cam.y < s.deckY + 0.7 && !inside; // from the water nobody sees what lies on deck
-    i.visible = peek; span(i.geometry, inside ? 0 : c.i[1], E); span(g.geometry, peek ? 0 : c.g[0], this.afar || inside ? c.g[1] : ashore ? c.g[2] : E);
+    i.visible = peek || !aboard; span(i.geometry, inside ? 0 : peek ? c.i[1] : c.i[2], inside || aboard ? c.i[2] : E); span(g.geometry, peek ? 0 : c.g[0], this.afar || inside ? c.g[1] : ashore ? c.g[2] : E);
     // a few steps away nobody can tell the simpler wheel, guns and lamps from the fine ones
     if (M.fine) { const gap = Math.hypot(Math.max(0, ax - s.B / 2), Math.max(0, az - s.L / 2), Math.max(0, cam.y - s.qdY - 2)); m.geometry = gap < (m.geometry === M.fine ? 14 : 12) ? M.fine : M.plain; } const q = m.geometry === M.plain ? M.cut : c.m; span(m.geometry, inside ? 0 : peek ? q[0] : q[1], this.afar || deep ? q[2] : E);
     h.visible = !inside && !aboard; rp.visible = d < 420 && !deep; m.visible = d < 300; for (const k of [...r.sails, r.jib]) k.visible = !deep;

@@ -7,6 +7,7 @@ import type { Seed } from './luck';
 export interface Yard {
   F: Form; s: ShipSpec; /** rich version, or the light one for far ships and weak machines */ rich: boolean; ghost: boolean; prow: number;
   /** four random numbers that are this ship's own (shaders know them as uSeed) */ seed: Seed; /** more of them: row k of random numbers, the same in the rich and the light version */ roll: (k: number) => () => number; /** what trophies to show, see `steps` in luck.ts */ feats: number[]; /** the side (1 = starboard) where a stolen sign is nailed on; the fishing net hangs on the other */ side: 1 | -1;
+  /** What can only be seen from outside the ship; it is left out while the camera is on board. */ o: Forge;
   /** fixed parts */ g: Forge; /** outer planking */ h: Forge; /** ropes */ r: Forge; /** moving parts */ m: Forge; /** things in the hold */ i: Forge;
 }
 export const IRON = 0x3b3d47, OAK = 0x9a6a42, DARK = 0x5f4230, ROPE = 0xbf9f68, TAR = 0x4a382c, BRASS = 0xd9a441, CREAM = 0xf1e2c2, PINE = 0xc99f6b;
@@ -27,10 +28,10 @@ export function rope(y: Yard, a: V, b: V, r = 0.022, sag = 0, hex = TAR, seg = y
 }
 /** Coil of rope hanging on a peg, seen from the front (local -z is the wall side). */
 export function coil(y: Yard, g: Forge, x: number, yy: number, z: number, s = 1, hex = ROPE) {
-  const seg = y.rich ? 9 : 5; g.color(hex).mat('cloth'); if (y.rich) g.box(x, yy - 0.06 * s, z + 0.04 * s, 0.11 * s, 0.045 * s, 0.085 * s, 0); for (let k = 0; k < 1; k++) { const p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832; const w = 0.045 + 0.035 * (1 - Math.cos(a)) * 0.5 + k * 0.02; p.push([x + Math.sin(a) * w * s * (k === 1 ? 0.8 : 1), yy - (0.19 + k * 0.012) * s + Math.cos(a) * (0.2 + k * 0.022) * s, z + 0.03 * s + (k % 2) * 0.02]); } g.tube(p, 0.037 * s, y.rich ? 4 : 3, { caps: false, up: [0, 0, 1] }); }
+  const seg = y.rich ? 8 : 5; g.color(hex).mat('cloth'); if (y.rich) g.box(x, yy - 0.06 * s, z + 0.04 * s, 0.11 * s, 0.045 * s, 0.085 * s, 0); for (let k = 0; k < 1; k++) { const p: V[] = []; for (let i = 0; i <= seg; i++) { const a = (i / seg) * 6.2832; const w = 0.045 + 0.035 * (1 - Math.cos(a)) * 0.5 + k * 0.02; p.push([x + Math.sin(a) * w * s * (k === 1 ? 0.8 : 1), yy - (0.19 + k * 0.012) * s + Math.cos(a) * (0.2 + k * 0.022) * s, z + 0.03 * s + (k % 2) * 0.02]); } g.tube(p, 0.038 * s, 3, { caps: false, up: [0, 0, 1] }); }
 }
 /** Coil lying on deck. */
-export function flake(y: Yard, g: Forge, x: number, yy: number, z: number, R: number, hex = ROPE, n = 3) { g.color(hex).mat('cloth'); for (let k = 0; k < n; k++) g.ring(x, yy + 0.03 + (k % 3) * 0.045, z, R - Math.floor(k / 3) * 0.07 - (k % 2) * 0.012, 0.032, y.rich ? 11 : 7, 3); }
+export function flake(y: Yard, g: Forge, x: number, yy: number, z: number, R: number, hex = ROPE, n = 3) { g.color(hex).mat('cloth'); for (let k = 0; k < n; k++) g.ring(x, yy + 0.03 + (k % 3) * 0.045, z, R - Math.floor(k / 3) * 0.07 - (k % 2) * 0.012, 0.032, y.rich ? 9 : 6, 3); }
 /** Barrel standing on y. */
 export function barrel(y: Yard, g: Forge, x: number, yy: number, z: number, R = 0.34, H = 0.8, hex = OAK, lid = true) {
   const s = y.rich ? 12 : 7; g.push(x, yy, z, g.rnd() * 6); g.color(hex).mat('wood').lathe([[R * 0.78, 0], [R * 0.93, H * 0.2], [R, H * 0.5], [R * 0.93, H * 0.8], [R * 0.78, H]], s, { stave: true }); g.color(hex).lathe([[R * 0.78, H], [R * 0.68, H - 0.03]], s, { k: () => 0.9 }); if (lid) { g.color(hex).disc([0, H - 0.045, 0], [0, 1, 0], R * 0.7, s); }
@@ -41,7 +42,7 @@ export function crate(y: Yard, g: Forge, x: number, yy: number, z: number, s = 0
   g.push(x, yy, z, ry).color(hex).mat('wood').box(0, s / 2, 0, s * 0.92, s * 0.92, s * 0.92, 0); g.color(hex); const t = s * 0.12; if (y.rich) { for (const a of [-1, 1]) { for (const b of [-1, 1]) { g.box(a * (s - t) / 2, s / 2, b * (s - t) / 2, t, s, t, 0.012, 1, 1, 0.82); g.box(0, s / 2 + (a * (s - t)) / 2, (b * (s - t)) / 2, s - t * 2, t, t, 0.012, 1, 1, 0.86); g.box((b * (s - t)) / 2, s / 2 + (a * (s - t)) / 2, 0, t, t, s - t * 2, 0.012, 1, 1, 0.86); } } } else g.box(0, s / 2, 0, s, s * 0.2, s, 0, 1, 1, 0.8); g.pop();
 }
 /** Turned post: foot, belly, neck. Stands on y, height h. */
-export function baluster(y: Yard, g: Forge, x: number, yy: number, z: number, h: number, r = 0.05) { if (!y.rich) { g.tube([[x, yy, z], [x, yy + h, z]], r * 0.8, 3, { caps: false }); return; } g.push(x, yy, z); g.lathe([[r, 0], [r * 0.5, h * 0.14], [r * 1.05, h * 0.36], [r * 0.45, h * 0.8], [r * 0.8, h]], 5); g.pop(); }
+export function baluster(y: Yard, g: Forge, x: number, yy: number, z: number, h: number, r = 0.05) { if (!y.rich) { g.tube([[x, yy, z], [x, yy + h, z]], r * 0.8, 3, { caps: false }); return; } g.push(x, yy, z); g.lathe([[r, 0], [r * 0.5, h * 0.14], [r * 1.05, h * 0.36], [r * 0.45, h * 0.8], [r * 0.8, h]], y.F.big ? 4 : 5); g.pop(); }
 /**
  * Ship's lantern hanging from its ring at (x, y, z); about 0.62 m tall at k = 1. Panes glow with the ship's light.
  */

@@ -6,7 +6,7 @@ import { hull } from './hull';
 import { decks, gear, spar } from './deck';
 import { hangings, machines } from './movers';
 import { garland, jibs, rigging, sail } from './rig';
-import { cabin, holdShell, holdThings } from './hold';
+import { cabin, dusk, holdShell, holdThings } from './hold';
 import { clutter, mended, wares } from './clutter';
 import { below } from './below';
 import { trophies } from './trophies';
@@ -18,7 +18,7 @@ import type { Paint } from '../shipModel';
 /**
  * A ship of one make without its colours: outer planking, fixed parts, ropes, moving parts, things in the hold.
  * `cut` says where groups end, in triangles, so that only what can be seen is drawn:
- * g = inside of the hold | hull, decks, masts, trophies | deck gear | clutter; m = deep below | under the hatch | what shows from afar | the rest; i = deep below | cabin | what shows through the hatch.
+ * g = inside of the hold | hull, decks, masts, trophies | deck gear | clutter; m = deep below | under the hatch | what shows from afar | the rest; i = deep below | cabin | what shows through the hatch | what hangs outside (in the light version that is part of g).
  */
 export interface Plan { h: Shape; g: Shape; r: Shape; m: Shape; i: Shape; cut: { g: number[]; m: number[]; i: number[] }; }
 export const PARTS = ['h', 'g', 'r', 'm', 'i'] as const;
@@ -41,9 +41,9 @@ function tidy<T>(store: Store<T>, keep: number, drop?: (t: T) => void) { const i
 const plans: Store<Plan> = new Map(), planKey = (q: Make, rich: boolean) => `${q.kind}${q.ghost ? 9 : q.prow}${rich ? 'r' : 'l'}${q.luck.n}.${steps(q.luck.feats).join('.')}`;
 /** The steps of building one ship. */
 export function draw(q: Make, rich: boolean): Job<Plan> {
-  const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge() }; if (!rich) for (const k of PARTS) y[k].coarse = true;
+  const s = SHIPS[q.kind], y: Yard = { F: new Form(s), s, rich, ghost: q.ghost, prow: q.prow, seed: q.luck.seed, feats: steps(q.luck.feats), side: q.luck.n % 2 ? 1 : -1, roll: (k) => dice(q.luck.n * 97 + k), g: new Forge(), h: new Forge(), r: new Forge(1), m: new Forge(2), i: new Forge(), o: null as never }; y.o = rich ? y.i : y.g; if (!rich) for (const k of PARTS) y[k].coarse = true;
   const j: Job<Plan> = { steps: [], n: 0 }, out = { cut: { g: [], m: [], i: [] } } as unknown as Plan, add = (f: () => void, ...ends: ('g' | 'm' | 'i')[]) => j.steps.push(() => { f(); for (const k of ends) out.cut[k].push(y[k].ni / 3); }), all = (L: (() => void)[], ...ends: ('g' | 'm' | 'i')[]) => L.forEach((f, i) => add(f, ...(i === L.length - 1 ? ends : [])));
-  add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => holdThings(y), 'i', 'm');
+  add(() => holdShell(y), 'g'); all(below(y), 'i', 'm'); add(() => cabin(y), 'i'); add(() => { holdThings(y); dusk(y); }, 'i', 'm');
   add(() => hull(y)); add(() => rigging(y)); add(() => { decks(y); spar(y); }); add(() => { hangings(y); if (!q.ghost) garland(y); }); add(() => trophies(y)); add(() => mended(y)); add(() => wares(y), 'g', 'm');
   add(() => gear(y), 'g'); add(() => machines(y)); all(clutter(y), 'g', 'm');
   for (const k of PARTS) add(() => { out[k] = y[k].done(); }); add(() => { j.out = out; }); return j;

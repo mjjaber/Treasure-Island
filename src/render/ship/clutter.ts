@@ -4,11 +4,11 @@ import { at, bucket } from './deck';
 import { smoothLine } from './hull';
 import { coil, CREAM, crate, DARK, flake, IRON, OAK, PINE, rope, ROPE, Yard } from './kit';
 import { moving } from './movers';
-import { board } from './papers';
+import { board, plank, SIGN_Z } from './papers';
 import { aboard, axe, BONE, bottle, broom, candle, cask, chain, charm, chest, CLOTHS, coins, crabpot, cutlass, fish, flank, floats, GLASS, grapnel, harpoon, mesh, oddLamp, orb, parrot, powder, RUST, shot, skull, starfish, stitches, tankard, wall, wash } from './props';
 
 /** Planks from wherever they could be had. */
-const BOARDS = [0xc9a06a, 0x8f8a80, 0x4f7468, 0x8f3f2e, 0xb98a4e, 0x6a4a34, 0xa9a08a];
+const BOARDS = [0xa97c48, 0x6f6a62, 0x3f6a5e, 0x8a3524, 0x9a6c38, 0x5a3c28, 0x7d6a50];
 const pickOf = <T>(r: () => number, L: readonly T[]) => L[Math.floor(r() * L.length * 0.9999)];
 /** The same things in another order on every ship. */
 const shuffle = <T>(r: () => number, L: T[]) => { const q = L.slice(); for (let i = q.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [q[i], q[k]] = [q[k], q[i]]; } return q; };
@@ -21,13 +21,13 @@ export function mended(y: Yard) {
 export function wares(y: Yard) { if (y.ghost) return; const r = y.roll(3), a = [0, 1, 2].map(() => (r() < 0.5 ? 1 : -1)); overboard(y, a[0]); lines(y, a[1]); awning(y, a[2]); fishnet(y, -y.side); }
 /** Boards, plates and half a door, nailed over old holes. Every ship has hers in other places. */
 function repairs(y: Yard) {
-  const { F, g, rich } = y, r = y.roll(1), n = F.big ? 13 : 10, busy = [...F.gaps.map((q) => [q.z0 - 0.35, q.z1 + 0.35])], sign = F.big ? 1.55 : 2.55; for (let i = 0, k = 0; i < n && k < 60; k++) {
-    const sd = r() < 0.5 ? 1 : -1, z = lerp(-F.H * 0.74, F.H * 0.86, r()), low = r() < 0.72, yy = low ? lerp(0.35, F.sheer(z) - 0.3, r()) : F.sheer(z) + 0.42, L = 0.55 + r() * 0.75, kind = r(), tone = pickOf(r, BOARDS), tilt = (r() - 0.5) * 0.34, a = r(), b = r(); if (busy.some(([p, q]) => z + L / 2 > p && z - L / 2 < q && (!low || yy > F.sill - 0.5)) || (!y.ghost && Math.abs(z - sign) < 1.1)) continue; busy.push([z - L / 2 - 0.1, z + L / 2 + 0.1]); i++;
+  const { F, rich } = y, g = y.o, r = y.roll(1), n = F.big ? 10 : 7, busy = [...F.gaps.map((q) => [q.z0 - 0.35, q.z1 + 0.35])], sign = SIGN_Z(F); for (let i = 0, k = 0; i < n && k < 60; k++) {
+    const sd = r() < 0.5 ? 1 : -1, z = lerp(-F.H * 0.74, F.H * 0.86, r()), low = r() < 0.72, yy = low ? lerp(0.35, F.sheer(z) - 0.3, r()) : F.sheer(z) + 0.42, L = 0.55 + r() * 0.75, kind = r(), tone = pickOf(r, BOARDS), tilt = (r() - 0.5) * 0.34, a = r(), b = r(); if (busy.some(([p, q]) => z + L / 2 > p && z - L / 2 < q && (!low || yy > F.sill - 0.5)) || (!y.ghost && Math.abs(z - sign) < 1.35)) continue; busy.push([z - L / 2 - 0.1, z + L / 2 + 0.1]); i++;
     aboard([g], sd, () => flank(y, [g], z, yy, () => { const q = (c: number, x: number, v: number, l: number, h: number, rz: number, o = 0.07) => { g.push(x, v, o, 0, 0, rz).color(c).mat('wood').box(0, 0, 0, l, h, 0.05, 0.014); if (rich) for (const e of [-1, 1]) nail(g, e * (l / 2 - 0.05), h * 0.2 * e, 0.027); g.pop(); };
-      if (kind < 0.24) { g.push(0, 0, 0.075, 0, 0, tilt * 0.6).color(RUST).mat('metal').box(0, 0, 0, L * 0.72, 0.44, 0.03, 0.01); g.color(0x5f3322); if (rich) for (const X of [-1, 0, 1]) for (const Y of [-1, 1]) g.ball(X * L * 0.3, Y * 0.17, 0.016, 0.022, 0.022, 0.014, 5); g.pop(); } // a sheet of iron
-      else if (kind < 0.5) { q(tone, 0, 0.1, L, 0.17, tilt); q(pickOf(() => a, BOARDS), 0.06, -0.1, L * 0.86, 0.16, tilt * 0.3 - 0.06); } // two boards
-      else if (kind < 0.68) { q(tone, 0, 0, L, 0.17, 0.42 + tilt); q(pickOf(() => b, BOARDS), 0, 0, L * 0.9, 0.15, -0.4 + tilt, 0.105); } // a cross
-      else if (kind < 0.8 && low) { const c = pickOf(() => a, [0x4f7468, 0x8f3f2e, 0x3f5f7a, 0xb98a3a]); g.push(0, 0, 0.075, 0, 0, 1.571 + tilt * 0.3).color(c).mat('wood').box(0, 0, 0, 0.52, 0.86, 0.045, 0.016); g.color(c).box(0, 0.21, 0.02, 0.34, 0.28, 0.03, 0.012, 1, 1, 0.8).box(0, -0.18, 0.02, 0.34, 0.34, 0.03, 0.012, 1, 1, 0.8); if (rich) { g.color(0xb98a3a).mat('metal').ball(0.2, 0.02, 0.05, 0.03, 0.03, 0.03, 6); g.color(IRON); for (const v of [0.3, -0.3]) g.box(-0.16, v, 0.03, 0.22, 0.05, 0.015, 0); } g.pop(); } // half a cupboard door, sideways
+      if (kind < 0.12) { g.push(0, 0, 0.075, 0, 0, tilt * 0.6).color(RUST).mat('metal').box(0, 0, 0, L * 0.72, 0.44, 0.03, 0.01); g.color(0x5f3322); if (rich) for (const X of [-1, 0, 1]) for (const Y of [-1, 1]) g.ball(X * L * 0.3, Y * 0.17, 0.016, 0.022, 0.022, 0.014, 5); g.pop(); } // a sheet of iron
+      else if (kind < 0.4) { q(tone, 0, 0.1, L, 0.17, tilt); q(pickOf(() => a, BOARDS), 0.06, -0.1, L * 0.86, 0.16, tilt * 0.3 - 0.06); } // two boards
+      else if (kind < 0.66) { q(tone, 0, 0, L, 0.17, 0.42 + tilt); q(pickOf(() => b, BOARDS), 0, 0, L * 0.9, 0.15, -0.4 + tilt, 0.105); } // a cross
+      else if (kind < 0.88 && low) { const c = pickOf(() => a, [0x4f7468, 0x8f3f2e, 0x3f5f7a, 0xb98a3a]); g.push(0, 0, 0.075, 0, 0, 1.571 + tilt * 0.3).color(c).mat('wood').box(0, 0, 0, 0.52, 0.86, 0.045, 0.016); g.color(c).box(0, 0.21, 0.02, 0.34, 0.28, 0.03, 0.012, 1, 1, 0.8).box(0, -0.18, 0.02, 0.34, 0.34, 0.03, 0.012, 1, 1, 0.8); if (rich) { g.color(0xb98a3a).mat('metal').ball(0.2, 0.02, 0.05, 0.03, 0.03, 0.03, 6); g.color(IRON); for (const v of [0.3, -0.3]) g.box(-0.16, v, 0.03, 0.22, 0.05, 0.015, 0); } g.pop(); } // half a cupboard door, sideways
       else q(tone, 0, 0, L * 1.1, 0.2, tilt); })); }
 }
 /** The mast broke once. It was mended with battens and a lot of rope. */
@@ -36,7 +36,12 @@ function splint(y: Yard) {
 }
 const F2 = (y: Yard) => y.s.masts.length > 1;
 /** Frame of the name board: rope moulding and two rusty bolts. */
-function frame(y: Yard) { const { F, g, rich } = y, B = board(F), n = rich ? 12 : 6; g.color(0x2a1f1c).mat('wood'); g.sheet(n, 1, (i, j, o) => { const p = B((i / n) * 2 - 1, j, 0.06); o[0] = p[0] * 1.015; o[1] = p[1] + (j - 0.5) * 0.02; o[2] = p[2]; o[3] = p[0]; o[4] = j * 0.45; }); g.paint('gold', 0.8).mat('cloth'); for (const v of [-0.02, 1.02]) g.tube(Array.from({ length: n + 1 }, (_, i) => B((i / n) * 2.03 - 1.015, v, 0.06)), 0.032, rich ? 5 : 3); for (const e of [-1, 1]) g.tube([B(e * 1.015, -0.05, 0.06), B(e * 1.015, 1.05, 0.06)], 0.034, rich ? 5 : 3); if (rich) chain(y, g, [B(-0.93, 1.02, 0.1), B(-0.95, 1.4, 0.04)], 0.045), chain(y, g, [B(0.93, 1.02, 0.1), B(0.95, 1.4, 0.04)], 0.045); }
+function frame(y: Yard) {
+  const { F, rich } = y, g = y.o, B = board(F), n = rich ? 12 : 6, top = 0.137, edge = (P: (t: number, off: number) => V, off: number, n: number) => { for (const flip of [false, true]) g.sheet(n, 1, (i, j, o) => { const p = P(i / n, j * off); o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = (i / n) * 2; o[4] = j * 0.1; }, { flip }); };
+  g.color(0x2a1f1c).mat('wood'); for (const v of [-0.02, 1.02]) edge((t, o) => B((t * 2 - 1) * 1.015, v, o), top, n); for (const e of [-1, 1]) edge((t, o) => B(e * 1.015, t, o), top, 1); g.paint('gold', 0.8).mat('cloth'); for (const v of [-0.02, 1.02]) g.tube(Array.from({ length: n + 1 }, (_, i) => B((i / n) * 2.03 - 1.015, v, top)), 0.032, rich ? 5 : 3); for (const e of [-1, 1]) g.tube([B(e * 1.015, -0.05, top), B(e * 1.015, 1.05, top)], 0.034, rich ? 5 : 3); if (rich) for (const e of [-0.93, 0.93]) chain(y, g, [B(e, 1.02, top + 0.04), B(e * 1.02, 1.4, 0.05)], 0.045);
+  // the stolen sign has a board behind it, and big nails
+  const S = plank(F, y.side > 0 ? 1 : 2); g.color(0x4a3526).mat('wood'); for (const v of [-1, 1]) edge((t, o) => S(t * 2 - 1, v, o), 0.07, 2); for (const u of [-1, 1]) edge((t, o) => S(u, t * 2 - 1, o), 0.07, 1); if (rich) { g.color(RUST).mat('metal'); for (const u of [-0.9, 0.9]) for (const v of [-0.72, 0.72]) { const p = S(u, v, 0.075); g.ball(p[0], p[1], p[2], 0.014, 0.026, 0.026, 5); } }
+}
 /** What the sea took from the quarter rail was replaced with whatever was at hand: oars, iron bars, a crooked branch, bones. */
 function oddRail(y: Yard) {
   const { F, g, rich, s } = y, r = y.roll(4); for (const sd of [1, -1]) aboard([g, y.r], sd, () => { const z0 = s.zq + 0.35, z1 = F.H * 0.86, n = Math.round((z1 - z0) / 0.62), tops: V[] = []; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), b = F.rail(z), p = F.side(z, b), x = p.x - 0.04, h = 0.34 + (r() - 0.5) * 0.06, k = r(), dx = (r() - 0.5) * 0.05; tops.push([x + dx, b + h, p.z]);
@@ -46,7 +51,7 @@ function oddRail(y: Yard) {
 }
 /** Lashed to the outside: the gangplank and a rope ladder on one side, the spare anchor with its chain on the other. */
 function overboard(y: Yard, sd: number) {
-  const { F, g, rich, s } = y, zc = lerp(s.zq, F.H, 0.46), yy = s.qdY + 0.34, L = 2.5; aboard([g, y.r], sd, () => {
+  const { F, rich, s } = y, g = y.o, zc = lerp(s.zq, F.H, 0.46), yy = s.qdY + 0.34, L = 2.5; aboard([g, y.r], sd, () => {
     flank(y, [g], zc, yy, () => { g.color(0xa98a60).mat('wood').push(0, 0, 0.13, 0, 0, 0.035); g.box(0, 0, 0, L, 0.36, 0.05, 0.015); for (let i = 0; i < (rich ? 7 : 4); i++) g.color(BOARDS[i % 3 ? 5 : 1]).box(lerp(-L * 0.42, L * 0.42, i / (rich ? 6 : 3)), 0, 0.04, 0.05, 0.32, 0.03, 0); if (rich) { g.color(ROPE).mat('cloth'); for (const x of [-0.8, 0.75]) for (const d of [0, 0.045]) g.box(x + d, 0.0, 0.0, 0.03, 0.42, 0.1, 0.008).tube([[x + d, 0.2, 0.0], [x + d, 0.52, -0.04]], 0.014, 4); } g.pop(); });
     const lz = F.H * 0.9, b = F.rail(lz), pt = (v: number, e: number): V => { const q = F.side(lz, v); return [q.x + 0.1, v, q.z + e * 0.17]; }; for (const e of [-1, 1]) for (let i = 0; i < 4; i++) rope(y, pt(lerp(b, 0.15, i / 4), e), pt(lerp(b, 0.15, (i + 1) / 4), e), 0.016, 0, ROPE); const m = Math.round((b - 0.3) / 0.34); for (let i = 0; i < m; i++) { const q = pt(lerp(b - 0.25, 0.2, i / (m - 1)), 0); g.color(BOARDS[(i * 2) % 7]).mat('wood').push(q[0], q[1], q[2], 0, ((i * 7) % 3 - 1) * 0.1).box(0, 0, 0, 0.05, 0.04, 0.44, 0).pop(); } });
   aboard([g, y.r], -sd, () => flank(y, [g, y.r], zc, yy - 0.05, () => { g.push(0, 0, 0.13, 0, 0, 1.35, F.big ? 1.15 : 1); g.color(RUST).mat('metal'); const n = rich ? 7 : 4; g.tube([[0, 0.78, 0], [0, 0, 0], [0, -0.62, 0]], [0.045, 0.055, 0.07], n); g.tube(smoothLine([[-0.52, -0.2, 0], [-0.4, -0.46, 0], [0, -0.66, 0], [0.4, -0.46, 0], [0.52, -0.2, 0]], rich ? 3 : 1), rich ? [0.02, 0.05, 0.055, 0.062, 0.07, 0.075, 0.08, 0.075, 0.07, 0.062, 0.055, 0.05, 0.02] : [0.03, 0.06, 0.08, 0.06, 0.03], n, { up: [0, 0, 1] }); for (const a of [-1, 1]) g.push(a * 0.49, -0.26, 0, 0, 0, a * 0.45).box(0, 0, 0.02, 0.2, 0.26, 0.04, 0.01, 0.35, 1).pop(); g.push(0, 0.87, 0, 0, Math.PI / 2).ring(0, 0, 0, 0.085, 0.02, rich ? 10 : 6, 4).pop(); g.color(DARK).mat('wood').box(0, 0.62, 0.03, 1.05, 0.11, 0.1, 0.03); g.pop(); if (rich) { g.color(ROPE).mat('cloth'); for (const x of [-0.45, 0.35]) for (const d of [0, 0.05]) g.box(x + d, 0, 0.12, 0.035, 0.24, 0.2, 0.01); chain(y, g, [[-0.85, 0.1, 0.13], [-1.05, -0.22, 0.1], [-0.7, -0.5, 0.09], [-0.2, -0.42, 0.1], [0.3, -0.56, 0.09], [0.75, -0.3, 0.1], [0.9, 0.1, 0.06]], 0.06, RUST); } }));
