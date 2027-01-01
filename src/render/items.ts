@@ -3,8 +3,11 @@ import { GOODS } from './goods';
 import { Sculpt } from './sculpt';
 import { anyFish, rodGeo } from './rods';
 const cache = new Map<string, THREE.BufferGeometry>();
-/** Tackle and fish come from rods.ts, everything else from goods.ts. */
-export const itemGeo = (k: string) => { let g = cache.get(k); if (!g && GOODS[k]) { const m = new Sculpt(); GOODS[k](m); g = m.build(); cache.set(k, g); } if (!g && k === 'rod') cache.set(k, (g = rodGeo(0))); if (!g && k === 'fish') cache.set(k, (g = anyFish())); return g ?? null; };
+/** The model of a thing: tackle and fish from rods.ts, everything else from goods.ts. `low`: a lighter version for hands that are far away, and for the lowest quality level. */
+export const itemGeo = (k: string, low = false) => {
+  const id = low && GOODS[k] ? k + '-' : k; let g = cache.get(id); if (g) return g; if (GOODS[k]) { const m = new Sculpt(low ? 0.55 : 1); GOODS[k](m); g = m.build(); } else if (k === 'rod') g = rodGeo(0); else if (k === 'fish') g = anyFish(); else return null;
+  cache.set(id, g); return g;
+};
 /** What loot is worth and which trader cares. */
 export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'lamp' | 'tide' | 'any' }> = {
   chest0: { name: "Castaway's chest", value: 90, rep: 'map' }, chest1: { name: "Mariner's chest", value: 180, rep: 'map' }, chest2: { name: "Admiral's chest", value: 340, rep: 'map' }, chest3: { name: 'Royal coffer', value: 620, rep: 'map' }, chest4: { name: 'Lightbearer coffer', value: 1300, rep: 'map' },
@@ -14,7 +17,7 @@ export const LOOT: Record<string, { name: string; value: number; rep: 'map' | 'l
 /** How a thing sits in the hand: turn around X, shift, both hands, width that stretches with the hands, length of a blade. */
 export interface Grip { rx: number; y: number; z: number; two?: boolean; stretch?: number; blade?: number; tip?: number; }
 const GUN: Grip = { rx: -Math.PI / 2, y: 0, z: 0, tip: 0.4 };
-const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: -0.24 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
+const GRIPS: Record<string, Grip> = { sword: { rx: 0, y: 0, z: 0, blade: 0.82 }, pistol: GUN, scatter: GUN, spyglass: GUN, rod: { ...GUN, rx: 0, tip: 2 }, shovel: { rx: 0, y: 0, z: -0.24 }, mug: { rx: -Math.PI / 2, y: 0, z: 0 }, squeezebox: { rx: 0, y: 0, z: 0, two: true, stretch: 0.38 } };
 for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg', 'maw']) GRIPS[k] = { rx: 0, y: 0.1, z: -0.07, two: true };
 for (const k of ['relic', 'relic2', 'idol', 'pearl', 'moonpearl', 'nightpearl', 'core', 'bosscore', 'bottle']) GRIPS[k] = { rx: 0, y: 0.06, z: -0.03, two: true };
 const NO: Grip = { rx: 0, y: 0, z: 0 };

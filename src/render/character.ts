@@ -30,16 +30,20 @@ const CARRY: Record<string, string> = { crate: 'carryL', keg: 'carryL', maw: 'ca
 // Bodies are built the first time they are needed and shared by everyone with the same look.
 const near = new Map<string, THREE.BufferGeometry>(), far = new Map<string, THREE.BufferGeometry>();
 const bound = (g: THREE.BufferGeometry) => { g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2); return g; };
-const body = (map: Map<string, THREE.BufferGeometry>, key: string, make: () => THREE.BufferGeometry) => { let g = map.get(key); if (!g) map.set(key, (g = bound(make()))); return g; };
+/** One body at a time, with a rest after each that grows with the time it took, so a crowd never makes a long frame. Null: not yet. */
+const workshop = { next: 0, eager: false };
+const body = (map: Map<string, THREE.BufferGeometry>, key: string, make: () => THREE.BufferGeometry) => { let g = map.get(key); if (g) return g; const t = performance.now(); if (t < workshop.next && !workshop.eager) return null; map.set(key, (g = bound(make()))); const e = performance.now(); workshop.next = e + 20 + (e - t) * 3; return g; };
+/** Build every body at once when it is asked for (for pictures). */
+export const buildAtOnce = (on: boolean) => { workshop.eager = on; };
 const EMPTY = bound(new THREE.BufferGeometry());
 let born = 0;
 const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), MX = new THREE.Matrix4(), MY = new THREE.Matrix4();
 
 export class Character {
   root = new THREE.Group(); mesh: THREE.Mesh; held: THREE.Mesh | null = null; readonly uTint = { value: new THREE.Color(1, 1, 1) };
-  private fig: Figure; private key: string; private ghoul: boolean; private boss: boolean; private bones: THREE.Matrix4[]; private k: Solver; private heldK = ''; private trader: boolean; private sway = 1;
+  private fig: Figure; private key: string; private ghoul: boolean; private boss: boolean; private bones: THREE.Matrix4[]; private k: Solver; private heldK = ''; private trader: boolean; private sway = 1; private size = 1;
   // pose: where we are, where we came from, where the action wants us
-  private cur = new Pose(); private from = new Pose(); private tgt = new Pose(); private act = ''; private t = 0; private mixT = 1; private mood: V.Mood; private one = ''; private oneT = 0; private combo = 0; private comboT = 9; private hurtT = 0; private lastA = ''; private deadT = 0;
+  private cur = new Pose(); private from = new Pose(); private tgt = new Pose(); private act = ''; private t = 0; private mixT = 1; private mixIn = 0.2; private mood: V.Mood; private one = ''; private oneT = 0; private combo = 0; private comboT = 9; private hurtT = 0; private lastA = ''; private deadT = 0;
   // movement
   private px = NaN; private py = 0; private pz = 0; private yaw = 0; private lv = 0; private lx = NaN; private lz = 0; private lyaw = 0; private stray = 0; private fresh = true;
   // loose parts, face, blade
@@ -49,14 +53,15 @@ export class Character {
 
   constructor(look: Look | number, scale = 1, role: Role = '') {
     this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.fig = typeof look === 'number' ? drifter(look) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
-    this.mesh = new THREE.Mesh(EMPTY, figureMat(this.bones, this.uTint)); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale);
-    const s = (++born * 0.618034) % 1; this.mood = { t: 0, T: s * 50, dt: 0, seed: s * 9 + 1, v: 0, dx: 0, dz: -1, ph: s, turn: 0, acc: 0, vy: 0, look: 0, wheel: 0, deep: 0, held: '', habit: Math.floor(s * 97), land: 0 };
+    this.mesh = new THREE.Mesh(EMPTY, figureMat(this.bones, this.uTint)); this.mesh.castShadow = true; this.root.add(this.mesh); this.root.scale.setScalar(scale); this.size = scale;
+    const s = (++born * 0.618034) % 1; this.mood = { t: 0, T: s * 50, dt: 0, seed: s * 9 + 1, v: 0, dx: 0, dz: -1, ph: s, turn: 0, acc: 0, vy: 0, look: 0, wheel: 0, deep: 0, held: '', habit: Math.floor(s * 97), land: 0, stroke: s, rest: 1 }; if (role === 'keeper') this.hold('mug'); else if (role === 'harbour') this.hold('ledger');
   }
   /** Fix the personal quirks (way of standing, rhythm of blinking). */
   seed(n: number) { const s = (n * 0.618034) % 1; Object.assign(this.mood, { seed: s * 9 + 1, habit: n, T: s * 50, ph: s }); }
 
   hold(kind: string) {
-    if (kind === this.heldK) return; this.heldK = kind; if (this.held) { this.root.remove(this.held); this.held = null; } const g = kind ? itemGeo(kind) : null;
+    if (kind === this.heldK) return; this.heldK = kind; if (!this.fresh) { this.from.copy(this.cur); this.mixT = 0; } // the hand glides to its new grip
+    if (this.held) { this.root.remove(this.held); this.held = null; } const g = kind ? itemGeo(kind, !this.mesh.userData.near) : null;
     if (g) { this.held = new THREE.Mesh(g, M.base); this.held.matrixAutoUpdate = false; this.held.castShadow = true; this.root.add(this.held); } this.sway = 0;
   }
   /** Cut with whatever is in the hand. Cuts that follow each other quickly alternate. */
@@ -79,33 +84,38 @@ export class Character {
     this.t += dt; m.t = this.t; const act = set[n], p = this.tgt.clear(); act.f(p, m, this.k); this.hurtT = Math.max(0, this.hurtT - dt * 4); m.land = Math.max(0, m.land - dt * 4.2); V.absorb(p, { ...m, land: Math.sin(Math.min(1, m.land) * Math.PI * 0.5) * m.land }, this.hurtT * this.hurtT);
     this.k.torso(p); this.k.toBody(p, -1); this.k.toBody(p, 1); this.face(p, dt, n);
     // glide from the pose we had when the action began into the new one, which keeps moving meanwhile
-    if (this.mixT < 1) { this.mixT = Math.min(1, this.mixT + dt / act.in); const e = this.mixT; this.cur.copy(this.from).mix(p, e * e * (3 - 2 * e)); } else this.cur.copy(p);
-    this.k.solve(this.cur); this.dangle(dt); this.k.finish(this.cur); this.carry(dt, n); this.fresh = false;
+    if (this.mixT === 0) this.mixIn = Math.max(act.in, this.way(p) / (this.one.startsWith('cut') ? 14 : 8)); // a long way takes longer
+    if (this.mixT < 1) { this.mixT = Math.min(1, this.mixT + dt / this.mixIn); const e = this.mixT * this.mixT * (3 - 2 * this.mixT); this.cur.copy(this.from).mix(p, e); this.cur.arc(this.from.L, p.L, -1, e); this.cur.arc(this.from.R, p.R, 1, e); } else this.cur.copy(p);
+    this.k.dt = this.fresh ? 9 : dt; this.k.solve(this.cur); this.dangle(dt); this.k.finish(this.cur); this.carry(dt, n); this.fresh = false;
     const q = this.hurtT; this.uTint.value.setRGB(1 + q * 1.6, 1 + q * 0.25, 1 + q * 0.2);
   }
 
-  /** Near or far model. The far one is also all that the lowest quality level draws. */
+  /** How far hands, feet and head have to travel from where they are to the pose p. */
+  private way(p: Pose) { const f = this.from, g = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); return Math.max(g(f.L, p.L), g(f.R, p.R), g(f.FL, p.FL), g(f.FR, p.FR), Math.abs(f.b.y - p.b.y) + Math.abs(f.b.hx + f.b.bx - p.b.hx - p.b.bx)); }
+
+  /** Near or far model. The far one is also all that the lowest quality level draws. The near one is made in good time, well before it is needed. */
   private detail() {
-    const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.root.scale.x, lim = this.mesh.userData.near ? 21 : 18, n = quality.hi && d < lim; if (n === this.mesh.userData.near) return; this.mesh.userData.near = n;
-    this.mesh.geometry = n ? body(near, this.key, this.fig.near) : body(far, this.key, this.fig.far);
+    const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.size, u = this.mesh.userData; if (this.trader) this.root.scale.setScalar(this.size * Math.max(0.001, smooth(74, 66, d))); // traders grow in at the edge of sight
+    const ready = quality.hi && d < 45 && u.far ? body(near, this.key, this.fig.near) : null, n = !!ready && d < (u.near ? 21 : 18); if (u.far && n === u.near) return;
+    const g = n ? ready : body(far, this.key, this.fig.far); if (!g) return; u.far = true; u.near = n; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, !n)!;
   }
 
   /** Speed, direction, turning and falling, worked out from where the body was last time. */
   private motion(dt: number, a: string, speed: number) {
     const m = this.mood, r = this.root.position, h = Math.max(dt, 0.001), own = !Number.isNaN(this.lx), x = own ? this.lx : r.x, z = own ? this.lz : r.z, yaw = own ? this.lyaw : this.root.rotation.y; if (Number.isNaN(this.px)) { this.px = x; this.py = r.y; this.pz = z; this.yaw = yaw; }
     let dx = x - this.px, dz = z - this.pz; const d = hyp(dx, dz), vy = (r.y - this.py) / h, turn = wrapPi(yaw - this.yaw) / h; this.px = x; this.py = r.y; this.pz = z; this.yaw = yaw;
-    const v = damp(m.v, speed, speed > m.v ? 12 : 10, dt); m.acc = damp(m.acc, clamp((v - m.v) / h, -14, 14), 10, dt); m.v = v < 0.02 ? 0 : v; m.turn = damp(m.turn, clamp(turn, -7, 7), 9, dt);
+    const most = (this.ghoul ? 11 : 24) * dt, v = m.v + clamp(damp(m.v, speed, speed > m.v ? 12 : 10, dt) - m.v, -most, most); m.acc = damp(m.acc, clamp((v - m.v) / h, -14, 14), 10, dt); m.v = v < 0.02 ? 0 : v; m.turn = damp(m.turn, clamp(turn, -7, 7), 9, dt);
     // the way we travel, seen from the body; if the numbers do not add up (a moving deck, a jump cut) assume ahead
     let bx = 0, bz = -1; if (speed > 0.4 && d / h > speed * 0.5 && d / h < speed * 1.8) { const c = Math.cos(yaw), s = Math.sin(yaw); dx /= d; dz /= d; bx = dx * c - dz * s; bz = dx * s + dz * c; } m.dx = damp(m.dx, bx, 10, dt); m.dz = damp(m.dz, bz, 10, dt); const l = hyp(m.dx, m.dz); if (l > 0.3) { m.dx /= l; m.dz /= l; }
     const step = Math.abs(m.turn) > 0.5 ? Math.min(1.1, Math.abs(m.turn) * 0.3) : 0, go = Math.max(m.v, step); if (go > 0.1) m.ph = (m.ph + dt * (this.ghoul ? 0.62 + 0.24 * go : V.cadence(go))) % 1;
-    if (a === 'air') m.vy = Math.abs(vy) < 30 ? damp(m.vy, vy, 18, dt) : m.vy; else { if (this.act === 'air') m.land = sat(-m.vy / 9) * 0.9 + 0.12; m.vy = 0; } m.deep = a === 'swim' ? damp(m.deep, Math.max(0, -r.y), 4, dt) : 0;
+    if (a === 'air') m.vy = Math.abs(vy) < 30 ? damp(m.vy, vy, 18, dt) : m.vy; else { if (this.act === 'air') m.land = sat(-m.vy / 9) * 0.9 + 0.12; m.vy = 0; } m.rest = sat(m.rest + (Math.max(m.v, Math.abs(m.turn) * 0.4) < 0.3 ? 3 : -4.5) * dt); m.stroke += dt * (1 + 0.08 * m.v); m.deep = a === 'swim' ? damp(m.deep, Math.max(0, -r.y), 4, dt) : 0;
   }
 
   /** Blinking, glances, and for traders a look at whoever comes by. */
   private face(p: Pose, dt: number, n: string) {
     const m = this.mood, b = p.b; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + ((m.T * 7.13 + m.seed) % 1) * 3.6; if (this.blinkT < 0) b.lid = Math.max(b.lid, Math.sin((-this.blinkT / 0.16) * Math.PI)); b.ex += 0.07 * Math.round(drift(m.T * 2.1, m.seed + 3) * 1.6); b.brow += 0.2 * drift(m.T * 0.7, m.seed + 6);
     if (!this.trader && !this.ghoul) return; const c = G.uCam.value, r = this.root.position, x = c.x - r.x, z = c.z - r.z, d = hyp(x, z), yaw = wrapPi(Math.atan2(-x, -z) - this.root.rotation.y), see = d < 7 && d > 0.4 && Math.abs(yaw) < 1.9 && n !== 'dead' ? 1 : 0; this.attend = damp(this.attend, see, 4, dt); if (this.attend < 0.01) return;
-    const w = this.attend, y = clamp(yaw, -1.05, 1.05), pit = clamp(Math.atan2(c.y - r.y - 1.58 * this.root.scale.x, d), -0.5, 0.5); b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
+    const w = this.attend, y = clamp(yaw, -1.05, 1.05), pit = clamp(Math.atan2(c.y - r.y - 1.58 * this.size, d), -0.5, 0.5); b.ny = lerp(b.ny, y * 0.82 - b.hy - b.by, w); b.nx = lerp(b.nx, pit * 0.8 - b.hx - b.bx, w * (this.ghoul ? 0.5 : 1)); b.ex = lerp(b.ex, (y * 0.25), w); b.ey = lerp(b.ey, pit * 0.2, w); if (!this.ghoul) { b.jaw = Math.max(b.jaw, 0.1 * w * smooth(3.5, 2, d)); b.brow += 0.4 * w * smooth(4, 2.5, d); }
   }
 
   /** Coat tails, hair, beard and whatever swings from the belt. */
