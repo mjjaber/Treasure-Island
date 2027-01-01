@@ -7,10 +7,10 @@ export const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'sout
 const BOSSES = ['Hollow Perrin', 'Barnacle Joan', 'Captain Splinter', 'The Knotted Man', 'Old Mother Flotsam', 'Driftwood Silas', 'Creaking Meg', 'The Admiral of Weeds', 'Tarbelly Finch', 'Nine-Nail Norah'];
 const SHIPNAMES = ['the Rotten Lullaby', 'the Widow Ash', "the Gravedigger's Joke", 'the Long Sigh', 'the Hungry Candle'];
 const pickIsl = (r: Rng, near: { x: number; z: number }, f: (i: Island) => boolean) => { const c = islands.filter((i) => !i.hidden && f(i)).map((i) => ({ i, d: Math.hypot(i.x - near.x, i.z - near.z) })).sort((a, b) => a.d - b.d).slice(0, 7); return r.pick(c).i; };
-/** A hunted ship starts on deep water, clear of every island, harbour and monster. Second tries use dice of their own, so that the rest of the board stays as it is. */
+/** A hunted ship starts on deep water, clear of every island, harbour and monster, and out of sight of the pier where the hunt was taken. Second tries use dice of their own, so that the rest of the board stays as it is. */
 const prowl = (h: Island, seed: number, a: number) => {
   const r = new Rng(h.id * 311 + seed * 17 + 3); let x = 0, z = 0;
-  for (let t = 0; t < 80; t++, a = r.range(0, TAU)) { x = h.x * 0.55 + Math.cos(a) * 260; z = h.z * 0.55 + Math.sin(a) * 260; if (ground(x, z) < -12 && islands.every((i) => hyp(i.x - x, i.z - z) > (i.type === 'haven' ? 200 : i.r + 60)) && [INKWELL, MAWS].every((q) => hyp(q.x - x, q.z - z) > q.r + 40)) break; } return { x, z };
+  for (let t = 0; t < 80; t++, a = r.range(0, TAU)) { x = h.x * 0.55 + Math.cos(a) * 260; z = h.z * 0.55 + Math.sin(a) * 260; if (ground(x, z) < -12 && islands.every((i) => hyp(i.x - x, i.z - z) > (i === h ? 320 : i.type === 'haven' ? 200 : i.r + 60)) && [INKWELL, MAWS].every((q) => hyp(q.x - x, q.z - z) > q.r + 40)) break; } return { x, z };
 };
 /** The Magpie went down where Gallowmaw lives. */
 const maw = (d: { x: number; z: number }) => hyp(d.x - MAWS.x, d.z - MAWS.z) < MAWS.r;
