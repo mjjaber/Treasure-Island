@@ -18,9 +18,9 @@ uniform vec4 uFlow; float fa=1.;
 float lamps(){ return uFlow.z*(.16+1.25*uNight+.55*smoothstep(5.,18.,SEA-vW.y)*(1.-uNight)); }`;
 const FRAG = /* glsl */ `
   { float kd=floor(vIn.y+.5),gk=lamps(); vec3 V=normalize(uCam-vW);
+  em+=alb*vec3(.5,.74,.72)*gk*(eyeK>.5?.12:.3); /* the marks on their faces light them a little, so that they look kind in the dark */
   if(eyeK>.5){ // light comes back out of their eyes, as it does with seals and cats
     vec2 e=vUv*2.-1.; float r=length(e)*1.96,b=pow(max(dot(gn,V),0.),3.); em+=mix(uPal[int(vSl.y+.5)].rgb,vec3(.25,1.,.85),.45)*smoothstep(1.05,.55,r)*smoothstep(.34,.56,r)*b*(.04+.5*uNight)*uFlow.z; em+=vec3(.5,1.,.9)*smoothstep(.34,.0,r)*b*uNight*.1; }
-  em+=alb*vec3(.5,.74,.72)*gk*(eyeK>.5?.12:.3); /* the marks on their faces light them a little, so that they look kind in the dark */
   else {
     if(kd>2.5){ if(!gl_FrontFacing){ n=-n; gn=-gn; } fa=raw.x; feel.x=.4; if(fa<.02) discard; float back=clamp(-dot(gn,uSunDir),0.,1.); em+=alb*uSunCol*back*.5*exp(-max(SEA-vW.y,0.)*vec3(.068,.027,.021)); // the sun shines through
       vec3 rc=uPal[int(vSl.y+.5)].rgb; float ed=mixW.y*mixW.y*(.35+.65*fa),pu=.75+.25*sin(uFlow.x*1.3-vUv.y*19.+uFlow.w); em+=(rc+.06)*ed*gk*.55*pu+rc*pow(1.-abs(dot(gn,V)),3.)*gk*.3; fa=clamp(fa+.25*pow(1.-abs(dot(gn,V)),2.)+ed*gk*.15,0.,1.); }
