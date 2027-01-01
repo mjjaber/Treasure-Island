@@ -1,6 +1,6 @@
 import { lerp, smooth, TAU } from '../../../core/math';
 import { noise2 } from '../../../core/rng';
-import { box, cyl, Island } from '../../world';
+import { box, cyl } from '../../world';
 import { Isle, level } from '../../isle';
 import { arch, cliff, P3, pile, put, stack } from '../stuff';
 import { ledge, Line, road } from './lay';

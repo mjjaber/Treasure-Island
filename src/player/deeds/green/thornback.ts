@@ -1,5 +1,4 @@
 import type { Game } from '../../../game';
-import type { Spot } from '../../../world/isle';
 import { sound, voices } from '../../../core/audio';
 import { Deed, memo, now, page, pages, secret } from '../../deeds';
 
@@ -46,5 +45,5 @@ export const THORN_DEEDS: Record<string, Deed> = {
   },
   thornegg(g, s, _i, mine) { const t = now(g); sound.play('knock', s.x - 1, s.y + 1, s.z, 1.2); if (!night(g)) { if (mine) g.hud.toast('Solid stone. Warm solid stone.'); return; } memo[K + 'egg'] = t || 0.01; setTimeout(() => sound.play('knockback', s.x, s.y + 1, s.z, 1.3), 900); setTimeout(() => sound.play('knockback', s.x + 2, s.y + 1, s.z + 2, 0.8), 1700); if (mine) setTimeout(() => g.hud.toast('Something knocked back. Twice.'), 2000); },
   thorncap(g, s) { memo[K + 'cap'] = now(g); sound.play('capnote', s.x, s.y + 2, s.z, 1); for (let k = 0; k < 3; k++) g.view.parts.spark(s.x + Math.random() * 2 - 1, s.y + 2.2, s.z + Math.random() * 2 - 1, 5, 0.4, 1, 0.8); },
-  thornglass(g, _s, i, mine) { if (!mine) return; sound.play('click'); const L = ['Three sails, a whale, and somebody fishing with the wrong end of the rod.', 'You can see your own ship. Somebody left a lamp on.', 'Down there is the temple. From up here it looks like a cake.', 'A gull looks back at you, much bigger than expected.'], n = (memo[K + 'glass'] = (memo[K + 'glass'] ?? -1) + 1); g.hud.toast(night(g) ? 'Lamps on the water, all the way out. And the eye at the end of the beach is open.' : L[n % L.length]); void i; },
+  thornglass(g, _s, i, mine) { if (!mine) return; sound.play('click'); const L = ['Three sails, a whale, and somebody fishing with the wrong end of the rod.', 'You can see your own ship. Somebody left a lamp on.', 'Down there is the temple. From up here it looks like a cake.', 'A gull looks back at you, much bigger than expected.'], n = (memo[K + 'glass'] = (memo[K + 'glass'] ?? -1) + 1); g.hud.toast(night(g) ? 'Lamps on the water, all the way out. And the eye at the end of the beach is open.' : L[n % L.length]); },
 };

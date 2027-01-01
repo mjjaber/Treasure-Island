@@ -62,7 +62,7 @@ export const THORNBACK: Isle = {
     y = carve(x, z, y, STREAM.map((p) => [p[0], p[2], Math.max(-0.6, p[1] - 0.7)]), 1.3, 3.4); y = carve(x, z, y, CAVE, 2.6, 2); return level(x, z, y, 35.5, 26.5, 4.2, 8.1, 2.4);
   },
   build(i, t) {
-    const X = i.x, Z = i.z, H = (x: number, z: number) => i.height(X + x, Z + z), w = (p: P3): P3 => [X + p[0], p[1], Z + p[2]], F = framed(X + TEMPLE.x, TEMPLE.y, Z + TEMPLE.z, TEMPLE.yaw), back = -TEMPLE.yaw, tb = (r: number, f: number, y0: number, y1: number, hr: number, hf: number) => { const q = F(r, 0, f); t.solid(box(q[0], q[2], TEMPLE.y + y0, TEMPLE.y + y1, hr, hf, TEMPLE.yaw)); };
+    const X = i.x, Z = i.z, H = (x: number, z: number) => i.height(X + x, Z + z), w = (p: P3): P3 => [X + p[0], p[1], Z + p[2]], F = framed(X + TEMPLE.x, TEMPLE.y, Z + TEMPLE.z, TEMPLE.yaw), tb = (r: number, f: number, y0: number, y1: number, hr: number, hf: number) => { const q = F(r, 0, f); t.solid(box(q[0], q[2], TEMPLE.y + y0, TEMPLE.y + y1, hr, hf, TEMPLE.yaw)); };
     // ── the thorns ──
     THORNS.forEach((p, k) => { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.6 }; t.keep(q.x, q.z, p.r * 1.5); if (k !== HOLLOW) hornSolid(t, q); });
     for (const p of GATE) { const q = { ...p, x: X + p.x, z: Z + p.z, y: H(p.x, p.z) - 0.5 }; hornSolid(t, q); t.keep(q.x, q.z, 4); } for (const x of [84, 92, 100, 108, 115]) t.keep(X + x, Z + 5, 5.5);
