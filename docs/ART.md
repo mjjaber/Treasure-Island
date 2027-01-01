@@ -34,6 +34,15 @@ JavaScript per frame for one module: under 0.5 ms on a desktop. Animate in verte
 - `island.built(x, z)` says where there is floor or paving. Grass asks it; anything else that grows should too.
 - `render/life/`: gulls, pelicans, parrots, crabs, lizards, hens and the cat, all built with `rig.ts`; `heard.ts` and the animals themselves make the sounds. Sounds that never stop (fire, fountain, the murmur of the tavern) are entries in `island.noises`.
 
+## Ships
+- `render/ship/` builds both kinds from `shipspec.ts`. `yard.ts` is the order of work: small steps, a light version first and the rich one (drawn within 50 m) when there is time. `cut` in the plan says which pieces can be left out from where the camera is.
+- `forge.ts` **`Forge`** is the builder. Besides colour and texture it writes `rim` (where on its face a point lies, so that paint wears off at edges) and `kin` (paint slot, number of the piece, its form, number of the repair).
+- Wear is one shader, `WEAR` in `mats.ts`, chosen by the surface texture: timber, metal, cloth and rope, bone and clay, lamp glass. `DECK` and `HULL` add footpaths, powder burns, rust that runs down, patches, weed and barnacles. Put age there before you add triangles. Level 0 gets its old tones from `WEAR_VERT`, without any per-pixel work.
+- `g.color(hex, 0.02).mat('cloth')` is a body of many turns of rope (see `coil` in `kit.ts`). `form: 3` is a sack, or a puddle when the surface is plain.
+- Every ship has a number. `luck.ts` turns it into `uSeed` for the shaders and `y.seed` / `y.roll` for the builders: which planks are odd, which repairs it has, what stands in its corners. The same number looks the same to everybody in the crew. `steps` there says what the trophies show.
+- Nothing may stand on a walkway, before a station, or in the view from the wheel and along the guns. What a person could walk into needs a solid in `shipspec.ts`.
+- Limits up close with everything on board: 85k triangles for the cutter, 105k for the brig; the light version 18k and 22k.
+
 ## Tales
 A tale is a chain of chapters that the whole crew lives through together. Each has four files: the words and places (`world/tales.ts`, `world/soup.ts`), the host's rules (`sim/`), the pirate's side with goals, buttons, menu and news (`player/`), and what it puts into the world (`render/tale.ts`, `render/soup.ts`). The host keeps where the crew has got to in `env.tale` as `name:chapter:...`, so somebody who joins late sees the right page. Only one tale is told at a time; `save.tale` remembers the last chapter reached, and 99 once it is done.
 
