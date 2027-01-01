@@ -103,6 +103,8 @@ Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain
 | black or white shards between two garments | the upper one is too close, or `under` is too generous: shrink it, add `lift` |
 | a web under a raised arm, a rip at the elbow | jump in `bind`, or not using `armBind` |
 | sky-coloured spots at the hairline | the scalp is hidden too close to the edge of the hair |
+| a hard edge in the colour on a round cheek | the light mesh is more than `depth` from the sculpture there: more `focus`, or `depth`. The bake looks further by itself, up to 2.6 × `depth` |
+| a plait looks like a twisted rag | rings were left out (`bends` in `locks.ts` drops those on a straight line): give its locks `whole: true` |
 | a lock stabs through a hat | its roots are dropped by `under`, its end is not: lower `stab` of the hair (cm) |
 | dark triangles | corners in a hole: make the hull calmer, or `focus` there |
 | bluish shine in a crease | `o.gloss` too high: wet-looking holes mirror the sky |
