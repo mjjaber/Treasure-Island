@@ -64,8 +64,8 @@ export class View {
   /** Asked by the governor until the level can be shown without a stop. */
   private ready(t: number) { const T = TIERS[t]; return this.ahead.ready(t, () => ({ look: lookOf(t), tex: T.tex === this.surfN ? 0 : T.tex, more: [() => this.sky.map.ahead(t, this.r), ...(T.hi ? [() => this.pipe.ahead(postOf(T))] : [])] })); }
   /** Shaders are made ready here while the game goes on, a few at a time. Plants, reef and animals are built in the first moments of the game: once all of them are there, whatever has not been drawn yet is made ready too. */
-  private prepare() {
-    if (!this.ahead.idle || this.rest.idle) this.ahead.step(); else this.rest.step();
+  private prepare(dt: number) {
+    if (!this.ahead.idle || this.rest.idle) this.ahead.step(dt); else this.rest.step(dt);
     if (!this.caught && this.ahead.idle && !this.props.busy && !this.reef.busy && !this.sealife.busy) { this.caught = true; this.rest.drop(); this.rest.ready(this.gov.tier, () => ({ look: lookOf(this.gov.tier), tex: 0, more: [] })); }
   }
   applyTier(t: number): void { const T = TIERS[t]; if (T.hi && !this.pipe.on && !Pipeline.ok(this.r)) return this.applyTier(0); if (T.tex && this.surfN !== T.tex) { G.uSurf.value?.renderTarget?.dispose(); G.uSurf.value = this.ahead.take(T.tex) ?? makeSurf(this.r, T.tex); this.surfN = T.tex; } this.ahead.drop(); this.rest.drop(); this.caught = false; this.ocean.setQuality(T.front, T.rows, T.hq); setLook(lookOf(t)); for (const q of [this.weather, ...this.scenery]) q.setTier(t, T); this.pipe.configure(T.hi, postOf(T)); this.sky.setTier(t, T, this.r); this.props.density = T.density; this.props.lodD = T.lodD; this.props.maxD = T.maxD; this.props.invalidate(); this.parts.budget = T.parts; }
@@ -131,7 +131,7 @@ export class View {
     for (const v of this.terr) v.update(c.x, c.z, T.near, this.under); this.dives.forEach((m, i) => (m.visible = hyp(DIVES[i].x - c.x, DIVES[i].z - c.z) < (this.under ? 110 : 60))); this.props.update(c.x, c.z, this.under ? -1 : Math.max(0, c.y), yaw, this.cam.fov * (Math.PI / 180) * this.cam.aspect); this.weather.update(X, this.inHold); for (const q of this.scenery) q.update(X); this.ocean.update(this.cam, yaw, t); this.lights(s, dt); this.parts.update(dt);
     if (this.under) { this.bubT -= dt; if (this.bubT < 0) { this.bubT = 0.13; const a = Math.random() * TAU, d = 2 + Math.random() * 9; this.parts.add(c.x + Math.cos(a) * d, c.y - 3 + Math.random() * 5, c.z + Math.sin(a) * d, 0, 0.25, 0, 0.025, 4, 0.7, 0.95, 1, 0.5, 0, 0); } for (const d of DIVES) if (hyp(d.x - c.x, d.z - c.z) < 60) for (let i = 0; i < 2; i++) if (Math.random() < dt * 14) { const q = ventAt(d, i); this.parts.add(q.x + (Math.random() - 0.5) * 0.5, d.floor + 0.3, q.z + (Math.random() - 0.5) * 0.5, 0, 2 + Math.random(), 0, 0.025 + Math.random() * 0.045, 3.5, 0.6, 0.95, 1, 0.45, 0.012, -0.3); } }
     if (this.gov.blind) return; // the last picture stays for a moment
-    if (!this.sized) { this.sized = true; this.resize(); } this.prepare();
+    if (!this.sized) { this.sized = true; this.resize(); } this.prepare(dt);
     this.sky.prepare(this.r);
     this.ocean.stir(this.r, this.cam, this.pipe.on);
     this.pipe.render(this.scene, this.cam, this.under, this.ships.get(s.players.get(s.meId)?.space ?? 0)?.mat ?? null);

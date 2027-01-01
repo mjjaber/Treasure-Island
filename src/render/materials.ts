@@ -161,6 +161,8 @@ const flags = (d: Record<string, unknown>) => { const s = (k: string, on: boolea
 export function setLook(o: Partial<typeof look>) { Object.assign(look, o); for (const m of mats) for (const q of [m, m.userData.depth as THREE.ShaderMaterial | undefined]) if (q) { flags(q.defines); q.needsUpdate = true; } }
 /** Every material that follows the look, the ones for the shadow pass too. */
 export const followers = () => new Set(mats.flatMap((m) => (m.userData.depth ? [m, m.userData.depth as THREE.ShaderMaterial] : [m])));
+/** False once it has been thrown away. */
+export const follows = (m: THREE.ShaderMaterial) => mats.includes(m);
 /** Runs `f` while `m` wears another look, then gives it back its own. Programs made in `f` stay with the material, next to the ones in use (see ahead.ts). */
 export function tryOn(m: THREE.ShaderMaterial, o: Look, f: () => void) { const was = { ...look }; Object.assign(look, o); flags(m.defines); try { f(); } finally { Object.assign(look, was); flags(m.defines); m.needsUpdate = true; } }
 const keep = (m: THREE.ShaderMaterial) => { mats.push(m); m.addEventListener('dispose', () => { const i = mats.indexOf(m); if (i >= 0) mats.splice(i, 1); (m.userData.depth as THREE.Material | undefined)?.dispose(); }); };

@@ -7,6 +7,8 @@ import { BALL_G, BALL_V, muzzle, shipMat, tentacle } from '../src/sim/shipmath';
 import { ground } from '../src/world/world';
 import { setStorm, waveHeight } from '../src/world/waves';
 import { Pin } from '../src/render/pin';
+import { Ahead } from '../src/render/ahead';
+import { look, rawMat } from '../src/render/materials';
 import { fx, fz } from '../src/core/math';
 type Kit = { ok: (c: unknown, m: string) => void; test: (n: string, f: () => void) => void; mk: (k?: 'cutter' | 'brig') => { s: Sim; p: PlayerS }; run: (s: Sim, sec: number, f?: () => boolean | void) => Ev[] };
 export function drawTests({ ok, test, mk, run }: Kit) {
@@ -30,6 +32,17 @@ export function drawTests({ ok, test, mk, run }: Kit) {
     for (let k = 0; k < 120; k++) { shipMat(m, now); u.copy(cast); pin.cast(u, now); const old = now.clone(), w = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch, roll: m.roll }; on.set(Math.sin(k) * 2, 1.5, Math.cos(k) * 6); a.copy(on).applyMatrix4(old).applyMatrix4(cast); s.step(1 / 60); m.x = w.x + fx(m.yaw) * 11 / 60; m.z = w.z + fz(m.yaw) * 11 / 60; shipMat(m, now); b.copy(on).applyMatrix4(now); free = Math.max(free, a.distanceTo(P.copy(b).applyMatrix4(cast)) * 92); pin.hold(u, now); worst = Math.max(worst, a.distanceTo(b.applyMatrix4(u)) * 92); }
     ok(free > 0.1, `left alone they would jump by ${free.toFixed(2)} m`); ok(worst < 0.002, `they move ${worst.toFixed(4)} m on the deck`);
     pin.cast(cast, now); pin.hold(u, other); ok(u.equals(cast), 'stepping over to another ship does not throw them about'); pin.hold(u, null); ok(u.equals(cast), 'nor does going ashore'); calm();
+  });
+  test('a quality level is made ready at the same speed on a slow phone, and nothing is forgotten', () => {
+    // a graphics card that needs 50 ms for a program, and knows only what it is asked to compile
+    let at = 0; type Prog = { key: string; program: object; isReady(): boolean; getUniforms(): void; getAttributes(): void }; const box = (m: THREE.ShaderMaterial) => { const o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), m); return o; };
+    const times = [1 / 60, 1 / 30, 0.1, 0.2].map((dt) => {
+      const programs: Prog[] = [], rash: string[] = [], scene = new THREE.Scene(), L = Array.from({ length: 90 }, (_, i) => rawMat({ defines: { N: i } })); for (const m of L) scene.add(box(m));
+      const r = { info: { programs }, compile(o: THREE.Mesh) { const m = o.material as THREE.ShaderMaterial, key = JSON.stringify(m.defines); if (programs.some((p) => p.key === key)) return; const t = at; programs.push({ key, program: {}, isReady: () => at > t + 0.05, getUniforms() { if (at <= t + 0.05) rash.push(key); }, getAttributes() {} }); } };
+      const a = new Ahead(r as never, scene, new THREE.Camera()), was = JSON.stringify(L[5].defines), next = { ...look, hi: true, soft: true }, need = () => ({ look: next, tex: 0, more: [] }); at = 0; let most = 0, late: THREE.ShaderMaterial | null = null, gone = L.pop()!; a.ready(2, need);
+      for (; at < 60 && !a.ready(2, need); at += dt) { const n = programs.length; a.step(dt); most = Math.max(most, programs.length - n); if (!late && at > 0.4) { scene.add(box((late = rawMat({ defines: { LATE: 1 } })))); scene.children.find((o) => (o as THREE.Mesh).material === gone)!.removeFromParent(); gone.dispose(); } }
+      ok(programs.filter((p) => p.key.includes('"SOFT"')).length >= 90 && programs.some((p) => p.key.includes('LATE')), 'all of them, and what came along meanwhile'); ok(!programs.some((p) => p.key.includes('"N":89')), 'not what has gone'); ok(!rash.length && most <= 6, `${most} in one frame, ${rash.length} waited for`); ok(JSON.stringify(L[5].defines) === was, 'the look on the screen is left as it was'); for (const m of [...L, late!]) m.dispose(); return at;
+    }); ok(Math.max(...times) < 8 && times[2] < times[0] * 1.5, `seconds at 60, 30, 10 and 5 frames: ${times.map((t) => t.toFixed(1)).join(', ')}`);
   });
   test('a kraken rides the storm waves, and still goes away', () => {
     const { s, m, p } = gale('brig'); p.space = m.id; const P4 = [0, 1, 2, 3].map(() => new THREE.Vector3()); let arms = 0, root = 0, n = 0, head = 0, heads = 0, seen = false, gone = false; s.quiet = false; s.startKraken(m);
