@@ -14,16 +14,17 @@ import { diveGrowth, diveVents, prepareDives } from './dives';
 /** How far things reach, per quality level: near models, small things, everything (metres), cross-fade, share of plants, floor cells per tile. */
 const REACH = [
   { near: -20, small: 12, far: 30, fade: 2, dens: 0.5, cells: 12 },
-  { near: 11, small: 16, far: 38, fade: 3, dens: 0.66, cells: 24 },
-  { near: 14.5, small: 21, far: 46, fade: 4, dens: 0.9, cells: 36 },
-  { near: 25, small: 34, far: 60, fade: 5, dens: 1, cells: 36 },
+  { near: 9, small: 14, far: 38, fade: 3, dens: 0.66, cells: 24 },
+  { near: 11, small: 19, far: 46, fade: 4, dens: 0.9, cells: 36 },
+  { near: 19, small: 30, far: 60, fade: 5, dens: 1, cells: 36 },
 ];
-type Key = Species | FarShape | RockKind | 'grass' | 'kelp';
-const SPECIES: Species[] = ['stag', 'table', 'brain', 'fan', 'tube', 'soft', 'anemone', 'leather', 'lettuce', 'clam', 'whip', 'plume', 'starry', 'shelly'];
-const ROCKS: RockKind[] = ['arch', 'head', 'mound', 'spire', 'boulders'], FARS: FarShape[] = ['fBush', 'fPlate', 'fDome', 'fTube', 'fFan'];
+type Key = Species | FarShape | RockKind | 'grass' | 'kelp' | 'fKelp';
+type Stand = FarShape | 'fKelp';
+const SPECIES: Species[] = ['stag', 'table', 'brain', 'fan', 'tube', 'soft', 'anemone', 'leather', 'lettuce', 'clam', 'whip', 'plume', 'button', 'starry', 'shelly'];
+const ROCKS: RockKind[] = ['arch', 'head', 'mound', 'spire', 'boulders'], FARS: Stand[] = ['fBush', 'fPlate', 'fDome', 'fTube', 'fFan', 'fKelp'];
 /** Near corals do not cast shadows themselves: the far model of the same size does it for them, in the shadow pass only, at a tenth of the cost. */
 const CAST = new Set<Key>(ROCKS);
-const ROOM: Partial<Record<Key, number>> = { grass: 900, kelp: 260, fBush: 700, fPlate: 420, fDome: 520, fTube: 420, fFan: 420, starry: 90, shelly: 90, clam: 60 };
+const ROOM: Partial<Record<Key, number>> = { grass: 1100, kelp: 90, fKelp: 320, fBush: 700, fPlate: 420, fDome: 520, fTube: 420, fFan: 420, starry: 90, shelly: 90, clam: 60 };
 
 /** One kind of thing, drawn in one call. */
 interface Batch { mesh: THREE.InstancedMesh; m: Float32Array; c: Float32Array; n: number; cap: number; /** stands in for near models in the shadow pass */ shade?: Batch; }
@@ -50,11 +51,11 @@ export class Reef implements Scenery {
     if (old.cells !== R.cells) for (const [k, t] of this.tiles) { this.drop(t); this.tiles.delete(k); }
     for (const [k, b] of this.batch) b.mesh.castShadow = this.casts(k);
   }
-  private casts(k: Key) { return this.tier > 0 && (CAST.has(k) || (k === 'kelp' && this.tier > 1)); }
+  private casts(k: Key) { return this.tier > 0 && CAST.has(k); }
   private make(k: Key) {
-    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? grassGeo(16) : k === 'kelp' ? kelpGeo(17) : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'fFan' ? M.lace : M.solid;
+    const M = reefMats(), rock = (ROCKS as Key[]).includes(k), geo = rock ? model(k as RockKind).geo : k === 'grass' ? grassGeo(20) : k === 'kelp' || k === 'fKelp' ? kelpGeo(k === 'fKelp') : coralGeo(k as Species), mat = rock ? M.rock : k === 'grass' ? M.grass : k === 'kelp' || k === 'fKelp' ? M.kelp : k === 'fan' || k === 'plume' || k === 'fFan' ? M.lace : M.solid;
     const add = (g: THREE.BufferGeometry, cap: number): Batch => { const mesh = new THREE.InstancedMesh(g, mat, cap); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; this.group.add(mesh); return { mesh, m: mesh.instanceMatrix.array as Float32Array, c: mesh.instanceColor.array as Float32Array, n: 0, cap }; };
-    const b = add(geo, ROOM[k] ?? (rock ? 70 : 220)); b.mesh.castShadow = this.casts(k); this.batch.set(k, b); if ((FARS as Key[]).includes(k)) { b.shade = add(coralGeo(k as FarShape, CLS.near), 260); b.shade.mesh.castShadow = true; b.shade.mesh.layers.set(1); } this.dirty = true;
+    const b = add(geo, ROOM[k] ?? (rock ? 70 : 220)); b.mesh.castShadow = this.casts(k); this.batch.set(k, b); if ((FARS as Key[]).includes(k)) { b.shade = add(k === 'fKelp' ? kelpGeo(true, CLS.rock) : coralGeo(k as FarShape, CLS.near), k === 'fKelp' ? 320 : 260); b.shade.mesh.castShadow = true; b.shade.mesh.layers.set(1); } this.dirty = true;
   }
   update(c: Ctx) {
     const { cam, under } = c, R = this.R; prepareDives(cam.x, cam.z); this.bed.update(cam.x, cam.z, under); this.light.update(c);
@@ -116,13 +117,13 @@ export class Reef implements Scenery {
     for (const t of this.tiles.values()) {
       const dx = t.x + TILE / 2 - cam.x, dz = t.z + TILE / 2 - cam.z, d = Math.hypot(dx, dz), on = reach > 0 && d < reach + TILE * 0.72 && (under || t.y1 > -13) && sees(dx, (t.y0 + t.y1) / 2 - cam.y, dz, TILE * 0.72 + (t.y1 - t.y0) / 2 + 3); if (t.floor) t.floor.visible = on; if (!on || !t.plan) continue; const g = t.grown ? 1 : smooth(0, 1, t.age);
       for (const p of t.packs) {
-        const weed = p.k === 'grass' || p.k === 'kelp', far = FAR[p.k as Species], A = this.batch.get(p.k), F = far ? this.batch.get(far[0]) : undefined; if (!A) continue; const tall = p.k === 'kelp' ? 8 : 2.6, rock = A.cap === 70, lim = p.k === 'kelp' || rock ? reach : p.k === 'grass' ? small * 1.3 : p.k === 'starry' || p.k === 'shelly' ? small * 0.62 : far ? near : small, l2 = (lim + 0.7) ** 2, n0 = (near - R.fade - 0.7) ** 2, skip = !far && !weed && !rock && this.tier === 0 && p.k !== 'clam' && p.k !== 'plume' && p.k !== 'leather';
+        const weed = p.k === 'grass' || p.k === 'kelp', far: [Stand, number, number] | undefined = p.k === 'kelp' ? ['fKelp', 1, 0] : FAR[p.k as Species], A = this.batch.get(p.k), F = far ? this.batch.get(far[0]) : undefined; if (!A) continue; const tall = p.k === 'kelp' ? 8 : 2.6, rock = A.cap === 70, lim = rock ? reach : p.k === 'grass' ? small * 1.3 : p.k === 'starry' || p.k === 'shelly' ? small * 0.62 : far ? near : small, l2 = (lim + 0.7) ** 2, n0 = (near - R.fade - 0.7) ** 2, skip = !far && !weed && !rock && this.tier === 0 && p.k !== 'clam' && p.k !== 'plume' && p.k !== 'leather';
         if (skip) continue; for (let i = 0; i < p.n; i++) {
           const o = i * 16, x = p.m[o + 12] - cam.x, y = p.m[o + 13] - cam.y, z = p.m[o + 14] - cam.z, q = x * x + y * y + z * z, code = p.c[i * 3], rnd = code - Math.floor(code); if (!rock && rnd > dens) continue; if (q > (reach + 0.7) ** 2) continue; if (!sees(x, y + (p.k === 'kelp' ? 4 : 0), z, tall + (rock ? 2.5 : 0))) continue;
           if (lim > 0 && q < l2 && A.n < A.cap) { const k = A.n++; for (let e = 0; e < 16; e++) A.m[k * 16 + e] = p.m[o + e]; A.c[k * 3] = code; A.c[k * 3 + 1] = p.c[i * 3 + 1]; A.c[k * 3 + 2] = g; }
-          if (!F || !far) continue; const put = (B: Batch, s: number) => { const k = B.n++; for (let e = 0; e < 12; e++) B.m[k * 16 + e] = p.m[o + e] * s; for (let e = 12; e < 16; e++) B.m[k * 16 + e] = p.m[o + e]; let cd = code; if (far[2]) { const row = Math.floor(code / 8), sh = Math.floor(code) - row * 8; cd = row * 8 + ((sh + far[2]) % 5) + rnd; } B.c[k * 3] = cd; B.c[k * 3 + 1] = 1; B.c[k * 3 + 2] = g; };
+          if (!F || !far) continue; const put = (B: Batch, s: number) => { const k = B.n++; for (let e = 0; e < 12; e++) B.m[k * 16 + e] = p.m[o + e] * s; for (let e = 12; e < 16; e++) B.m[k * 16 + e] = p.m[o + e]; let cd = code; if (far[2]) { const row = Math.floor(code / 8), sh = Math.floor(code) - row * 8; cd = row * 8 + ((sh + far[2]) % 5) + rnd; } B.c[k * 3] = cd; B.c[k * 3 + 1] = p.c[i * 3 + 1]; B.c[k * 3 + 2] = g; };
           if ((near < 0 || q > n0) && q < (reach * (0.6 + 0.4 * rnd)) ** 2 && F.n < F.cap) put(F, far[1]);
-          if (shade && q < l2 && F.shade!.n < F.shade!.cap) put(F.shade!, far[1] * 0.95);
+          if (shade && (q < l2 || weed) && F.shade!.n < F.shade!.cap) put(F.shade!, weed ? 1 : far[1] * 0.95);
         }
       }
       if (under) for (const v of t.plan.vents) { const q = (v.x - cam.x) ** 2 + (v.z - cam.z) ** 2; if (q < 26 * 26) vents.push({ ...v, d: q }); }

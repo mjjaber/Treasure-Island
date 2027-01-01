@@ -100,7 +100,7 @@ export function reefMats(): ReefMats {
     frag: 'ao*=.45+.55*vAux.y; em=alb*vC.a*(1.+uNight);',
   });
   const kelp = makeMat('base', {
-    side: THREE.DoubleSide, uniforms: reefU, vhead: VHEAD, trans: 0.42, fhead: 'varying vec4 vAux; varying vec2 vDz;',
+    side: THREE.DoubleSide, uniforms: reefU, cut: DITHER, vhead: VHEAD, trans: 0.42, fhead: 'varying vec4 vAux; varying vec2 vDz;',
     // `position` is the offset from the stalk in metres, aux.y how far up the stalk, aux.z how far along the leaf
     wvert: INST + /* glsl */ `
   { float H=3.; 
@@ -149,9 +149,9 @@ vec3 crust(vec3 alb,vec3 gn,inout vec3 n,out float h){ vec2 q=vW.xz+vW.y*vec2(.6
     vec3 sand=alb*s.r*2.1*(.84+.2*mac+.16*mid); float fleck=smoothstep(.70,.74,fin*.6+mid*.5); sand=mix(sand,vec3(.92,.84,.76),fleck*.45);
     // broken coral and small stones
     if(vAux.w>.02){ vec4 d=surfTex(5.,u*1.7,dx*1.7,dy*1.7); float k=smoothstep(.55,.8,vAux.w*.8+d.g*.5-.1); sand=mix(sand,mix(vec3(.62,.50,.44),vec3(.72,.44,.46),step(.5,mid))*d.r*2.1,k*.85); g=mix(g,(d.ba-.5)*2.,k); h=mix(h,d.g,k); }
-    sand=mix(sand,vec3(.10,.17,.07)*(.5+fin+mid),vAux.z*.72);
+    sand=mix(sand,vec3(.13,.21,.08)*(.35+fin*1.1+mid*.5),smoothstep(.05,.75,vAux.z+(fin-.5)*.4)*.85);
     alb=sand; ao=.74+.32*h; n=normalize(gn+vec3(g.x,0.,g.y)*.6);
-    float r=vAux.y; if(r>.02){ float e=smoothstep(.34,.52,r+(fin-.5)*.35+(mid-.5)*.45); if(e>0.){ float ch; vec3 rn=gn; vec3 rk=crust(vec3(.27,.17,.235),gn,rn,ch); alb=mix(alb*mix(1.,.6,smoothstep(0.,.5,e)),rk,e); n=normalize(mix(n,rn,e)); ao=mix(ao,.5+.5*ch,e); } }
+    float r=vAux.y; if(r>.02){ float e=smoothstep(.34,.52,r+(fin-.5)*.35+(mid-.5)*.45); if(e>0.){ float ch; vec3 rn=gn; vec3 rk=mix(crust(vec3(.27,.17,.235),gn,rn,ch),vec3(.20,.135,.17)*(.35+1.3*ch),.42); alb=mix(alb*mix(1.,.6,smoothstep(0.,.5,e)),rk,e); n=normalize(mix(n,rn,e)); ao=mix(ao,.5+.5*ch,e); } }
     // melt into the coarse ground beyond
     alb=mix(alb,vC.rgb*(.84+.2*mac+.16*mid)*.95*mix(vec3(1.),vec3(.55,.5,.55),smoothstep(.4,.7,vAux.y)),vDz.x); n=normalize(mix(n,gn,vDz.x*.7)); em=alb*.02; }`,
   };
