@@ -72,7 +72,7 @@ export class Merfolk {
     const y = clamp(yaw, -1.15, 1.15), q = clamp(pit, -0.7, 0.7); if (a === 'swim' || a === 'lead') { b.ny = lerp(b.ny, y * 0.7, w); b.ex = lerp(b.ex, y * 0.25, w); return; } const shy = m.shy * (0.5 + 0.5 * Math.sin(m.T * 0.37)); b.ny = lerp(b.ny, y * 0.78 * (1 - 0.4 * shy) - b.hy - b.by, w); b.nx = lerp(b.nx, q * 0.75 - b.hx - b.bx - 0.14 * shy, w * 0.9); b.ex = lerp(b.ex, y * 0.25 + 0.1 * shy, w); b.ey = lerp(b.ey, q * 0.22 + 0.08 * shy, w);
   }
   /** The light they bring to a dark night: where it is (the lantern jellyfish, or else the glowing marks of the chest), and how strong. */
-  lamp(o: THREE.Vector3) { const j = this.who.prop === 'jelly' && this.m.armed; if (this.mesh) o.setFromMatrixPosition(this.k.J[j ? MB.prop : MB.chest]).applyMatrix4(this.root.matrixWorld); else o.copy(this.root.position); return (j ? 1.5 : 0.55) * this.lit; }
+  lamp(o: THREE.Vector3) { const j = this.who.prop === 'jelly' && this.m.armed; if (this.mesh) o.setFromMatrixPosition(this.k.J[j ? MB.prop : MB.chest]).applyMatrix4(this.root.matrixWorld); else o.copy(this.root.position); return (j ? 1.4 : 0.26) * this.lit * (o.y > -0.9 ? 0.45 : 1); /* in the air it would only whiten the waves */ }
   private was = ''; private y = NaN; private climb = 0; private pace = 0;
   /** Live as the world says (src/sim/folk.ts): takes place, heading and state from `m`, and looks at whoever is near. */
   live(m: Mob, dt: number, folk: Iterable<{ x: number; y: number; z: number; space: number }>) {
