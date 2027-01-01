@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Act, Env, Ev, Item, Mob, MobType, PlayerS, SAYS, ShipS, spec, Voyage, level, Fac } from './sim/types';
 import { Sim, syncDoors } from './sim/sim';
 import { toWorld } from './sim/shipmath';
+import { Powers } from './player/powers';
 import { Link, MAX_CREW, Net, newCode, PROTO } from './net/net';
 import { Player } from './player/player';
 import { Hands } from './player/hands';
@@ -43,6 +44,7 @@ export type Mode = 'title' | 'play';
 interface Hint { t: string; k: string; n: number; }
 const HINTS: Record<string, Hint> = {
   move: { t: 'Left thumb walks, right thumb looks around.', k: 'WASD to walk, mouse to look, Space to jump.', n: 1 },
+  arms: { t: 'Tap the same tool again to change between the ones you own. The armoury is in the menu.', k: 'Press the same number again to change between the ones you own. The armoury is in the menu.', n: 2 },
   fence: { t: 'Keep tapping for a chain of strokes. Hold the shield to raise your blade.', k: 'Keep clicking for a chain of strokes. Hold the right mouse button to raise your blade.', n: 2 },
   riposte: { t: 'Parried! Strike now, it hurts twice as much.', k: 'Parried! Strike now, it hurts twice as much.', n: 2 },
   run: { t: 'In a hurry? Push the left thumb past the ring to run.', k: 'In a hurry? Hold Shift to run.', n: 2 },
@@ -92,7 +94,7 @@ export class Game implements Scene3 {
   constructor(public view: View, public input: Input, public hud: Hud) {
     this.net = new Net({ open: (l) => this.linkOpen(l), msg: (l, m) => this.linkMsg(l, m), close: (l, w) => this.linkClose(l, w), status: (s) => this.status(s), voice: (id, s) => { let a = this.audio.get(id); if (!s) { a?.remove(); this.audio.delete(id); return; } if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.append(a); this.audio.set(id, a); } a.srcObject = s; void a.play().catch(() => {}); }, resync: () => { this.metaK = this.itemK = this.voyK = ''; } });
     this.player = new Player(this); this.hands = new Hands(view.cam); this.hands.watch = () => { const p = this.player; return { swim: p.swim, under: view.under, ground: p.b.ground, vy: p.b.vy, speed: p.speed, zoom: p.zoom, line: p.angler.grip, palms: p.angler.palms, guard: p.fence.up }; }; this.player.angler.reach = true; this.menus = new Menus(this);
-    hud.onTool = (t) => this.player.setTool(t); hud.onBtn = (b) => { if (b[0] === '+' || b[0] === '-') this.player.button(b.slice(1), b[0] === '+'); else if (b === 'bm') this.menus.pause(); else if (b === 'bc') this.menus.crew(); else if (b === 'bp') this.menus.chart(); else if (b === 'obj') this.menus.voyage(); else if (b === 'bk') this.menus.fish.creel(); else if (b === 'bs') this.sayMenu(); else if (b === 'bv') this.behind(); };
+    hud.onTool = (t) => this.reach(t); hud.onBtn = (b) => { if (b[0] === '+' || b[0] === '-') this.player.button(b.slice(1), b[0] === '+'); else if (b === 'bm') this.menus.pause(); else if (b === 'bc') this.menus.crew(); else if (b === 'bp') this.menus.chart(); else if (b === 'obj') this.menus.voyage(); else if (b === 'bk') this.menus.fish.creel(); else if (b === 'bs') this.sayMenu(); else if (b === 'bv') this.behind(); };
     input.onKey = (c) => this.key(c); document.addEventListener('visibilitychange', () => this.vis());
   }
   // ───────────── starting and stopping ─────────────
@@ -112,7 +114,7 @@ export class Game implements Scene3 {
   carryOn(s: Sim) { this.sim = s; this.crest(); s.players.clear(); this.meId = 1; this.nextPid = 2; s.join(this.mkPlayer(1, save.name, 0, 0, 0, 0)); this.adopt(); this.begin(); setStorm(this.env); syncDoors(this.env); }
   shipName() { return `${save.name.split(' ')[0]}'s Lantern`; }
   steps = new Steps(this); undersea = new Undersea(this); explore = new Explore(this); salvage = new Salvage(this); friends = new Friends(this); tale = new Tale(this); private beasts = new Beasts(); log = new Logbook(this);
-  private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = !!save.set.third; p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'calm'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); this.tale.begin(); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
+  private begin() { this.mode = 'play'; this.explore.reset(); this.salvage.reset(); for (const k in memo) delete memo[k]; this.orders.clear(); this.mark = null; this.evq = []; this.itemK = this.metaK = this.voyK = ''; this.lastSeq = -1; const p = this.player; p.hp = 100; p.dead = 0; p.carry = 0; p.carryK = ''; p.tool = 'sword'; p.angler.stop(); p.playing = false; p.third = !!save.set.third; this.powers.reset(); p.unstation(); this.hud.show(true); this.hud.station(''); this.menus.close(true); this.input.reset(); this.input.enabled = true; sound.mood = 'calm'; setStorm({ storm: 0, sx: 0, sz: 0 }); void this.keepAwake(); this.view.gov.hold(1.5); save.stats.trips = (save.stats.trips ?? 0) + 1; store(); this.hud.gold(save.gold); this.act(['creel', ...save.creel]); this.tale.begin(); if (this.input.touch && innerHeight > innerWidth) this.hud.tip('Turn your phone sideways for a wider view.', 5); }
   /** The voyage stays in the logbook, unless there is nothing left to go back to. */
   quit(msg = '', over = false) { if (over) this.log.clear(true); else this.log.write(); this.net.stop(); this.roster.clear(); this.audio.forEach((a) => a.remove()); this.audio.clear(); this.rejoin = 0; this.away = false; clearTimeout(this.joinT); this.stopTimer(); this.player.pal.letGo(); this.player.unstation(); this.player.angler.stop(); this.view.tackle.feed(new Map(), 0, null, false); this.showTitle(); this.menus.title(msg); if (!msg) void this.freshen(); }
   /** A game that has stayed open for days may be an old one. The quiet title is the place to fetch the new one. */
@@ -121,9 +123,12 @@ export class Game implements Scene3 {
 
   // ───────────── input routing ─────────────
   private key(c: string) {
-    if (c === 'Unlock') { if (this.mode === 'play' && !this.menus.open && !this.input.touch && document.hasFocus()) this.menus.pause(); return; } if (c === 'Escape' || (c === 'KeyM' && this.menus.is('chart')) || (c === 'Tab' && this.menus.is('voyage'))) { if (this.menus.open) this.menus.back(); else if (this.mode === 'play') this.menus.pause(); return; } if (this.mode !== 'play' || this.menus.open) return; const p = this.player; const d = /^Digit([1-8])$/.exec(c); if (d) { p.setTool(['sword', 'pistol', 'scatter', 'shovel', 'spyglass', 'box', 'rod', 'fruit'][+d[1] - 1]); return; }
+    if (c === 'Unlock') { if (this.mode === 'play' && !this.menus.open && !this.input.touch && document.hasFocus()) this.menus.pause(); return; } if (c === 'Escape' || (c === 'KeyM' && this.menus.is('chart')) || (c === 'Tab' && this.menus.is('voyage'))) { if (this.menus.open) this.menus.back(); else if (this.mode === 'play') this.menus.pause(); return; } if (this.mode !== 'play' || this.menus.open) return; const p = this.player; const d = /^Digit([1-8])$/.exec(c); if (d) { this.reach(['sword', 'pistol', 'scatter', 'shovel', 'spyglass', 'box', 'rod', 'fruit'][+d[1] - 1]); return; }
     if (c === 'KeyQ') p.setTool(p.last); else if (c === 'WheelDown') p.cycle(1); else if (c === 'WheelUp') p.cycle(-1); else if (c === 'KeyM') this.menus.chart(); else if (c === 'Tab' || c === 'KeyJ') this.menus.voyage(); else if (c === 'KeyT') this.sayMenu(); else if (c === 'KeyP') this.menus.crew(); else if (c === 'KeyB') this.menus.fish.creel(); else if (c === 'KeyV') { if (p.st?.t === 'helm') p.tp = !p.tp; else this.behind(); }
   }
+  readonly powers = new Powers(this);
+  /** Reach for a tool. For the one already in hand: change to the next of its kind. */
+  private reach(t: string) { if (t === this.player.tool) this.powers.next(t); else this.player.setTool(t); }
   /** Look over one's own shoulder, or through one's own eyes. */
   behind() { const p = this.player; p.third = !p.third; save.set.third = p.third; store(); sound.play('ui'); }
   private sayMenu() { if (!this.input.touch) this.input.unlockQuiet(); this.hud.sayMenu([...SAYS.map((s, i) => ['s' + i, s, false] as [string, string, boolean]), ['ewave', 'Wave', true], ['edance', 'Dance a jig', true], ['echeer', 'Cheer', true], ['esit', 'Sit down', true], ['flare', 'Signal flare', true]], (id) => { if (id[0] === 's') this.act(['say', +id.slice(1)]); else if (id === 'flare') { this.player.wpos(V); this.act(['flare', r2(V.x), r2(V.y + 2), r2(V.z)]); } else { this.player.emote = id.slice(1); this.act(['emote', id.slice(1)]); } if (!this.input.touch) this.input.lock(); }); }
@@ -146,7 +151,7 @@ export class Game implements Scene3 {
   frame(ms: number) {
     const t0 = performance.now(), dt = Math.min(ms / 1000, 0.1); this.frames++; this.still = Math.max(0, this.still - dt); this.input.poll(dt); const solo = !this.online; this.paused = this.mode === 'play' && solo && this.menus.open;
     if (this.mode === 'title') { this.sim!.step(dt); this.sim!.events.length = 0; this.adopt(); this.titleCam(dt); }
-    else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
+    else { if (!this.paused) { this.advance(dt); let d = dt; while (d > 0.0001) { const h = Math.min(d, 0.034); this.player.update(h); d -= h; } this.powers.update(dt); this.pushMe(); } if (this.mirror) this.mirrorCam(dt); this.netSend(dt); }
     const t1 = performance.now(); this.simMs += (t1 - t0 - this.simMs) * 0.05; this.view.tackle.feed(this.players, this.meId, this.mode === 'play' ? this.player.angler.line : null, this.firstPerson && !this.mirror);
     this.view.pals.feed(this.player.pal, this.mode === 'play' ? this.players : new Map(), this.meId); this.view.sync(this, this.paused && !this.mirror ? 0.0001 : dt, this.firstPerson && !this.mirror); this.view.lean(this.menus.beside && !this.mirror, dt); this.view.render(this, dt, this.lookYaw); if (this.mode === 'play') { this.hudStep(dt); if (!this.paused) this.log.step(dt); } this.soundStep(dt); this.view.gov.frame(ms, performance.now() - t0);
   }
@@ -198,6 +203,7 @@ export class Game implements Scene3 {
       case 'crack': { const s = this.ships.find((q) => q.id === e[1]); if (!s) break; toWorld(s, n(2), n(3), n(4), V); sound.play('crack', V.x, V.y, V.z, 1.3); P.chips(V.x, V.y + 0.5, V.z, 8, 0.5, 0.34, 0.2); if (this.player.space === s.id) v.shake = Math.max(v.shake, 0.6); if (s.team === 0) this.hint('holes'); break; }
       case 'boom': P.boom(n(1), n(2), n(3), n(4) / 8); v.flashAt(n(1), n(2) + 1, n(3), 1, 0.65, 0.3, 2); sound.play('boom', n(1), n(2), n(3)); shake(n(1), n(3), 1, 50); v.startle(n(1), n(3), 30); break;
       case 'dmg': if (mine && e[5] === 'shark') sound.play('jaws'); if (mine) this.player.hurt(n(2), n(3), n(4), String(e[5]), n(6) || 0); break;
+      case 'wake': case 'legend': case 'gleam': this.powers.news(e); break;
       case 'mh': { const o = v.mobObj(n(1)); o?.ch?.hurt(); if (o?.t) o.t.hurt.value = 1; break; }
       case 'die': { const big = e[2] === 'k' || e[2] === 'm'; if (e[2] === 'd') P.spark(n(4), n(5) + 1, n(6), 14, 0.5, 1, 0.7); if (e[2] !== 't') P.chips(n(4), n(5) + 0.8, n(6), big ? 40 : 12, 0.6, 0.55, 0.45, big ? 3 : 1); sound.play(big ? 'roar' : 'die', n(4), n(5), n(6)); const k = e[2] === 'd' ? 'foes' : e[2] === 's' ? 'sharks' : e[2] === 'k' ? 'krakens' : e[2] === 'm' ? 'maws' : ''; if (k) { save.stats[k] = (save.stats[k] ?? 0) + 1; store(); this.crest(); } break; }
       case 'rew': { const g = n(1), k = e[2] as Fac | 'any'; save.gold += g; save.stats.earned = (save.stats.earned ?? 0) + g; if (k === 'any') { for (const f of ['map', 'lamp', 'tide'] as Fac[]) this.rep(f, n(3) / 3); } else this.rep(k, n(3)); store(); h.toast(`${e[4]}: ${g} gold`, 'gold'); sound.play('coin'); break; }

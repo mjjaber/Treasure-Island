@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { kindOf } from '../world/legends';
 import { GOODS } from './goods';
 import { Sculpt } from './sculpt';
 import { anyFish, rodGeo } from './rods';
@@ -22,4 +23,4 @@ for (const k of ['chest0', 'chest1', 'chest2', 'chest3', 'chest4', 'crate', 'keg
 for (const k of ['relic', 'relic2', 'idol', 'pearl', 'moonpearl', 'nightpearl', 'core', 'bosscore', 'bottle']) GRIPS[k] = { rx: 0, y: 0.06, z: -0.03, two: true };
 for (const k of ['netting', 'knitting', 'plane', 'tankard', 'smallamp', 'newshirt']) GRIPS[k] = { rx: 0, y: 0, z: 0, two: true }; GRIPS.newshirt.stretch = 0.4; // work of the people on land
 const NO: Grip = { rx: 0, y: 0, z: 0 };
-export const gripOf = (k: string): Grip => GRIPS[k] ?? NO;
+export const gripOf = (k: string): Grip => GRIPS[k] ?? GRIPS[kindOf(k)] ?? NO;

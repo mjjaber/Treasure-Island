@@ -1,3 +1,4 @@
+import { Trials } from './legends';
 import * as THREE from 'three';
 import { Act, Env, Ev, Fac, Item, Mob, MobType, PlayerS, ShipLook, ShipS, spec, Voyage } from './types';
 import { Rng } from '../core/rng';
@@ -33,7 +34,7 @@ export class Sim {
   private stormT = 90; private fogT = 260; private shipT = 150; private krakT = 300; private crabs = 0; private sharkT = 12; private ambushT = 30; private fortWave = 0; private fortT = 0; private stashT = new Map<string, number>(); private bottleT = 5; private flotT = 20; private lost = 0; private krak: { ship: number; t: number; headT: number; over: boolean; /** it is only visiting */ calm?: boolean } | null = null; private bite = new Map<number, number>(); private struck = new Map<number, number>(); private crash = 0; private voyT = 0;
   lastLook: ShipLook = [0, 0, 0, 0]; lastKind: ShipKind = 'cutter'; havenId = 0; crewName = '';
   /** Goes with every ship of ours: see ShipS. */ crest: Pick<ShipS, 'seed' | 'feats'> = {};
-  quiet = false; fishery = new Fishery(this); deeps = new Deeps(this); folk = new Reefborn(this); tales = new Tales(this);
+  quiet = false; fishery = new Fishery(this); deeps = new Deeps(this); folk = new Reefborn(this); tales = new Tales(this); readonly trials = new Trials(this);
   constructor() { this.env.almanac = this.r.int(1, 99999); }
   get mine() { return this.ships.find((s) => s.team === 0); }
   id() { return this.nid++; }
@@ -55,7 +56,7 @@ export class Sim {
 
   // ───────────────────────── actions from players ─────────────────────────
   act(pid: number, a: Act) {
-    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a) || this.deeps.act(p, a) || this.folk.act(p, a) || this.tales.act(p, a)) return; const n = (i: number) => num(a[i]), at = (i: number) => place(a[i]);
+    const p = this.players.get(pid), s = this.mine; if (!p || this.fishery.act(p, a) || this.deeps.act(p, a) || this.folk.act(p, a) || this.tales.act(p, a) || this.trials.act(p, a)) return; const n = (i: number) => num(a[i]), at = (i: number) => place(a[i]);
     switch (a[0]) {
       case 'wheel': if (s) s.wheel = clamp(n(1), -1, 1); break;
       case 'sail': if (s) { s.sailT = clamp(n(1), 0, 1); } break;
@@ -118,6 +119,7 @@ export class Sim {
     if (m.hp <= 0 || m.st === 'sink') return; if (m.type === 'f') { this.folk.hurt(m); return; } if (m.type === 't' && this.calm) return; m.hp -= d; m.hitT = 0.25; this.ev('mh', m.id, Math.round(d)); if (m.type === 'd' || m.type === 'c') { m.x += kx * 0.12; m.z += kz * 0.12; if (d > 15 && m.v !== 4) { m.cd = Math.max(m.cd ?? 0, 0.5); if (m.st === 'wind') m.st = 'go'; } } if (m.type === 't' && m.st === 'wrap' && d > 8 && this.r.chance(0.5)) { m.st = 'idle'; m.t = 0; } if (m.type === 's' && m.hp > 0) { m.st = 'flee'; m.t = 0; }
     if (m.hp > 0) return; this.wpos(m, V); this.ev('die', m.id, m.type, m.v, +V.x.toFixed(1), +V.y.toFixed(1), +V.z.toFixed(1)); const x = m.x, y = m.y, z = m.z, sp = m.space;
     if (m.type === 't') { m.hp = 0; m.st = 'sink'; m.t = 0; return; } this.mobs.splice(this.mobs.indexOf(m), 1);
+    if (m.leg !== undefined) this.trials.fell(m);
     if (m.type === 'd') { if (m.v === 4) { this.spawnItem('bosscore', x, y, z, sp); if (m.voy && this.voyage?.id === m.voy) { this.voyage.got = 1; this.finish(); } } else if (this.r.chance(m.voy ? 0.55 : 0.3)) this.spawnItem('core', x, y, z, sp); }
     if (m.type === 'm') { this.spawnItem('maw', x, 0, z, 0); this.spawnItem('chest2', x + 2, 0, z + 1, 0); this.spawnItem('chest1', x - 2, 0, z, 0); this.ev('banner', 'Gallowmaw is slain', 'Its jaw is worth a fortune'); } if (m.type === 'k') this.endKraken(true);
   }
@@ -154,7 +156,7 @@ export class Sim {
   // ───────────────────────── stepping ─────────────────────────
   step(dt: number) {
     const e = this.env; e.t += dt; e.day = (e.day + (dt / 960) * this.tales.clock) % 1; this.weather(dt); this.stepBalls(dt);
-    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt); this.tales.step(dt);
+    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt); this.tales.step(dt); this.trials.step(dt);
     for (const i of this.items) if (i.space && !i.holder) this.slide(i, dt);
     for (const i of [...this.items]) { if (i.fl) { const k = dt * 0.25; i.x += Math.sin(i.id + e.t * 0.1) * k; i.z += Math.cos(i.id + e.t * 0.13) * k; if (ground(i.x, i.z) > -0.3) { i.fl = i.bag = false; i.y = ground(i.x, i.z) + 0.28; } } if (i.fuse > 0) { i.fuse -= dt; if (i.fuse <= 0) { this.items.splice(this.items.indexOf(i), 1); const h = i.holder ? this.players.get(i.holder) : null; if (h) { h.carry = 0; this.ev('give', h.id, 0, ''); this.wpos(h, V); } else this.wpos(i, V); this.blast(V.x, V.y + (i.fl ? waveHeight(V.x, V.z, e.t) : 0), V.z, 8, 95, 0, true); } } }
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();

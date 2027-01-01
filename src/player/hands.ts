@@ -8,7 +8,7 @@ import { keys, Spring } from '../render/motion';
 import { figureMat } from '../render/rig';
 import type { Look } from '../render/sailor';
 import { Swoosh } from '../render/swoosh';
-import { THRUST } from './fencing';
+import { kindOf, legend } from '../world/legends';
 import { clamp, damp, lerp, sat, smooth, TAU } from '../core/math';
 
 /**
@@ -99,12 +99,12 @@ export class Hands {
   private tool(row: number[]) { const o = this.o; for (let i = 0; i < 3; i++) { o.p[i] = row[i]; o.d[i] = row[i + 3]; o.s[i] = row[i + 6]; } }
 
   /** dx, dy: how far the view turned this frame. speed: on foot. */
-  update(dt: number, kind: string, vis: boolean, speed: number, dx: number, dy: number, aim: boolean, playing: boolean) {
+  update(dt: number, kind: string, vis: boolean, speed: number, dx: number, dy: number, aim: boolean, playing: boolean) { const id = kind; kind = kindOf(id);
     this.root.visible = vis; if (!vis) { this.low = 1; return; } dt = Math.min(dt, 0.05); const w = this.state ?? this.watch?.() ?? {}, job = this.jobT < 0.3; this.jobT += dt; this.t += dt; this.actT += dt; this.clashT += dt; this.eatT += dt; this.shotT += dt; this.drawT -= dt;
     this.dress();
     // ── which tool: lower the old one, raise the new one ──
-    const wet = !!w.swim && this.drawT < 0 && !(kind in LOAD); this.want = kind; const next = job ? (this.job === 'bucket' ? 'bucket' : this.job === 'plank' ? 'plank' : '') : wet ? '' : kind;
-    if (next !== this.kind) { this.low = Math.min(1, this.low + dt * 6.5); if (this.low >= 1 || !this.item) { this.kind = next; this.low = 1; this.from = null; if (!job) this.act = ''; for (const k of ['item', 'extra'] as const) if (this[k]) { this.ho.remove(this[k]!); this[k] = null; } this.item = this.mesh(next); if (next === 'plank' && job) this.extra = this.mesh('hammer'); this.aimK = 0; } } else this.low = Math.max(0, this.low - dt * 4.2);
+    const wet = !!w.swim && this.drawT < 0 && !(kind in LOAD); this.want = kind; const full = id; const next = job ? (this.job === 'bucket' ? 'bucket' : this.job === 'plank' ? 'plank' : '') : wet ? '' : kind;
+    const nid = next && next === kind ? full : next; if (nid !== this.itemId) { this.low = Math.min(1, this.low + dt * 6.5); if (this.low >= 1 || !this.item) { this.kind = next; this.itemId = nid; this.low = 1; this.from = null; if (!job) this.act = ''; for (const k of ['item', 'extra'] as const) if (this[k]) { this.ho.remove(this[k]!); this[k] = null; } this.item = this.mesh(nid); { const l = legend(nid); this.trail.tint(...(l ? l.c : ([0.93, 0.98, 1] as [number, number, number]))); } if (next === 'plank' && job) this.extra = this.mesh('hammer'); this.aimK = 0; } } else this.low = Math.max(0, this.low - dt * 4.2);
     // ── the body underneath: steps, breath, falls and turns of the head ──
     const sp = w.swim ? w.speed ?? speed : speed, ground = w.ground ?? true; this.walk = damp(this.walk, w.swim ? 0 : sat(speed / 3.5), 7, dt); this.run = damp(this.run, w.swim ? 0 : smooth(3.9, 4.8, speed), 5, dt); this.dash = damp(this.dash, w.swim || this.act ? 0 : smooth(5.6, 7.2, speed), 8, dt); this.phase += dt * Math.PI * (speed > 0.3 ? 0.92 + 0.175 * speed : 0); this.swimK = damp(this.swimK, w.swim ? 1 : 0, 6, dt); this.air = damp(this.air, ground || w.swim ? 0 : 1, 8, dt); if (!ground) this.fell = Math.max(this.fell, -(w.vy ?? 0)); else if (this.fell > 0) { this.dip.kick(-Math.min(3.4, 0.5 + this.fell * 0.3)); this.fell = 0; }
     const inv = 1 / Math.max(dt, 0.008); this.sway.step(dt, clamp(-dx * inv * 0.03, -0.16, 0.16), clamp(-dy * inv * 0.028, -0.13, 0.13)); this.dip.step(dt, ground || w.swim ? 0 : clamp(-(w.vy ?? 0) * 0.008, -0.05, 0.06), 0); this.kick.step(dt, 0, 0); this.dangle.step(dt, clamp(speed * 0.02 + dy * inv * 0.05, -0.4, 0.4), clamp(dx * inv * 0.07, -0.5, 0.5));
@@ -122,6 +122,9 @@ export class Hands {
     // the blade leaves a trail while it cuts
     const cut = this.act.startsWith('cut') && this.kind === 'sword' ? CUTS[+this.act[3]] : null; if (cut && this.actT > cut.a && this.actT < cut.b + 0.03) this.slash(dt, A.set(0, 0.03, -0.38).applyMatrix4(I), C.set(0, 0.125, -0.8).applyMatrix4(I)); else { this.cutN = 0; this.trail.update(dt, null); }
   }
+  /** A place on the blade, 0 at the guard .. 1 at the tip, in the world. */
+  along(t: number, out: THREE.Vector3) { if (!this.item || !this.root.visible || this.low > 0.3) return false; this.ho.updateWorldMatrix(true, false); out.set((Math.random() - 0.5) * 0.02, 0.05 * t + (Math.random() - 0.5) * 0.05, -0.08 - 0.72 * t).applyMatrix4(this.item.matrix).applyMatrix4(this.ho.matrixWorld); return true; }
+  private itemId = '';
   private loading() { return this.kind === 'pistol' ? this.shotT < 1.35 : this.kind === 'scatter' ? this.shotT < 2 : false; }
   private bones2 = new THREE.Matrix4();
 

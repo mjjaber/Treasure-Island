@@ -9,6 +9,7 @@ import { folkRecipe } from './people/folk';
 import { HABITS } from './people/habits';
 import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
+import { kindOf, legend } from '../world/legends';
 import { Swoosh } from './swoosh';
 import { assemble, Recipe } from './people/assemble';
 import { part as baked, ready, seen, unwant, want } from './people/pages';
@@ -100,11 +101,11 @@ export class Character {
 
   /** speed: metres per second over ground; look: head pitch; wheel: helm -1..1, or seconds left to load at a gun */
   update(dt: number, a: Anim | (string & {}), speed: number, look = 0, wheel = 0) {
-    dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = this.heldK; m.say = damp(m.say ?? 0, this.sayT > 0 ? 1 : 0, 4, dt);
+    dt = Math.min(dt, 0.1); this.detail(); const m = this.mood; m.dt = dt; m.T += dt; this.comboT += dt; this.motion(dt, a, speed); m.look = damp(m.look, look, 12, dt); m.wheel = a === 'helm' ? damp(m.wheel, wheel, 14, dt) : wheel; m.held = kindOf(this.heldK); m.say = damp(m.say ?? 0, this.sayT > 0 ? 1 : 0, 4, dt);
     // which action?
     if (a.startsWith('cut') && this.lastA !== a && !this.ghoul && this.one !== a) this.swing(+a[3]); // others are only told which stroke
     if (this.lastA === 'dead' && a !== 'dead' && this.deadT > 0.9 && !this.ghoul) { this.one = 'getup'; this.oneT = 0; } this.deadT = a === 'dead' ? this.deadT + dt : 0; if (a === 'dead') this.one = ''; if (this.one === 'getup' && speed > 0.6) this.one = ''; this.lastA = a;
-    const set = this.ghoul ? DRIFTER : SAILOR; let n: string = a; const hk = this.heldK, two = hk === 'scatter';
+    const set = this.ghoul ? DRIFTER : SAILOR; let n: string = a; const hk = kindOf(this.heldK), two = hk === 'scatter';
     if (this.ghoul) n = a === 'attack' ? (this.boss ? 'attackB' : 'attack') : a === 'aim' || a === 'dead' ? a : 'idle';
     else if (a === 'walk' || a === 'attack' || a === 'idle' || a.startsWith('cut')) n = 'idle'; else if (a === 'carry') n = CARRY[hk] ?? 'carryM'; else if (a === 'dig' && hk === 'bucket') n = 'bail'; else if (a === 'aim') n = hk === 'pistol' ? 'shot' : two ? 'shot2' : 'aim'; if (!set[n]) n = 'idle';
     if (this.one) { this.oneT += dt; const o = set[this.one]; if (!o || this.oneT > o.len! || (a === 'swim' && this.one.startsWith('cut'))) this.one = ''; else n = this.one; }
@@ -191,7 +192,7 @@ export class Character {
         for (const s of [-1, 1] as const) { (s < 0 ? P1 : P2).set(-s * 0.02, -0.075, 0).applyMatrix4(J[arm(s).h]); } P0.copy(P1).add(P2).multiplyScalar(0.5); Q.setFromRotationMatrix(J[B.chest]); const w = P1.distanceTo(P2); MX.compose(P0, Q, ONE); const sx = g.stretch ? clamp(w / g.stretch, 0.7, 1.6) : 1; o.matrix.multiplyMatrices(MX, MY.makeTranslation(0, g.y, g.z)); o.matrix.scale(P1.set(pop * sx, pop, pop));
       } else { MX.makeTranslation(-0.024, -0.08, -0.004); o.matrix.multiplyMatrices(J[r.h], MX); if (g.rx) o.matrix.multiply(MY.makeRotationX(g.rx)); o.matrix.multiply(MY.makeTranslation(0, g.y, g.z)); o.matrix.scale(P1.set(pop, pop, pop)); }
       o.matrixWorldNeedsUpdate = true; o.visible = n !== 'swim' || !!g.two;
-      if (g.blade) { const c = n.startsWith('cut') ? V.CUTS[+n[3] % 3] : null, on = c ? this.t > c.from * 0.8 && this.t < c.to : n === 'slam' && this.t > 0.03 && this.t < 0.2; if (on && !this.trail) { this.trail = new Swoosh(this.ghoul ? (this.boss ? [1, 0.5, 0.25] : [0.35, 0.9, 0.6]) : [0.75, 0.88, 1]); this.root.add(this.trail.mesh); } if (on) { P1.set(0, 0.03, -g.blade * 0.48).applyMatrix4(o.matrix); P2.set(0, 0.13, -g.blade * 0.97).applyMatrix4(o.matrix); this.trail!.update(dt, P1, P2); return; } }
+      if (g.blade) { const c = n.startsWith('cut') ? V.CUTS[+n[3] % V.CUTS.length] : null, on = c ? this.t > c.from * 0.8 && this.t < c.to : n === 'slam' && this.t > 0.03 && this.t < 0.2; if (on && !this.trail) { this.trail = new Swoosh(this.ghoul ? (this.boss ? [1, 0.5, 0.25] : [0.35, 0.9, 0.6]) : [0.75, 0.88, 1]); this.root.add(this.trail.mesh); } if (on) { const l = legend(this.heldK); if (l) this.trail!.tint(...l.c); else if (!this.ghoul) this.trail!.tint(0.75, 0.88, 1); P1.set(0, 0.03, -g.blade * 0.48).applyMatrix4(o.matrix); P2.set(0, 0.13, -g.blade * 0.97).applyMatrix4(o.matrix); this.trail!.update(dt, P1, P2); return; } }
     } this.trail?.update(dt, null);
   }
   /** Light of the lantern in a drifter's chest: it gutters like a flame in a draught, and flares when he is struck or strikes. */
@@ -200,6 +201,8 @@ export class Character {
   wear(k: number) { if (this.ember) this.ember.uWreck.value.z = damp(this.ember.uWreck.value.z, k, 8, this.mood.dt); }
   /** What wreck.ts needs to take the body apart. */
   get remains() { return { bones: this.bones, j: this.fig.j, held: this.held, ember: this.ember!, whole: !this.baked }; }
+  /** A place on the held blade, 0 near the hand .. 1 at the tip, in the world. */
+  along(t: number, out: THREE.Vector3) { if (!this.held?.visible) return false; out.set(0, 0.04 * t, -0.1 - 0.7 * t).applyMatrix4(this.held.matrix).applyMatrix4(this.root.matrixWorld); return true; }
   /** Where the tip of the held thing is, in the world (for smoke, lines and sparks). */
   tip(out: THREE.Vector3) { const g = gripOf(this.heldK); this.root.updateWorldMatrix(true, false); return this.held ? out.set(0, 0, -(g.blade ?? g.tip ?? 0.3)).applyMatrix4(this.held.matrix).applyMatrix4(this.root.matrixWorld) : out.setFromMatrixPosition(this.k.J[B.handR]).applyMatrix4(this.root.matrixWorld); }
   dispose() { unwant(this.arrive); (this.mesh.material as THREE.Material).dispose(); this.trail?.dispose(); this.root.removeFromParent(); }
