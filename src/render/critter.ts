@@ -6,7 +6,7 @@ import { makeMat } from './materials';
  * The geometry comes from Skin (skin.ts). `move` picks how it moves; all movement happens on the graphics card.
  * Per animal: `an` = (beat phase, strength, turn, free), as an instanced attribute `iAn` or the uniform `uAn`.
  */
-export const MOVE = { fish: 0, turtle: 1, ray: 2, dolphin: 3, crab: 4, octopus: 5, seahorse: 6, eel: 7, shark: 8, garden: 9 } as const;
+export const MOVE = { fish: 0, turtle: 1, ray: 2, dolphin: 3, crab: 4, octopus: 5, seahorse: 6, eel: 7, shark: 8, garden: 9, kraken: 10 } as const;
 export type Move = keyof typeof MOVE;
 const VHEAD = /* glsl */ `
 attribute vec4 ani; varying vec4 vK;
@@ -30,6 +30,7 @@ const VERT = /* glsl */ `
   if(uMove<.5||(uMove>7.5&&uMove<8.5)){ // fish: a wave runs down the body, small at the head and wide at the tail. Sharks are longer and stiffer.
     float L=uMove>7.5?.31:1.; float z=p.z*L; float e=.16+.84*smoothstep(-.3,.52,z); float k=uMove>7.5?4.6:6.6; float a=an.x-z*k; float A=an.y*e*e/L;
     if(ani.z>.5){ float f=sin(an.x*.5+1.2); p.y+=w*(f*.05+.01)*(.4+an.y*6.)/L; p.x-=ani.w*w*(.5+.5*f)*.035/L; }
+    else if(ani.z<-.5) p.y-=w*(.02+.15*an.w+.02*sin(an.x*.6)); // jaw
     else if(w>0.) p.x+=sin(an.x*1.25-z*17.)*w*.016/L;
     p.x+=sin(a)*A; n.z+=n.x*A*L*k*cos(a); ${BEND('L')} }
   else if(uMove<1.5){ // turtle: front flippers fly like wings, the tips follow late; back flippers steer
@@ -49,6 +50,8 @@ const VERT = /* glsl */ `
     else { float b=1.+.05*sin(an.x*.8)*smoothstep(.3,.5,p.y)+j*.1*sin(an.x*2.)*smoothstep(.3,.5,p.y); b*=1.-.3*j*smoothstep(.2,.0,p.y); p*=vec3(b,1.,b); vec3 q=vec3(p.x,-p.z*.8+.1+.14*smoothstep(.3,1.,p.y),.16-p.y*1.05); p=mix(p,q,j); n=mix(n,vec3(n.x,-n.z,-n.y),j); } }
   else if(uMove<6.5){ // seahorse: nods, and the tail curls and uncurls a little
     p.z+=sin(an.x*.5+p.y*2.)*.03*(.4-p.y); if(w>0.){ p.x+=sin(an.x*6.-p.y*30.)*.014*w; } p.x+=sin(an.x*.37+p.y*1.5)*.02; }
+  else if(uMove>9.5){ // kraken: the mantle fills and empties, the short arms feel about, the side fins roll
+    float br=smoothstep(5.5,9.,p.y); p.xz*=1.+.035*br*sin(an.x*1.1-p.y*.25); p.y+=.12*br*sin(an.x*1.1+1.); if(ani.w*ani.w>.5) { float f=sin(an.x*1.7-p.y*1.1); p.y+=f*.8*w*w; p.z+=cos(an.x*1.7-p.y*1.1)*.5*w*w; } else if(w>0.){ float a=ani.z; p.x+=sin(an.x*1.1+a*2.-w*3.2)*w*w*1.3; p.z+=cos(an.x*.9+a*3.-w*2.8)*w*w*1.; p.y+=(sin(an.x*1.3+a*1.7-w*3.)*1.1+.5)*w*w; } }
   else if(uMove>8.5){ // garden eels: an.w is how far they dare to come out
     float q=w*w; p.y-=(1.-an.w)*1.08; p.z+=(-.12+.07*sin(an.x-w*1.6))*q; p.x+=(.09*sin(an.x*.73+w*1.2)+.03*sin(an.x*2.1-w*4.))*q; }
   else { // eel: ripples along its length; z runs from the head (0) back into the hole
@@ -56,7 +59,8 @@ const VERT = /* glsl */ `
   n=normalize(n);
 `;
 const FRAG = /* glsl */ `
-  { float kd=vK.z; vec3 V0=normalize(uCam-vW); float nv=clamp(dot(n,V0),0.,1.),q=1.-nv; float deep=smoothstep(-5.,-22.,vW.y); em*=1.+deep*1.6;
+  { float kd=vK.z; vec3 V0=normalize(uCam-vW); float nv=clamp(dot(n,V0),0.,1.),q=1.-nv; float deep=smoothstep(-5.,-22.,vW.y); em*=1.+deep*1.6; float wet=smoothstep(.2,-.6,vW.y);
+    alb=max(vec3(0.),mix(vec3(dot(alb,vec3(.3,.5,.2))),alb,1.+.3*wet)); em+=alb*uAmbSky*(.42*wet); // under water light comes from everywhere, and colours stay lively
     // small thin things: gn is stretched so that they do not catch their own coarse shadow
     if(kd<.5){ // smooth wet skin
       float m=texture2D(uNoise,vK.xy*vec2(1.3,2.)).g; alb*=.84+.32*m; gloss=max(gloss,.34); em+=uAmbSky*q*q*q*.22; }

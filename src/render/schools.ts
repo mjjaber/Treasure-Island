@@ -4,7 +4,7 @@ import { SPECIES } from '../world/fish';
 import { Rng } from '../core/rng';
 import { clamp, damp, fx, fz, sat, TAU, wrapPi, yawTo } from '../core/math';
 import { critterMat } from './critter';
-import { speciesLod } from './fishes';
+import { speciesLod, speciesTiny } from './fishes';
 
 /**
  * Fish schools. The computer only steers an invisible leader; the graphics card places and bends every fish.
@@ -51,12 +51,15 @@ export class School {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), critterMat('fish', undefined, { side: THREE.DoubleSide, vhead: ROOM, vert: SWIM, fhead: FLASH, frag: FLASHES, uniforms: { uP: { value: this.p }, uQ: { value: this.q }, uS: { value: this.s }, uF: { value: this.f }, uCm: { value: cm }, uFl: this.fl } }));
     this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
-  private geo(id: number) {
-    let g = this.geos.get(id); if (!g) { g = new THREE.InstancedBufferGeometry(); const b = speciesLod(id); g.index = b.index; for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setAttribute('iA', iA); g.setAttribute('iB', iB); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); this.geos.set(id, g); } return g;
+  /** Model used for a kind of school. */
+  static model = (k: Kind) => (k.n > 60 ? speciesTiny : speciesLod)(k.id);
+  private geo(k: Kind) {
+    const id = k.id;
+    let g = this.geos.get(id); if (!g) { g = new THREE.InstancedBufferGeometry(); const b = School.model(k); g.index = b.index; for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setAttribute('iA', iA); g.setAttribute('iB', iB); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); this.geos.set(id, g); } return g;
   }
   /** Put a school in the water. `arrive` seconds: how fast it fades in (0 when it is hidden by distance anyway). */
   start(k: Kind, n: number, x: number, y: number, z: number, yaw: number, see: number, shown: boolean) {
-    this.kind = k; const g = this.geo(k.id); g.instanceCount = Math.min(MAX, Math.max(1, Math.round(n))); this.mesh.geometry = g; this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.pitch = 0; this.rate = 0; this.v = k.v; this.think = 0; this.acc = 0; this.fade = shown ? 1 : 0; this.leaving = false; this.fl.value = k.flash ?? 0.35;
+    this.kind = k; const g = this.geo(k); g.instanceCount = Math.min(MAX, Math.max(1, Math.round(n))); this.mesh.geometry = g; this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.pitch = 0; this.rate = 0; this.v = k.v; this.think = 0; this.acc = 0; this.fade = shown ? 1 : 0; this.leaving = false; this.fl.value = k.flash ?? 0.35;
     for (let i = 0; i < NP; i++) this.p[i].set(x - fx(yaw) * k.v * STEP * i, y, z - fz(yaw) * k.v * STEP * i, see);
     this.mesh.visible = true; this.tx = x + fx(yaw) * 20; this.ty = y; this.tz = z + fz(yaw) * 20;
   }

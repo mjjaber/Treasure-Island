@@ -22,7 +22,7 @@ function jellyGeo() {
 }
 export class Jellies {
   mesh: THREE.Mesh; private g = jellyGeo(); private c = { value: new THREE.Vector4(0, -99, 0, 0) }; private s = { value: new THREE.Vector4(9, 3.2, 0.34, 1) }; private yaw = 0; on = false; private fade = 0; private life = 0;
-  constructor() {
+  constructor(shown = 0) {
     this.mesh = new THREE.Mesh(this.g, rawMat({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC: this.c, uS: this.s },
       vertexShader: LIGHT_GLSL + /* glsl */ `attribute vec4 dat,iA,iB; uniform vec4 uC,uS; varying vec4 vD; varying vec3 vW,vN; varying vec2 vQ;
 void main(){ float t=uFogP.w; float rate=1.5+.7*iB.x; float ph=t*rate+iA.w; // quick squeeze, slow opening
@@ -47,7 +47,7 @@ void main(){ vec3 V=normalize(uCam-vW); vec3 n=normalize(vN); if(dot(n,V)<0.) n=
   vec4 f=fogAt(vW); c=mix(c,f.rgb,f.a);
   #endif
   gl_FragColor=vec4(outc(c)*a,a*.9); }` }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false; this.g.instanceCount = 0;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = shown > 0; this.g.instanceCount = shown;
   }
   start(c: Ctx, x: number, z: number, n: number) { const g = c.ground(x, z), top = -2.2, lo = Math.max(g + 2.5, -18); if (lo > top) return false; this.s.value.set(9, clamp((top - lo) * 0.5, 0.4, 4), 0.36, 1); this.c.value.set(x, (top + Math.max(lo, top - 9)) / 2, z, 0); this.yaw = Math.random() * TAU; this.g.instanceCount = Math.min(MAX, Math.round(n)); this.on = true; this.fade = 0; this.life = 0; return true; }
   update(c: Ctx) {

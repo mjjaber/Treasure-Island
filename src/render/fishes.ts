@@ -156,7 +156,7 @@ function tailEdge(kind: Tail, H: number, L: number, root: number, n: number): { 
 }
 
 function make(id: number, q: number): THREE.BufferGeometry {
-  const near = q > 0, sp = SPECIES[id], g = new Skin(); if (sp.body === 'squid') return glassSquid(g, near, sp.col.map(rgb));
+  const near = q > 0, tiny = q < 0, sp = SPECIES[id], g = new Skin(); if (sp.body === 'squid') return glassSquid(g, near, sp.col.map(rgb));
   const S0 = SHAPES[sp.body], Q = QUIRKS[sp.name] ?? {}, b: Build = { ...S0, top: [...S0.top], bot: [...S0.bot], wid: [...S0.wid], dorsal: S0.dorsal.map((d) => ({ ...d })), anal: S0.anal.map((d) => ({ ...d })), pec: [...S0.pec], eye: { ...S0.eye } }; Q.shape?.(b);
   const [back, belly, mark, finC] = sp.col.map(rgb), top = curve(AT, b.top), bot = curve(AT, b.bot), wid = curve(AT, b.wid), eel = sp.body === 'eel', TL = 1 - b.len;
   // rings bow a little, so bands hug the body instead of cutting it like a slice of bread
@@ -175,9 +175,9 @@ function make(id: number, q: number): THREE.BufferGeometry {
     spine: (s, a, h, r, c, lean = 0.3) => { const p = at(s, a, -0.003), m = unit(add(normal(s, a), [0, 0, lean])); g.tube([p, add(p, m, h)], [r, 0.0008], hand ? 5 : 3, (t) => mix(mix(back, belly, 0.3), c, t * 1.4)); },
   };
   // --- body ---
-  const E = 0.0022, bands = Q.cuts && (near || Q.cuts.length < 7) ? Q.cuts : [], rings = (q === 1 && !eel ? [0, 0.03, 0.09, 0.17, 0.25, 0.36, 0.48, 0.61, 0.74, 0.87, 1] : near ? (eel ? Array.from({ length: 27 }, (_, i) => (i < 6 ? [0, 0.01, 0.026, 0.05, 0.08, 0.115][i] : 0.115 + ((i - 5) / 21) * 0.885)) : [0, 0.014, 0.04, 0.08, 0.125, 0.175, 0.222, 0.25, 0.31, 0.385, 0.465, 0.55, 0.635, 0.72, 0.805, 0.885, 0.95, 1]) : eel ? [0, 0.03, 0.1, 0.28, 0.46, 0.64, 0.82, 1] : [0, 0.05, 0.17, 0.36, 0.58, 0.8, 1]).filter((s, i) => (!bands.length || !bands.some((c) => Math.abs(c - s) < 0.014)) && !(eel && q === 1 && i > 6 && i % 2));
+  const E = 0.0022, bands = Q.cuts && !tiny && (near || Q.cuts.length < 7) ? Q.cuts : [], rings = (tiny && !eel ? [0.004, 0.14, 0.36, 0.68, 1] : q === 1 && !eel ? [0, 0.04, 0.12, 0.22, 0.36, 0.52, 0.7, 0.86, 1] : near ? (eel ? Array.from({ length: 27 }, (_, i) => (i < 6 ? [0, 0.01, 0.026, 0.05, 0.08, 0.115][i] : 0.115 + ((i - 5) / 21) * 0.885)) : [0, 0.014, 0.04, 0.08, 0.125, 0.175, 0.222, 0.25, 0.31, 0.385, 0.465, 0.55, 0.635, 0.72, 0.805, 0.885, 0.95, 1]) : eel ? [0, 0.03, 0.1, 0.28, 0.46, 0.64, 0.82, 1] : [0, 0.05, 0.17, 0.36, 0.58, 0.8, 1]).filter((s, i) => (!bands.length || !bands.some((c) => Math.abs(c - s) < 0.014)) && !(eel && q === 1 && i > 6 && i % 2));
   for (const c of bands) rings.push(c - E, c + E); rings.sort((x, y) => x - y);
-  const seg = hand ? 14 : near ? 8 : 6, seams = near ? (Q.seams ?? []) : [], half = Array.from({ length: seg / 2 + 1 }, (_, i) => (i / (seg / 2)) * PI).filter((a) => !seams.some((c) => Math.abs(c - a) < 0.09)); for (const c of seams) half.push(c - 0.014, c + 0.014); half.sort((x, y) => x - y);
+  const seg = hand ? 14 : near ? 8 : tiny ? 4 : 6, seams = near ? (Q.seams ?? []) : [], half = Array.from({ length: seg / 2 + 1 }, (_, i) => (i / (seg / 2)) * PI).filter((a) => !seams.some((c) => Math.abs(c - a) < 0.09)); for (const c of seams) half.push(c - 0.014, c + 0.014); half.sort((x, y) => x - y);
   const ang = [...half, ...half.slice(1, -1).reverse().map((a) => TAU - a)];
   const skin = (s: number, a0: number): Col => {
     const a = a0 > PI ? TAU - a0 : a0, y = Math.cos(a), flank = mix(back, belly, 0.42);
@@ -187,28 +187,29 @@ function make(id: number, q: number): THREE.BufferGeometry {
   g.as(K.scale); g.grid(rings.length - 1, ang.length, (i, j) => raw(rings[i], ang[j]), (i, j) => skin(rings[i], ang[j % ang.length]), { loop: true, uv: (i, j) => [rings[i], (j === ang.length ? TAU : ang[j]) / TAU] });
   // --- fins ---
   const rim = rgb(Q.rim ?? 0xffffff), F = (which: string) => (u: number, v: number): Col => { let c = mix(mix(back, finC, 0.45 + v * 0.55), rim, v > 0.95 ? (Q.rim ? 0.75 : 0.25) : 0); if (Q.finPaint) c = Q.finPaint(u, v, c, which); return c; };
-  const rows = hand ? 2 : 1, one = !near; g.as(K.fin);
+  const rows = hand ? 2 : 1, one = !hand; g.as(K.fin);
   const sail = (d: FinSpec, dir: 1 | -1, which: string) => {
     const n = near ? Math.round((d.n ?? Math.max(6, Math.round((d.b - d.a) * 20))) * (hand ? 1 : 0.5)) : Math.max(2, Math.round((d.n ?? 4) / 4)), h = curve(d.h.map((_, i) => i / (d.h.length - 1)), d.h), base: P3[] = [], edge: P3[] = [];
     for (let i = 0; i <= n; i++) { const u = i / n, s = d.a + (d.b - d.a) * u, p = raw(s, dir > 0 ? 0 : PI), H = h(near ? u : Math.min(0.96, Math.max(0.12, u))) * (1 - (d.spiky && hand ? d.spiky * (i % 2) : 0)); base.push([0, p[1] - dir * 0.008 * sz, p[2]]); edge.push([0, p[1] + dir * H, p[2] + H * (d.lean ?? 0.3) * (0.5 + u * 0.7)]); }
     g.fin(base, edge, [1, 0, 0], { rows, one, th: 0.007 * sz, rays: n, c: F(which), w: (_u, v) => v * 0.6 });
   };
   for (const d of b.dorsal) sail(d, 1, 'dorsal'); for (const d of b.anal) sail(d, -1, 'anal');
-  if (b.tail !== 'none') { const e = tailEdge(b.tail, b.tailH, TL + 0.02, (top(1) - bot(1)) * 0.46, hand ? 14 : near ? 8 : 4), y = (top(1) + bot(1)) / 2, z = -0.5 + b.len - 0.02; for (const p of [...e.base, ...e.edge]) { p[1] += y; p[2] += z; } g.fin(e.base, e.edge, [1, 0, 0], { rows: hand ? 3 : near ? 2 : 1, one, th: wid(1) * 0.8, rays: 12, c: F('tail'), w: (_u, v) => v * 0.4 }); }
+  if (b.tail !== 'none') { const e = tailEdge(b.tail, b.tailH, TL + 0.02, (top(1) - bot(1)) * 0.46, hand ? 14 : near ? 8 : tiny ? 2 : 4), y = (top(1) + bot(1)) / 2, z = -0.5 + b.len - 0.02; for (const p of [...e.base, ...e.edge]) { p[1] += y; p[2] += z; } g.fin(e.base, e.edge, [1, 0, 0], { rows: hand ? 3 : 1, one, th: wid(1) * 0.8, rays: 12, c: F('tail'), w: (_u, v) => v * 0.4 }); }
   if (near) for (const a of [1, -1]) {
     const [L, W] = b.pec; if (L) { // side fins: a fan that stands off the body
       const s = eel ? 0.1 : 0.285, where = sp.body === 'flat' ? 1.45 : 1.85, r = raw(s, where * a), m = normal(s, where * a), out = sp.body === 'flat' ? 0.95 : 0.6, n = hand ? 7 : 4, base: P3[] = [], edge: P3[] = [];
       for (let i = 0; i <= n; i++) { const u = i / n, f = (u - 0.5) * 1.35, l = L * (0.72 + 0.28 * Math.sin(PI * (u * 0.8 + 0.2))); base.push(add(r, [m[0] * -0.006, (0.5 - u) * W * 0.55, (u - 0.5) * W * 0.25])); edge.push(add(r, [a * l * out * Math.cos(f * 0.6), (0.5 - u) * W * 1.9 - l * 0.18, l * Math.sqrt(1 - out * out * 0.75) + Math.cos(f) * L * 0.06])); }
-      g.fin(base, edge, [a * 0.6, 0.35, -0.7], { rows: hand ? 2 : 1, th: 0.005, rays: 7, c: F('pec'), w: (_u, v) => v, id: [1, a] });
+      g.fin(base, edge, [a * 0.6, 0.35, -0.7], { rows: hand ? 2 : 1, one, th: 0.005, rays: 7, c: F('pec'), w: (_u, v) => v, id: [1, a] });
     }
-    if (b.belly) { const s = 0.33, l = b.belly, p = raw(s, a * 2.75), n = 3, base: P3[] = [], edge: P3[] = []; for (let i = 0; i <= n; i++) { const u = i / n; base.push(add(p, [0, 0.006, u * 0.045])); edge.push(add(p, [a * l * 0.22, -l * (0.8 - u * 0.5), l * (0.45 + u * 0.35)])); } g.fin(base, edge, [a, -0.2, 0], { rows, th: 0.005, rays: 4, c: F('belly'), w: (_u, v) => v * 0.6, id: [1, a] }); }
+    if (b.belly) { const s = 0.33, l = b.belly, p = raw(s, a * 2.75), n = 3, base: P3[] = [], edge: P3[] = []; for (let i = 0; i <= n; i++) { const u = i / n; base.push(add(p, [0, 0.006, u * 0.045])); edge.push(add(p, [a * l * 0.22, -l * (0.8 - u * 0.5), l * (0.45 + u * 0.35)])); } g.fin(base, edge, [a, -0.2, 0], { rows, one, th: 0.005, rays: 4, c: F('belly'), w: (_u, v) => v * 0.6, id: [1, a] }); }
   }
   // --- face ---
   const e = b.eye, iris = mix(mix(finC, rgb(0xffd870), 0.55), WHITE, 0.1);
   for (const a of [1, -1]) {
     const p = at(e.s, e.a * a, -e.r * 0.12), m = unit(add(normal(e.s, e.a * a), [a * 0.55, 0.1, -0.12])), r = e.r; g.as(K.eye);
+    if (tiny) { g.knob(p, m, [[r * 1.15, 0.003, DARK], [0.001, r * 0.6, DARK]], 4); continue; }
     if (!near) { g.knob(p, m, [[r * 1.3, 0.002, mix(iris, WHITE, 0.35)], [r * 0.75, r * 0.5, DARK], [0.001, r * 0.6, DARK]], 5); continue; }
-    if (!hand) { g.knob(p, m, [[r * 1.12, 0, mix(iris, WHITE, 0.5)], [r * 0.92, r * 0.42, iris], [r * 0.66, r * 0.6, mul(iris, 0.72)], [r * 0.62, r * 0.615, DARK], [0.0005, r * 0.72, DARK]], 8); g.knob(add(add(p, m, r * 0.72), [0, r * 0.3, -r * 0.24]), m, [[0.24 * r, 0, WHITE, 0.55], [0.0004, r * 0.05, WHITE, 0.55]], 4); continue; }
+    if (!hand) { g.knob(p, m, [[r * 1.12, 0, mix(iris, WHITE, 0.5)], [r * 0.92, r * 0.42, iris], [r * 0.64, r * 0.6, DARK], [0.0005, r * 0.72, DARK]], 7); g.knob(add(add(p, m, r * 0.72), [0, r * 0.3, -r * 0.24]), m, [[0.24 * r, 0, WHITE, 0.55], [0.0004, r * 0.05, WHITE, 0.55]], 4); continue; }
     g.knob(p, m, [[r * 1.16, -r * 0.1, mul(mix(back, belly, 0.3), 0.55)], [r * 1.04, r * 0.24, mix(iris, WHITE, 0.55)], [r * 0.9, r * 0.44, iris], [r * 0.66, r * 0.6, mul(iris, 0.72)], [r * 0.62, r * 0.615, DARK], [r * 0.3, r * 0.7, DARK], [0.0005, r * 0.72, DARK]], 14);
     const u = unit(cross([0, 1, 0], m)), w = cross(m, u), hi = (x: number, y: number, q: number, l: number) => g.knob(add(add(add(p, m, r * l), u, x * r), w, y * r), m, [[q * r, 0, WHITE, 0.55], [0.0004, q * r * 0.25, WHITE, 0.55]], 7); hi(a * 0.24, 0.3, 0.22, 0.64); hi(-a * 0.22, -0.26, 0.1, 0.69);
   }
@@ -231,5 +232,7 @@ const cache: Record<string, THREE.BufferGeometry> = {}, get = (id: number, q: nu
 export const speciesGeo = (id: number): THREE.BufferGeometry => get(id, 2);
 /** The same fish with a third of the detail, for the ones that swim past. */
 export const speciesMid = (id: number): THREE.BufferGeometry => get(id, 1);
-/** About a hundred triangles and one-sided fins, for schools. Needs a double-sided material. */
+/** Small groups: 130 to 270 triangles. All but the hand model have one-sided fins and need a double-sided material. */
 export const speciesLod = (id: number): THREE.BufferGeometry => get(id, 0);
+/** Fifty triangles, for clouds of hundreds. */
+export const speciesTiny = (id: number): THREE.BufferGeometry => get(id, SPECIES[id].body === 'squid' || SPECIES[id].body === 'eel' ? 0 : -1);

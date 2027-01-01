@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import type { Ctx, Scenery } from './ctx';
 import type { Tier } from './quality';
 import { Rng } from '../core/rng';
-import { clamp, damp, dampAngle, fx, fz, hyp, sat, smooth, TAU, yawTo } from '../core/math';
+import { clamp, damp, dampAngle, fx, fz, hyp, smooth, TAU, yawTo } from '../core/math';
 import { SPECIES } from '../world/fish';
-import { Herd } from './critter';
+import { critterMat, Herd } from './critter';
 import { speciesMid } from './fishes';
 import { Kind, School } from './schools';
+import { Roamers } from './roamers';
+import { Bottom, BOTTOM } from './bottom';
+import { beastGeo, denGeo } from './beasts';
+import { Jellies } from './jelly';
+import { enemyMats } from './creatures';
 
 const sp = (name: string) => SPECIES.find((s) => s.name === name)!.id;
 /** Who lives where. Depth is the depth of the sea floor in metres. */
@@ -36,10 +41,14 @@ const hash = (a: number, b: number, c: number) => { let h = Math.imul(a, 3747613
 export class SeaLife implements Scenery {
   group = new THREE.Group(); private r = new Rng(5); private cm = new THREE.Vector3(); private tier = -1; private dens = 1;
   private schools: School[] = []; private slots = 0; private was = false; private lx = 1e9; private lz = 1e9; private bigT = 0;
-  private herds = new Map<number, Herd>(); private locals = new Map<number, Local>(); private localT = 0; private maxLocal = 24;
+  private herds = new Map<number, Herd>(); private locals = new Map<number, Local>(); private localT = 0; private show = 0; private maxLocal = 24; private skin: THREE.Material | null = null;
+  /** models still to be built, one every few frames, so that nothing stutters when the first turtle turns up */ private todo: (() => unknown)[] = []; private todoT = 0; private warm = new THREE.Group(); private warmT = 0;
+  roam = new Roamers(); bottom = new Bottom();
+  constructor() { this.group.add(this.roam.group, this.bottom.group); }
 
   setTier(tier: number, T: Tier) {
-    this.tier = tier; this.dens = tier === 0 ? 0.14 : T.density; this.slots = [2, 4, 5, 6][tier]; this.maxLocal = [0, 12, 24, 36][tier];
+    this.todo = [...SCHOOLS.filter((s) => tier || s.k.n > 60).map((s) => () => School.model(s.k)), ...Roamers.kinds(tier).map((k) => () => beastGeo(k)), ...(tier ? [...LOCALS.map((i) => () => speciesMid(i)), ...BOTTOM.map((k) => () => beastGeo(k)), denGeo] : [])]; this.warmT = 3;
+    this.roam.setTier(tier); this.bottom.setTier(tier); this.tier = tier; this.dens = tier === 0 ? 0.14 : T.density; this.slots = [2, 4, 5, 6][tier]; this.maxLocal = [0, 12, 22, 36][tier];
     this.schools.forEach((s, i) => { if (i >= this.slots) s.stop(); }); if (!this.maxLocal) { this.locals.clear(); for (const h of this.herds.values()) { h.begin(); h.end(); } }
   }
 
@@ -52,7 +61,7 @@ export class SeaLife implements Scenery {
     const { cam, dt } = c, r = this.r, jump = hyp(cam.x - this.lx, cam.z - this.lz) > 30, fresh = (c.under && !this.was) || jump; this.was = c.under; this.lx = cam.x; this.lz = cam.z; while (this.schools.length < this.slots) { const s = new School(r, this.cm); this.schools.push(s); this.group.add(s.mesh); }
     const see = this.tier === 0 ? 42 : 66;
     for (let i = 0; i < this.slots; i++) {
-      const s = this.schools[i]; if (!on) { if (s.kind) s.stop(); continue; } if (s.kind && (s.dist > see + 22 || (fresh && jump))) s.stop();
+      const s = this.schools[i]; s.leaving = !on; if (!on) { s.update(c, dt); continue; } if (s.kind && (s.dist > see + 22 || (fresh && jump))) s.stop();
       if (!s.kind) { // a new one swims in from the haze, or is simply there when you dive in
         const a = c.yaw + Math.PI + (fresh ? r.range(-1.1, 1.1) : r.range(-2.2, 2.2)), q = fresh ? r.range(7, 19) : see * r.range(0.97, 1.15), x = cam.x + Math.sin(a) * q, z = cam.z + Math.cos(a) * q, g = c.ground(x, z), k = -g > 2 ? this.choose(c, -g, i % 3 === 0) : null; if (!k) continue;
         const top = -1.2 - k.h * 0.7, lo = Math.min(top, g + 0.9 + k.h * 0.8), y = clamp(cam.y + r.range(-3, 2.5), lo, top), n = k.n > 60 ? k.n * this.dens : k.n * (this.tier === 0 ? 0.5 : 0.55 + this.dens * 0.55); s.start(k, n, x, y, z, fresh ? r.range(0, TAU) : yawTo(cam.x - x, cam.z - z) + r.range(-0.5, 0.5), see, !fresh); (s.mesh as THREE.Mesh).castShadow = this.tier >= 2;
@@ -63,12 +72,12 @@ export class SeaLife implements Scenery {
 
   /** Reef fish keep to their own corner, the same corner for every player, and slip aside when a diver comes too close. */
   private updateLocals(c: Ctx, on: boolean) {
-    const { cam, dt, t } = c, R = 34; if (!this.maxLocal) return;
+    const { cam, dt, t } = c, R = 34; if (!this.maxLocal) return; this.show = clamp(this.show + (on ? dt : -dt) * 0.8, 0, 1); on = this.show > 0;
     if ((this.localT -= dt) < 0) {
       this.localT = 0.6; for (const l of this.locals.values()) l.seen = 0; const C = 9, ci = Math.floor(cam.x / C), cj = Math.floor(cam.z / C), near: [number, number, number][] = []; if (on) for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) near.push([Math.hypot((ci + i + 0.5) * C - cam.x, (cj + j + 0.5) * C - cam.z), ci + i, cj + j]); near.sort((a, b) => a[0] - b[0]); let n = 0;
       for (const [d, i, j] of near) { if (d > R || n >= this.maxLocal) break; const h = hash(i, j, 3); if (h > 0.62) continue; const x = (i + 0.2 + 0.6 * hash(i, j, 4)) * C, z = (j + 0.2 + 0.6 * hash(i, j, 5)) * C, g = c.ground(x, z); if (g > -1.3 || g < -13) continue;
         const isl = c.isl.id * 7, q = hash(i, j, 6), pal = q < 0.16 && LOCAL_ISLE[c.isl.type] ? sp(LOCAL_ISLE[c.isl.type]) : LOCALS[(isl + Math.floor(q * 4) * (q > 0.5 ? 1 : 2)) % LOCALS.length], many = pal === sp('Nettle Puffer') || pal === sp('Kettle Dragonet') ? 1 : 1 + Math.floor(hash(i, j, 7) * 3.4);
-        for (let k = 0; k < many && n < this.maxLocal; k++) { n++; const key = ((i + 400) * 1000 + j + 400) * 4 + k; let l = this.locals.get(key); if (!l) { const a = hash(i * 4 + k, j, 8) * TAU, hx = x + Math.cos(a) * k * 0.8, hz = z + Math.sin(a) * k * 0.8, hy = Math.min(-0.7, Math.max(c.ground(hx, hz), g) + 0.45 + hash(i, j * 4 + k, 9) * 1.1); l = { key, sp: pal, hx, hy, hz, a, b: hash(i * 4 + k, j, 10) * 30, x: hx, y: hy, z: hz, ox: 0, oy: 0, oz: 0, vx: 0, vy: 0, vz: 0, yaw: a, pitch: 0, ph: a * 9, turn: 0, seen: 1, size: SPECIES[pal].len * (1.05 + 0.5 * hash(i, j, 11 + k)) }; this.locals.set(key, l); } l.seen = 1; } }
+        for (let k = 0; k < many && n < this.maxLocal; k++) { n++; const key = ((i + 400) * 1000 + j + 400) * 4 + k; let l = this.locals.get(key); if (!l) { const a = hash(i * 4 + k, j, 8) * TAU, hx = x + Math.cos(a) * k * 0.8, hz = z + Math.sin(a) * k * 0.8, hy = Math.min(-0.7, Math.max(c.ground(hx, hz), g) + 0.45 + hash(i, j * 4 + k, 9) * 1.1); l = { key, sp: pal, hx, hy, hz, a, b: hash(i * 4 + k, j, 10) * 30, x: hx, y: hy, z: hz, ox: 0, oy: 0, oz: 0, vx: 0, vy: 0, vz: 0, yaw: a, pitch: 0, ph: a * 9, turn: 0, seen: 1, size: SPECIES[pal].len * (1.25 + 0.55 * hash(i, j, 11 + k)) }; this.locals.set(key, l); } l.seen = 1; } }
       for (const l of this.locals.values()) if (!l.seen && hyp(l.x - cam.x, l.z - cam.z) > R) this.locals.delete(l.key);
     }
     for (const h of this.herds.values()) h.begin(); if (on) for (const l of this.locals.values()) {
@@ -78,15 +87,21 @@ export class SeaLife implements Scenery {
       l.vx += ((ax - l.ox) * sf - l.vx * 3.4) * dt; l.vy += ((ay - l.oy) * sf - l.vy * 3.4) * dt; l.vz += ((az - l.oz) * sf - l.vz * 3.4) * dt; l.ox += l.vx * dt; l.oy += l.vy * dt; l.oz += l.vz * dt;
       const nx = l.hx + wx + l.ox, ny = Math.min(-0.45, l.hy + wy + l.oy), nz = l.hz + wz + l.oz, idt = 1 / Math.max(dt, 0.004), sx = (nx - l.x) * idt, sy = (ny - l.y) * idt, sz = (nz - l.z) * idt, v = Math.min(4, Math.hypot(sx, sz)); l.x = nx; l.y = ny; l.z = nz;
       const y0 = l.yaw; if (v > 0.05) l.yaw = dampAngle(l.yaw, yawTo(sx, sz), 1.2 + v * 4, dt); l.pitch = damp(l.pitch, clamp(sy * 0.5, -0.4, 0.4), 3, dt); l.turn = damp(l.turn, clamp((l.yaw - y0) * idt * -0.5, -1.4, 1.4), 5, dt); l.ph += dt * (4.5 + v * 7); if (l.ph > 6283) l.ph -= TAU * 999;
-      const s = l.size * (1 - smooth(R * 0.78, R, hyp(l.x - cam.x, l.z - cam.z))); if (s > 0.01) this.herd(l.sp).put(l.x, l.y, l.z, l.yaw, l.pitch, 0, s, l.ph, 0.024 + Math.min(0.05, v * 0.03), l.turn);
+      const s = l.size * this.show * (1 - smooth(R * 0.78, R, hyp(l.x - cam.x, l.z - cam.z))); if (s > 0.01) this.herd(l.sp).put(l.x, l.y, l.z, l.yaw, l.pitch, 0, s, l.ph, 0.024 + Math.min(0.05, v * 0.03), l.turn);
     }
     for (const h of this.herds.values()) h.end();
   }
-  private herd(id: number) { let h = this.herds.get(id); if (!h) { h = new Herd(speciesMid(id), 'fish', 14); h.mesh.castShadow = this.tier >= 2; this.herds.set(id, h); this.group.add(h.mesh); } return h; }
+  private herd(id: number) { let h = this.herds.get(id); if (!h) { h = new Herd(speciesMid(id), 'fish', 14, (this.skin ??= critterMat('fish', undefined, { side: THREE.DoubleSide }))); h.mesh.castShadow = this.tier >= 2; this.herds.set(id, h); this.group.add(h.mesh); } return h; }
 
+  /** For a few frames after start-up something tiny is drawn with every kind of material, far below, so that all shaders are ready before they are needed. */
+  private prepare(c: Ctx) {
+    if (this.todo.length && (this.todoT -= c.dt) < 0) { this.todoT = 0.1; this.todo.shift()!(); } if (this.warmT <= 0) return;
+    if (!this.warm.children.length) { const g = beastGeo('garden'), add = (m: THREE.Object3D) => { m.traverse((q) => { q.castShadow = true; q.frustumCulled = false; }); this.warm.add(m); }; for (const m of enemyMats()) add(new THREE.Mesh(g, m)); add(new Jellies(1).mesh); const h = new Herd(g, 'garden', 1), f = new Herd(g, 'fish', 1, (this.skin ??= critterMat('fish', undefined, { side: THREE.DoubleSide }))); for (const q of [h, f]) { q.begin(); q.put(0, 0, 0, 0, 0, 0, 1, 0, 0); q.end(); add(q.mesh); } this.warm.scale.setScalar(0.002); this.group.add(this.warm); }
+    this.warm.position.set(c.cam.x, c.cam.y - 50, c.cam.z); this.warm.visible = --this.warmT > 0;
+  }
   update(c: Ctx) {
-    this.cm.copy(c.cam); const wet = c.under || c.cam.y < 14; // clear shallows show their fish to people on the pier too
-    this.updateSchools(c, wet); this.updateLocals(c, c.under || c.cam.y < 9);
+    this.prepare(c);
+    this.cm.copy(c.cam); const wet = c.under || (c.cam.y < 14 && -c.ground(c.cam.x, c.cam.z) < 9); // clear shallows show their fish to people on the pier too
+    this.updateSchools(c, wet); this.updateLocals(c, c.under || c.cam.y < 9); this.bottom.update(c); this.roam.update(c);
   }
 }
-void sat;
