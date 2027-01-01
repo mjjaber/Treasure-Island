@@ -85,3 +85,33 @@ export const moth = once(() => makeMat('base', {
       alb=c*(.70+.5*sc)*(1.-.25*ve); trans=.55; gloss=.12; float gl=uWg.w; em=(vec3(.10,.62,.72)*(ve*.9+smoothstep(.28,.40,er)*smoothstep(.72,.5,er)*1.5)+vec3(.95,.72,.42)*smoothstep(.60,.66,er)*smoothstep(.9,.8,er)*.9+vec3(.5,.45,.85)*smoothstep(.80,.9,w)*.35)*gl*(.8+.2*sin(t*1.7+v*5.)); }
     else { float fu=texture2D(uNoise,vW.xz*2.3+vW.y*1.9).r; alb*=.62+.75*fu; n=normalize(n+(vec3(fu,texture2D(uNoise,vW.zy*3.1).r,texture2D(uNoise,vW.xy*3.3).r)-.5)*.9); trans=.25; em=alb*uWg.w*(.20+.9*pow(1.-abs(dot(gn,normalize(uCam-vW))),2.))+vC.rgb*vC.a*(.3+2.*uWg.w); } }`,
 }));
+
+/** Nets, lace and wool. nt = (metres across, metres along, how far it swings, kind: 0 = net, 1 = knitted with stripes). */
+export const net = once(() => makeMat('base', {
+  side: THREE.DoubleSide, vhead: 'attribute vec4 nt; varying vec4 vNt;', fhead: 'varying vec4 vNt;', vert: 'vNt=nt;',
+  wvert: '{ float g=sin(t*.8+wp.x*.7+wp.z*.5)*.6+sin(t*1.9+wp.y*1.3)*.3; wp.xz+=(uWind.xz*(.5*uWind.y+.5*g)+vec2(.3,.2)*g)*nt.z; }',
+  cut: 'if(vNt.w<.5){ vec2 q=vec2(vNt.x+vNt.y,vNt.x-vNt.y)*7.2; float w=clamp(max(fwidth(q.x),fwidth(q.y))*.62,.075,.36); vec2 f=abs(fract(q+.06*sin(q.yx*.7))-.5); if(max(f.x,f.y)<.5-w) discard; }',
+  frag: /* glsl */ `if(vNt.w<.5){ float c=texture2D(uNoise,vNt.xy*.8).g; alb*=.6+.8*c; } else { vec2 q=vNt.xy*vec2(26.,30.); float k=abs(fract(q.x+abs(fract(q.y)-.5)*.9)-.5)*2.,fd=smoothstep(16.,3.,distance(vW,uCam)); alb*=mix(.85,.55+.55*k,fd); n=normalize(gn+vec3(k-.5,abs(fract(q.y)-.5)-.25,0.)*.5*fd); }`,
+}));
+
+/** The late boats: middle x, z, turn, and how much they are here (0 = gone). */
+export const LATE = { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) };
+/** Things that float. af = (middle x, z, own number, who: -1 = drifts on the spot, 0..2 = a late boat, built around 0, 0). Their lamps shine through the colour's fourth number. */
+export const afloat = once(() => makeMat('base', {
+  side: THREE.DoubleSide, uniforms: { uLate: LATE }, vhead: 'attribute vec4 af; uniform vec4 uLate[3]; varying float vGo;', fhead: 'varying float vGo;',
+  vert: /* glsl */ `{ float s=af.z*6.283,big=af.w>-.5?1.:0.; vec2 o=af.xy; vec3 q=p; vGo=1.; float a; if(big<.5){ q.xz-=o; a=.5*sin(t*.13+s)+.2*sin(t*.31+s*2.); o+=vec2(sin(t*.10+s*3.),cos(t*.085+s*5.))*.55; } else { vec4 L=uLate[int(af.w+.5)]; o=L.xy; a=L.z+.05*sin(t*.5+s); vGo=L.w; }
+    float r=.035*sin(t*1.1+s*2.)+.02*sin(t*1.9+s),h=.045*sin(t*.9+s*4.)+.02*sin(t*1.7+s); q.y+=q.x*r+q.z*r*.6; float c=cos(a),z=sin(a); q=vec3(q.x*c+q.z*z,q.y+h,q.z*c-q.x*z); n=vec3(n.x*c+n.z*z,n.y,n.z*c-n.x*z); p=q+vec3(o.x,0.,o.y); if(vGo<.01) p=vec3(0.,-60.,0.); c4.a*=.8+.2*sin(t*2.3+s*9.)*sin(t*3.9+s); }`,
+  cut: 'if(vGo<.99&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.99,78.2)))*43758.5)>vGo) discard;', frag: 'em*=.75+.6*texture2D(uNoise,vW.xz*.9+vW.y).g; trans=max(trans,vC.a*.6);',
+}));
+
+/** Mist over the water. iA = (place, half its width), iB = (own number, strength, height to width, metres it wanders). */
+export const mist = once(() => rawMat({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: LIGHT_GLSL + TURN + /* glsl */ `
+attribute vec4 iA,iB; varying vec2 vQ; varying vec4 vF; varying float vS,vA;
+void main(){ float t=uFogP.w,s=iB.x; vec3 o=iA.xyz+vec3(sin(t*.031+s*40.),0.,cos(t*.026+s*70.))*iB.w; vec3 f=uCam-o; f.y*=.25; f=normalize(f+vec3(0.,1e-4,0.)); vec3 x=normalize(cross(vec3(0.,1.,0.),f)); vec3 p=o+x*position.x*iA.w+vec3(0.,1.,0.)*(position.y*.5+.42)*iA.w*iB.z; float d=distance(o.xz,uCam.xz); vQ=position.xy; vS=s; vF=fogAt(p); vA=iB.y*smoothstep(iA.w*.55,iA.w*1.5,d)*smoothstep(170.,90.,d)*mix(1.,.62,uNight)*(.8+.2*sin(t*.11+s*30.)); vF.rgb=mix(vF.rgb,uAmbSky*.8+uSunCol*.16,.45); gl_Position=vA<.004?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
+uniform sampler2D uNoise; varying vec2 vQ; varying vec4 vF; varying float vS,vA;
+void main(){ float t=uFogP.w; vec2 u=vec2(vQ.x*.34,vQ.y*.13)+vS*vec2(7.3,3.1); float n=texture2D(uNoise,u+vec2(t*.0028,0.)).g*.62+texture2D(uNoise,u*2.7-vec2(t*.0042,t*.001)).g*.38; float e=(1.-vQ.x*vQ.x)*smoothstep(-1.,-.55,vQ.y)*smoothstep(1.,-.35,vQ.y); float al=smoothstep(.20,.78,n+e*.42-.22)*e*vA; if(al<.004) discard; gl_FragColor=vec4(outc(vF.rgb)*al,al); }` }));
+
+/** Rings on still water under something that drips. iA = (place, widest), iB = (seconds between two drops, own number, strength, 0). */
+export const rings = once(() => rawMat({ ...ADD, vertexShader: LIGHT_GLSL + /* glsl */ `
+attribute vec4 iA,iB; varying vec2 vQ; varying float vU,vA,vR; void main(){ float t=uFogP.w/iB.x+iB.y*17.; vU=fract(t); float R=iA.w*(.25+.75*vU); vec3 p=iA.xyz+vec3(position.x*R,0.,position.y*R); vQ=position.xy; vR=R; float d=distance(p,uCam); vA=iB.z*(1.-vU)*(1.-fogAt(p).a)*smoothstep(46.,20.,d); gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: LIGHT_GLSL + /* glsl */ `
+varying vec2 vQ; varying float vU,vA,vR; void main(){ float r=length(vQ); if(r>1.) discard; float w=.05/vR,a=exp(-pow((r-.94)/w*.6,2.))+.6*exp(-pow((r-.94+2.6*w)/w*.6,2.)); float s=.55+.45*dot(vQ/max(r,.01),vec2(.6,-.8)); gl_FragColor=vec4(outc((uAmbSky*.5+uSunCol*.25)*a*s*vA),0.); }` }));

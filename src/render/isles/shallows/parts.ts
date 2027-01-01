@@ -5,11 +5,14 @@ import { rgb, type V } from '../../flora';
 import { type Tile, tileUV } from '../../leafart';
 import { mixHex, Sculpt, tone, type V3 } from '../../sculpt';
 import type { Kit } from '../kit';
+import { type At, type Kind, type Pieces, putOn } from '../../../world/isles/stuff';
 import { Skin, type Stuff } from '../stuff';
 import { halo } from './mats';
 
 /** Puts a finished geometry in world metres on the island. */
 export function show(k: Kit, g: THREE.BufferGeometry, m: THREE.Material, order = 0, shadow = false, cull = true) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; o.frustumCulled = cull; return k.add(o, shadow); }
+/** Like `s.all()`, but some kinds are drawn by functions of our own. */
+export function* pieces(s: Stuff, k: Kit, own: { [K in Kind]?: (p: Pieces[K]) => void }): Generator<unknown, void> { for (const { k: q, p } of putOn(k.isl).put) { const f = own[q] as ((p: unknown) => void) | undefined; if (f) { const a = p as At; if (a.y === undefined && a.x !== undefined) a.y = s.ground(a.x, a.z); f(p); } else { const w = s.draw(q, p as never); if (w) yield* w; } yield; while (s.later.length) { s.later.shift()!(); yield; } } }
 /** `n` small pictures with numbers of their own. */
 export const quads = (n: number, f: (i: number) => Record<string, number[]>) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const A: Record<string, number[]> = {}; for (let i = 0; i < n; i++) for (const [q, v] of Object.entries(f(i))) (A[q] ??= []).push(...v); for (const q in A) g.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(A[q]), A[q].length / n)); g.instanceCount = n; return g; };
 export const rgb1 = (h: number): V3 => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
