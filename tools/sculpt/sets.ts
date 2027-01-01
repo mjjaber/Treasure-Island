@@ -12,9 +12,9 @@ import { FOLK } from './parts/folk';
 import { MER_PARTS, MER_PAGES } from './parts/mer';
 import { bust, eyeB, face, FACES, teethB } from './parts/faces';
 import { STRIPS } from './parts/strips';
-import { HAIR, hairPart } from './parts/hairs';
+import { HAIR, hairPart, wavesPart } from './parts/hairs';
 import { COMBED, cropPart, curlsPart, undercutPart, windPart } from './parts/curls';
-import { BEARD, beardPart } from './parts/beards';
+import { BEARD, beardPart, BEARDS } from './parts/beards';
 import { feather, HATS3, strapOver } from './parts/hats';
 import { hand as byHand, headF } from './parts/hairs';
 import { TRINKETS } from './parts/trinkets';
@@ -23,7 +23,7 @@ const named = (names: object, f: (n: string) => Part) => Object.fromEntries(Obje
 /** What is worn below the chin. */
 const CLOTHES = { hand, trinkets, shirt, laces, waistcoat, trousers, boot, kerchief, sash, 'sleeve.full': sleeveFull, 'sleeve.roll': sleeveRoll, coat, 'sleeve.coat': sleeveCoat, frill, oilskin, 'sleeve.oil': sleeveOil, jacket, 'sleeve.jacket': sleeveJacket, jersey, 'sleeve.jersey': sleeveJersey, 'trousers.roll': trousersRoll, skirt, foot: footPart, shoe, belt, 'gear.belt': gearBelt, 'gear.sea': gearSea };
 /** Everything on the shoulders: faces, hair, beards, hats, trinkets, and the pictures of strands they share. */
-const HEADS = { 'eye.b': eyeB, 'teeth.b': teethB, bust, ...named(FACES, face), ...STRIPS, ...named(HAIR, hairPart), 'hair.curls': curlsPart, 'hair.crop': cropPart, 'hair.wind': windPart, 'hair.undercut': undercutPart, ...COMBED, ...named(BEARD, beardPart), ...named(HATS3, (n) => HATS3[n](strap())), ...TRINKETS, 'hat.feather': () => byHand('hat.feather', feather, { slots: ['hat', 'metal', 'thread', 'dark'] }) };
+const HEADS = { 'eye.b': eyeB, 'teeth.b': teethB, bust, ...named(FACES, face), ...STRIPS, ...named(HAIR, hairPart), 'hair.curls': curlsPart, 'hair.crop': cropPart, 'hair.wind': windPart, 'hair.undercut': undercutPart, 'hair.waves': wavesPart, ...COMBED, ...named(BEARD, beardPart), ...BEARDS, ...named(HATS3, (n) => HATS3[n](strap())), ...TRINKETS, 'hat.feather': () => byHand('hat.feather', feather, { slots: ['hat', 'metal', 'thread', 'dark'] }) };
 /** Every part the sculptor knows, by name. */
 export const PARTS: Record<string, () => Part> = { ...CLOTHES, ...HEADS, 'drift.trunk': driftTrunk, 'drift.heart': driftHeart, 'drift.arm': driftArm, 'drift.leg': driftLeg, 'drift.skull': driftSkull, ...WEAR, ...FOLK, ...MER_PARTS };
 /**
@@ -32,7 +32,7 @@ export const PARTS: Record<string, () => Part> = { ...CLOTHES, ...HEADS, 'drift.
  * `folk` the tools and aprons of the people on land.
  */
 export const SETS: Record<string, string[][]> = {
-  heads: [[...Object.keys(FACES), 'eye.b', 'teeth.b', 'bust'], [...Object.keys(STRIPS), ...Object.keys(HAIR), ...Object.keys(BEARD), ...Object.keys(HATS3), 'hat.feather', ...Object.keys(TRINKETS)], ['hair.crop', 'hair.curls', 'hair.wind', 'hair.undercut', ...Object.keys(COMBED)]],
+  heads: [[...Object.keys(FACES), 'eye.b', 'teeth.b', 'bust'], [...Object.keys(STRIPS), ...Object.keys(HAIR), ...Object.keys(BEARD), 'beard.short', 'beard.moustache', 'beard.goatee', ...Object.keys(HATS3), 'hat.feather', ...Object.keys(TRINKETS)], ['hair.crop', 'hair.curls', 'hair.wind', 'hair.undercut', 'hair.waves', ...Object.keys(COMBED), 'beard.whiskers', 'beard.full', 'beard.knot']],
   wear: [['hand', 'trinkets', 'shirt', 'laces', 'sleeve.full', 'sleeve.roll', 'waistcoat', 'kerchief', 'sash', 'belt', 'gear.belt', 'gear.sea'], ['trousers', 'trousers.roll', 'boot', 'shoe', 'foot', 'skirt', 'jersey', 'sleeve.jersey']],
   coats: [['coat', 'sleeve.coat', 'frill', 'jacket', 'sleeve.jacket', 'oilskin', 'sleeve.oil']],
   folk: [Object.keys(FOLK)],

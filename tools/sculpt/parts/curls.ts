@@ -27,7 +27,7 @@ export function curlsPart(): Part {
   // ringlets that have come loose round the face and at the neck
   const loose: Stroke[] = []; for (const q of roots(headF, [0, EYE_Y + 4, 0.5], [10, 12, 12], () => 2.0, (p) => inHair(...p) > 0.3 && inHair(...p) < 1.5 && turnOf(p) > 50, 74)) { const m = away(headF, q), down: V3 = unit([m[0] * 0.25, -1, m[2] * 0.25]), R = r(0.5, 0.66), c = add(over(headF, q, 1.1), mul(down, 0.9)); curl(c, down, R, 2.6, r(2.4, 3.6), r(0.9, 1.1)); loose.push({ p: [add(c, mul(down, -0.9 * R)), add(c, mul(down, 1.7 * R))], r: [R * 1.05, R * 0.85] }); }
   const K = strokes(S, 0.05, (s) => -0.03 * bump(s, 0.35), 0.8), L = strokes(loose, 0.3, undefined, 1.3).f, f: Sdf = (x, y, z) => smin(K.f(x, y, z), cloud(x, y, z) + 0.25, 0.1), hull: Sdf = (x, y, z) => smin(L(x, y, z), cloud(x, y, z) - 0.05, 0.3);
-  return { name: 'hair.curls', hull, depth: 0.6, lo: [-13, EYE_Y - 13, -15], hi: [13, EYE_Y + 17, 17], cell: 0.18, tris: [2100, 620, 200], texel: 7.2, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED,
+  return { name: 'hair.curls', hull, depth: 0.6, lo: [-13, EYE_Y - 13, -15], hi: [13, EYE_Y + 17, 17], cell: 0.18, tris: [2100, 620, 200], texel: 6.5, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED,
     charts: [around([0, EYE_Y, 1], 11, 180, { where: (_x, y) => y < EYE_Y + 9 }), flat([0, 1, 0], [0, 0, -1], { where: (_x, y) => y > EYE_Y + 6 })], bind: () => [B.head, B.head, 0], keep: (x, y, z) => headF(x, y, z) > -0.2, near: [headF],
     grain: (x, y, z) => { const m = away(headF, [x, y, z]); return [-m[1] * m[0], 1 - m[1] * m[1] + 0.001, -m[1] * m[2] + 0.001]; },
     layers: [{ f, paint: (o, x, y, z) => { const h = K.mark(x, y, z), on = h.i >= 0 && h.d < 0.1, tone = on ? Math.floor((S[h.i].id! + 0.5) / 4) / 1000 : 0.6; o.shade = (on ? tone * (0.84 + 0.2 * ramp([0.2, 0.8, 1, 0.9], h.t)) + 0.1 * (1 - Math.abs(h.s)) : 0.5) * mix(0.72, 1, sat((headF(x, y, z) - 0.6) / 1.8)); o.gloss = on ? 0.5 : 0.1; } }] };
@@ -48,7 +48,7 @@ export function cropPart(): Part {
   for (const q of roots(headF, [0, EYE_Y + 4, 0.5], [10, 12, 12], () => 1.9, (p) => edge(...p) > 0.5, 143)) { const P = lay(q, mix(1.8, r(2.4, 3.2), top(q[1])), 1.15, 0.3, 4, r(1, 1.18)); tufts.push({ p: P, r: [0.3, 0.42, 0.38, 0.15] }); }
   const K = strokes(S, 0.05, (s) => -0.02 * bump(s, 0.3), 0.7), T = strokes(tufts, 0.7, undefined, 1.4).f, cap = (k: number): Sdf => (x, y, z) => smax(headF(x, y, z) - thick(x, y, z) * k * smooth(-0.05, 0.5, edge(x, y, z)), -edge(x, y, z) * 0.7, 0.15), low = cap(0.55), high = cap(0.95);
   const f: Sdf = (x, y, z) => smin(K.f(x, y, z), low(x, y, z), 0.08), hull: Sdf = (x, y, z) => smin(T(x, y, z), high(x, y, z), 0.4);
-  return { name: 'hair.crop', hull, depth: 0.55, lo: [-12, EYE_Y - 13, -14], hi: [12, EYE_Y + 14, 15], cell: 0.16, tris: [1300, 420, 150], texel: 7.4, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED,
+  return { name: 'hair.crop', hull, depth: 0.55, lo: [-12, EYE_Y - 13, -14], hi: [12, EYE_Y + 14, 15], cell: 0.16, tris: [1300, 420, 150], texel: 7, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED,
     charts: [around([0, EYE_Y, 1], 11, 180, { where: (_x, y) => y < EYE_Y + 8 }), flat([0, 1, 0], [0, 0, -1], { where: (_x, y) => y > EYE_Y + 5 })], bind: () => [B.head, B.head, 0], keep: (x, y, z) => headF(x, y, z) > -0.1, near: [headF], grain: (x, y, z) => flow([x, y, z]),
     layers: [{ f, paint: (o, x, y, z) => { const h = K.mark(x, y, z), on = h.i >= 0 && h.d < 0.1; o.shade = on ? (S[h.i].id! / 1000) * (0.8 + 0.22 * ramp([0.3, 0.8, 1, 1], h.t)) : 0.62; o.gloss = on ? 0.45 : 0.15; } }] };
 }
@@ -92,7 +92,7 @@ function mopPart(c: Mop): Part {
   if (c.extra) for (const q of roots(headF, [0, EYE_Y + 4, 0.5], [10, 12, 12], () => c.extra!.gap, c.extra.where, c.seed + 3)) tuft(q, 1.05, r(0.9, 1.15));
   const K = strokes(S, 0.05, undefined, 0.7), T = strokes(tufts, 0.12, undefined, 1.1).f, E3 = (x: number, y: number, z: number) => c.edge([x, y, z]), cap = (k: number): Sdf => (x, y, z) => { const e = E3(x, y, z); return e < -2 ? 3 : smax(headF(x, y, z) - c.deep([x, y, z]) * k * smooth(-0.1, 0.7, e), -e * 0.7, 0.2); }, low = cap(0.6), high = cap(0.9);
   const f: Sdf = (x, y, z) => smin(K.f(x, y, z), low(x, y, z), 0.08), hull: Sdf = (x, y, z) => smin(T(x, y, z), high(x, y, z), 0.25);
-  return { name: c.name, hull, depth: 0.6, lo: [-13, EYE_Y - 13, -16], hi: [13, EYE_Y + 17, 17], cell: 0.16, tris: c.tris, texel: 7.4, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED, loose: 0.002,
+  return { name: c.name, hull, depth: 0.6, lo: [-13, EYE_Y - 13, -16], hi: [13, EYE_Y + 17, 17], cell: 0.16, tris: c.tris, texel: 6.7, fine: 2, slots: ['hair', 'metal', 'extra2', 'dark'], under: HATTED, loose: 0.002,
     charts: [around([0, EYE_Y, 1], 11, 180, { where: (_x, y) => y < EYE_Y + 9 }), flat([0, 1, 0], [0, 0, -1], { where: (_x, y) => y > EYE_Y + 5 })], bind: () => [B.head, B.head, 0], keep: (x, y, z) => headF(x, y, z) > -0.1, near: [headF], grain: (x, y, z) => c.flow([x, y, z], 0.4, [x, y, z]),
     layers: [{ f, paint: (o, x, y, z) => { const h = K.mark(x, y, z), on = h.i >= 0 && h.d < 0.1; o.shade = on ? (S[h.i].id! / 1000) * (0.74 + 0.32 * ramp([0.1, 0.6, 1, 1.1], h.t)) : 0.55; o.gloss = on ? 0.5 : 0.1; } }] };
 }

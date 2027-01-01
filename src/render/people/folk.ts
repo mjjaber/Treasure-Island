@@ -2,7 +2,7 @@ import { PLAIN, Recipe, Shape } from './assemble';
 import { FACE_LIST } from './looks';
 import { setsFor } from './outfits';
 import { Dye, Feel, SLOT } from './skin';
-import { dye, faded, HEAD_UP, hairParts, lin, shadowOf, skinDyes } from "./wardrobe";
+import { beardParts, dye, faded, HEAD_UP, hairParts, lin, shadowOf, skinDyes } from './wardrobe';
 import { clamp } from '../../core/math';
 import * as THREE from 'three';
 
@@ -97,6 +97,6 @@ export function folkRecipe(name: string, shift = 0): Recipe | null {
   const turn = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 }; for (const [k, v] of Object.entries(p.dyes)) { const f = FEEL_OF[k]; let c = v; if (shift && !f && k !== 'thread' && k !== 'white') { turn.setHex(v).getHSL(hsl); c = turn.setHSL((hsl.h + shift + 1) % 1, hsl.s * 0.92, hsl.l).getHex(); } D[k] = f ? dye(c, f) : faded(c, 'cloth', k === 'shirt' || k === 'white' ? 0.6 : 0.72, 0.16); }
   D.main ??= D.trim ?? D.shirt; D.lining ??= D.main; D.vest ??= D.main; D.vest2 ??= D.lining; D.extra1 ??= D.shirt; D.extra2 ??= D.trim ?? D.main; D.sash ??= D.extra2; D.trim ??= D.thread;
   for (const k of Object.keys(D)) if (!(k in SLOT)) delete D[k]; // the palette grows with the wardrobe
-  const wear = p.wear.split(' '), head = [p.head, 'eye.b', 'teeth.b', 'bust', ...(p.hair ? hairParts(p.hair) : []), p.beard, p.top].filter((n): n is string => !!n);
+  const wear = p.wear.split(' '), head = [p.head, 'eye.b', 'teeth.b', 'bust', ...(p.hair ? hairParts(p.hair) : []), ...(p.beard ? beardParts(p.beard) : []), p.top].filter((n): n is string => !!n);
   return { sets: ['heads', 'folk', ...setsFor(wear)], parts: [...head, 'hand', ...wear], cover: p.top && COVER[p.top] ? [COVER[p.top]] : undefined, cut: under(p), dyes: D as Recipe['dyes'], shape: { ...PLAIN, head: HEAD_UP, skew: F.skew, ...p.build }, mood: p.mood, lid: F.lid, shadow: shadowOf(p.beard) };
 }

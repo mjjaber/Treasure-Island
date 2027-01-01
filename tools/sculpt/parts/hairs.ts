@@ -1,7 +1,9 @@
-import { add, bell, clamp, cross, curve, dice, dot, len, mix, mul, noise, ramp, sat, Sdf, smooth, sub, unit, V3 } from '../kit';
+import { add, bell, clamp, cross, curve, dice, dot, len, mix, mul, noise, ramp, sat, Sdf, smax, smooth, sub, unit, V3 } from '../kit';
 import { B } from '../../../src/render/bones';
 import { away, grow, Growth, Lock, over, roots, weave } from '../locks';
 import type { Part } from '../part';
+import { around, flat, sixWays } from '../unwrap';
+import { shaped } from './shaped';
 import { EYE_Y, HEAD_K, inHair } from './head';
 import { skinOf } from './faces';
 import { HATTED } from './hats';
@@ -58,7 +60,7 @@ function waves(): Lock[] {
 }
 /** Dreadlocks with brass and wooden beads, half of them tied behind the head. */
 function dreads(): Lock[] {
-  const sw = swing(-4, -16), T = E(0, 4.5, -12), r = dice(8), L: Lock[] = cut({ seed: 52, layer: 0, gap: () => 3.3, round: 0.3, share: [0.5, 0.6], tone: [0.5, 0.62], g: (q) => ({ long: 6, n: 3, lift: [0.1, 0.35, 0.3], flow: (p) => (yOf(q) > 4.6 ? comb(T)(p) : [0, -1, 0.5]) }), w: () => [1.9, 2, 1.7, 0.8] });
+  const sw = swing(-4, -16), T = E(0, 4.5, -12), r = dice(8), L: Lock[] = []; // they grow from the combed cap, see hairParts in wardrobe.ts
   for (const q of scalp((p) => (top(p) > 0.4 ? 4.0 : 3.6), 51)) { const a = turnOf(q), up = yOf(q) > 4.6 && a < 150, back = a > 100, w = r(0.78, 1.0);
     const g = up ? grow(coat, q, { long: len(...sub(T, q)) * 1.05, n: 5, lift: [0.3, 1.0 + 0.3 * top(q), 1.1, 1.1], flow: comb(T), stiff: 0.25 }) : grow(coat, q, { long: r(15, 21) + Math.max(0, yOf(q)) * 0.8, n: 5, lift: [0.3, 0.9, 1.0, 1.3, 1.5], flow: (p, s) => [Math.sign(p[0]) * 0.1, -1, (back ? 0.1 : 0.55) * smooth(0.5, 0, s)], stiff: 0.4, free: EYE_Y - 3, wave: [0.25, r(0.8, 1.3), r()] });
     const l: Lock = { ...g, w: up ? [w * 0.7, w, w, w * 0.9] : [w * 0.75, w, w * 0.97, w * 0.92, w * 0.85, w * 0.45], on: 'strip.dread', across: 0, sides: up ? 3 : 4, layer: 1, v: [0, up ? 0.9 : 1], bind: up ? onHead : sw, tone: r(0.82, 1.1) }; L.push(l); if (!up && r() < 0.62) L.push(bead(l, r(0.62, 0.85), w * 1.32, r(0.35, 0.6), r() < 0.5 ? 'strip.brass' : 'strip.wood')); if (!up && r() < 0.25) L.push(bead(l, r(0.4, 0.5), w * 1.3, 0.3, 'strip.brass')); }
@@ -78,7 +80,10 @@ function bun(): Lock[] {
     ...cut({ seed: 93, layer: 2, where: (q) => temples(q) || (inHair(...q) < 1.1 && turnOf(q) > 140), gap: () => 2.3, tone: [0.98, 1.18], g: (q, k) => ({ long: k(3.5, 7), n: 6, lift: [0.3, 0.9, 0.9, 0.6], flow: (_p, s) => [Math.sign(q[0]) * 0.4 * (1 - s), mix(0.3, -1, smooth(0, 0.35, s)), 0.1], start: [Math.sign(q[0]) * 0.4, 0.5, turnOf(q) < 90 ? -0.5 : 0.5], stiff: 0.6, wave: [0.4, 1.2, k()] }), w: (_q, k) => { const w = k(0.11, 0.2); return [w, w, w * 0.7, 0.02]; } }), ...wisps({ seed: 94, where: astray, gap: () => 2.7, g: (q, k) => ({ long: Math.min(k(5, 9), far(q)), n: 5, lift: [0.9, 2.2, k(2.6, 3.4), k(2.4, 4)], flow, stiff: 0.6 }) })];
   const pin = (k: number) => { const d = unit([0.9 * k, 0.35, -0.25]), c = add(C, [0, 0.3, 0]); L.push(tube([add(c, mul(d, -5.6)), add(c, mul(d, -4)), add(c, mul(d, 4.4)), add(c, mul(d, 5.2))], [0.12, 0.2, 0.24, 0.24], 'strip.wood', onHead, 6), tube([add(c, mul(d, 5)), add(c, mul(d, 5.3)), add(c, mul(d, 5.9)), add(c, mul(d, 6.2))], [0.2, 0.5, 0.5, 0.15], 'strip.brass', onHead, 7)); }; pin(1); return L;
 }
-export const HAIR: Record<string, () => Lock[]> = { 'hair.tail': tail, 'hair.waves': waves, 'hair.dreads': dreads, 'hair.plait': longPlait, 'hair.bun': bun };
+export const HAIR: Record<string, () => Lock[]> = { 'hair.tail': tail, 'hair.dreads': dreads, 'hair.plait': longPlait, 'hair.bun': bun };
 const hand = (name: string, make: () => Lock[], o: Partial<Part> = {}): Part => ({ name, mesh: () => weave(make(), headF), layers: [], lo: [0, 0, 0], hi: [0, 0, 0], cell: 1, tris: [0, 0, 0], texel: 0, charts: [], slots: ['hair', 'metal', 'extra2', 'dark'], bind: onHead, ...o });
+/** Long waves are a curtain of hair: one body, not ribbons (see `shaped`). */
+export const wavesPart = (): Part => { const thick = (x: number, y: number, z: number) => mix(0.3, 1.3, sat(inHair(x, y, z) / 2.5)); return shaped('hair.waves', waves(), { tris: [2500, 800, 230], texel: 5.8, cell: 0.17, depth: 0.8, most: 12, bed: (l) => l.layer === 0, cap: (x, y, z) => smax(headF(x, y, z) - thick(x, y, z), -inHair(x, y, z) * 0.7, 0.2), lo: [-17, EYE_Y - 30, -15], hi: [17, EYE_Y + 17, 19], under: HATTED,
+  charts: [around([0, EYE_Y, 1], 11, 180, { where: (_x, y) => y < EYE_Y + 9 }), flat([0, 1, 0], [0, 0, -1], { where: (_x, y) => y > EYE_Y + 5 }), ...sixWays({ scale: 0.8, bias: -0.15 })] }, swing(-3, -16)); };
 export const hairPart = (name: string): Part => hand(name, HAIR[name], { under: HATTED, stab: 1.4 });
 export { bead, E, headF, coat, hand, tube, turnOf, yOf, bell, HEAD_K };
