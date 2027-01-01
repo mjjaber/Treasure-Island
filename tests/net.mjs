@@ -19,6 +19,8 @@ door().terminate(); await until(() => !door()); ok(await until(door), 'a line th
 host.heard.length = 0; const was = host.resync; mine.terminate(); await wait(60); ok(await until(() => host.resync > was), 'a guest whose line broke asks for the whole state'); a.net.links[0].send(['p', 2]); ok(await until(() => host.heard.includes('p')) && a.opened === 1 && !a.closed.length, 'over the same link');
 // a line that is dead without anybody having been told
 const old = door(); old.deaf = true; host.net.wake(); ok(await until(() => door() && door() !== old, 12000), 'a dead line is noticed on coming back and replaced');
+// a crew that was given up for another one: its knock, still on the way, must not arrive next to the new one
+const other = side(); await other.net.host('BCDEFG'); await until(() => other.heard.includes('.open')); const d = side(); void d.net.join('BCDEFG'); d.net.stop(); await d.net.join('ABCDEF'); ok(await until(() => d.heard.includes('ok')), 'changing one’s mind leads to the other crew'); await wait(1500); ok(!other.heard.includes('hi') && d.opened === 1, 'and the first one hears nothing of it'); d.net.stop(); other.net.stop(); await wait(400);
 // leaving is told at once, not found out after 14 seconds
 await wait(200); host.net.stop(); ok(await until(() => [a, b, c].every((q) => q.closed.includes('left')), 3000), 'everybody hears that the host has left'); ok(await until(() => !door()), 'the host has hung up'); await wait(2500); ok(!door(), 'and does not call again'); for (const q of [a, b, c]) q.net.stop(); await wait(400); ok(!br.lines().length, 'nor does anybody else');
 br.close(); fs.rmSync(tmp, { recursive: true }); done();

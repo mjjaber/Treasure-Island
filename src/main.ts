@@ -23,6 +23,7 @@ async function boot() {
     e.preventDefault(); const L = !document.hidden && performance.now() - shown > 3000 ? lose(view.gov?.tier ?? tier) : null; try { if (L && L.n > 1) sessionStorage.removeItem('saltlight.back'); else if (game?.mode === 'play') sessionStorage.setItem('saltlight.back', game.sim ? 'sea' : 'crew'); } catch { /* blocked: then back to the title */ }
     if (!L || L.n < 4) { setTimeout(() => location.reload(), 800); return; } rest();
   });
+  let ready = false; watch(() => (!isTouch ? -1 : !ready ? tier : game!.mode === 'play' ? view.gov.tier : -1));
   try { await view.init($('c') as HTMLCanvasElement, tier, prog, q.has('tier') ? Math.max(tier, d.max) : last.max); } catch (e) { msg.textContent = 'Your browser could not start 3D graphics. Try updating it, or turn on hardware acceleration in its settings.'; console.error(e); return; } if (save.set.tier >= 0 || q.has('tier')) view.gov.auto = q.has('auto');
   const input = new Input($('c'), $('zone'), $('stick'), $('stick').firstElementChild as HTMLElement); input.sens = save.set.sens; input.invert = save.set.invert; const hud = new Hud(input); game = new Game(view, input, hud); sound.setVol(save.set.vol, save.set.mus); game.showTitle();
   // every shader is made ready behind the loading bar, so that nothing stutters when it first comes into view
@@ -30,9 +31,9 @@ async function boot() {
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); game.menus.title(last.say); backButton(game);
   // a call, an alarm or another app can silence the sound at any time, and only a touch may bring it back (on an iPhone: the end of one)
   const wake = () => { if (document.hidden) return; sound.start(); for (const a of document.querySelectorAll('audio')) if (a.paused) a.play().catch(() => {}); }; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, wake, true);
-  let was = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - was; was = now; if (ms <= 0) return; game!.frame(ms); }; requestAnimationFrame((n) => { was = n - 16; loop(n); }); prog(1, 'Ready'); setTimeout(() => { $('boot').style.opacity = '0'; setTimeout(() => $('boot').remove(), 650); }, 120);
+  if (/[?&]again=\d/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]again=\d+/, '') + location.hash); // see index.html
+  let was = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - was; was = now; if (ms <= 0) return; game!.frame(ms); }; requestAnimationFrame((n) => { was = n - 16; loop(n); }); prog(1, 'Ready'); ready = true; setTimeout(() => { $('boot').style.opacity = '0'; setTimeout(() => $('boot').remove(), 650); }, 120);
   let back: string | null = null; try { back = sessionStorage.getItem('saltlight.back'); sessionStorage.removeItem('saltlight.back'); } catch { /* blocked */ } if (back && !last.rest && game.log.resume(back === 'crew') && last.say) hud.tip(last.say, 9);
-  watch(() => (isTouch && game!.mode === 'play' ? view.gov.tier : -1));
   (window as unknown as { saltlight: unknown }).saltlight = game;
   if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {})); if (document.readyState === 'complete' && 'serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

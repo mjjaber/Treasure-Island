@@ -5,7 +5,8 @@ const CACHE = 'saltlight-' + V, PAGE = './';
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const page = await fetch(PAGE, { cache: 'no-cache' }); if (!page.ok) throw new Error('no page');
   for (const m of (await page.clone().text()).matchAll(/assets\/[\w.-]+/g)) if (!FILES.includes(m[0])) throw new Error('the page is from another version');
-  const c = await caches.open(CACHE); await c.addAll(FILES); await c.put(PAGE, page); await self.skipWaiting();
+  try { const c = await caches.open(CACHE); await c.addAll(FILES); await c.put(PAGE, page); } catch (x) { await caches.delete(CACHE); throw x; }
+  await self.skipWaiting();
 })()));
 // Activate: this version is stored by now, so the ones before it can go.
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const n of await caches.keys()) if (n.startsWith('saltlight-') && n !== CACHE) await caches.delete(n); await self.clients.claim(); })()));

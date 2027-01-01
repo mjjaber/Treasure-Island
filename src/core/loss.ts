@@ -17,9 +17,9 @@ export function recall(hand: number, auto: { tier: number; max: number }, now = 
   const rest = !!L && L.n > 1 && now - L.at < SOON, say = rest ? 'The picture ran out of room twice. Close other apps and tabs, then go on. Your voyage is kept.' : back ? 'That picture was too much for this device. Graphics are back on Auto, and a little simpler for now.' : tier === want ? '' : run ? 'The game was closed last time, probably for want of memory. The picture is a little simpler for now.' : L && now - L.at < 120000 ? 'Your device ran short of room, so the picture is a little simpler for now.' : '';
   return { tier, max: Math.min(Math.max(tier, auto.max), cap), /** put the setting back to Auto */ back, /** do not go straight back into play */ rest, say };
 }
-/** While a phone is playing with its screen on, a mark stands in the storage. If it is still there at the next start, the page was killed. `tier`: -1 when not playing. */
+/** While a phone is loading or playing with its screen on, a mark stands in the storage. If it is still there at the next start, the page was killed. `tier`: -1 when neither. Somebody who swipes the app away looks elsewhere first, and that takes the focus. */
 export function watch(tier: () => number) {
-  const mark = () => { const t = document.hidden ? -1 : tier(); put(RUN, t < 0 ? null : { tier: t }); }; setInterval(mark, 4000); document.addEventListener('visibilitychange', mark); addEventListener('pagehide', () => put(RUN, null));
+  const off = () => put(RUN, null), mark = () => { const t = document.hidden || !document.hasFocus() ? -1 : tier(); if (t < 0) off(); else put(RUN, { tier: t }); }; mark(); setInterval(mark, 4000); document.addEventListener('visibilitychange', mark); addEventListener('focus', mark); addEventListener('blur', off); addEventListener('pagehide', off);
 }
 /** Four times in a row: another reload would only do the same again. */
 export function rest() { const s = document.createElement('div'); s.id = 'stop'; s.innerHTML = '<div class="wm">Saltlight</div><p>This device has no room for the picture just now. Close other apps and tabs, then try again. Your voyage is kept.</p><button class="b p">Try again</button>'; s.querySelector('button')!.onclick = () => location.reload(); document.body.append(s); }

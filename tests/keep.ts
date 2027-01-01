@@ -1,7 +1,7 @@
 /** What is kept on the device: two pages of the logbook that leave each other alone, and what the game remembers after the phone ran out of room. In Node, with a pretend storage. */
 import { Logbook } from '../src/player/logbook';
-import { lose, recall } from '../src/core/loss';
-import { clash, tooOld } from '../src/core/fresh';
+import { lose, recall, watch } from '../src/core/loss';
+import { clash, turned } from '../src/core/fresh';
 import { PROTO } from '../src/net/net';
 import { Sim } from '../src/sim/sim';
 import { buildWorld } from '../src/world/world';
@@ -28,6 +28,9 @@ lose(2, T); const two = lose(1, T + 200000); r = recall(-1, auto, T + 209000); o
 localStorage.clear(); lose(3, T); r = recall(3, auto, T + 9000); ok(r.back && r.tier === 2 && /Auto/.test(r.say), 'a level picked by hand goes back to Auto'); r = recall(3, auto, T + 99000); ok(!r.back && r.tier === 3, 'picked again after the warning, it is obeyed');
 localStorage.clear(); localStorage.setItem('saltlight.run', '{"tier":2}'); r = recall(-1, auto, T); ok(r.tier === 1 && /closed/.test(r.say), 'a page that was killed in play left its mark: one level lower'); ok(!localStorage.getItem('saltlight.run') && recall(-1, auto, T + 1000).tier === 1, 'the mark counts once');
 localStorage.clear(); lose(0, T); ok(recall(-1, { tier: 0, max: 0 }, T + 9000).say === '', 'the plainest picture cannot get plainer, so nothing is promised');
+// the mark that tells a killed page from one that was put away
+localStorage.clear(); const on: Record<string, () => void> = {}, D = document as unknown as { hidden: boolean; hasFocus(): boolean; addEventListener(n: string, f: () => void): void }, marked = () => !!localStorage.getItem('saltlight.run'); let eyes = true, tier = 1; D.hasFocus = () => eyes; D.addEventListener = (n, f) => { on[n] = f; }; (globalThis as unknown as typeof D).addEventListener = (n, f) => { on[n] = f; };
+watch(() => tier); ok(marked(), 'the mark stands as soon as the picture is being made'); eyes = false; on.blur(); ok(!marked(), 'looking at the list of open apps takes it away: who closes the game there has not run out of memory'); eyes = true; on.focus(); ok(marked(), 'back in the game it stands again'); D.hidden = true; on.visibilitychange(); ok(!marked(), 'another app takes it away'); D.hidden = false; on.visibilitychange(); on.pagehide(); ok(!marked(), 'and so does leaving the page'); tier = -1; on.focus(); ok(!marked(), 'on the title there is none');
 // two versions
-ok(tooOld(clash(PROTO - 1, PROTO).why, '') && !tooOld(clash(PROTO + 1, PROTO).why, clash(PROTO + 1, PROTO).guest) && tooOld(undefined, 'Your games are different versions. Both of you, reload the page.') && !tooOld('full', 'That crew is full.'), 'only the one with the old version is offered the new one');
+const live = 'Your games are different versions. Both of you, reload the page.'; ok(clash(PROTO - 1, PROTO).why === 'ver' && clash(PROTO + 1, PROTO).why === 'wait', 'only the one with the old version is offered the new one'); ok(/Yours is the newer/.test(turned(undefined, live)) && turned('full', 'That crew is full.') === 'That crew is full.' && turned('ver', clash(1, 2).guest) === clash(1, 2).guest, 'a host from before there were reasons is the older one'); ok(/open it again/.test(clash(3, PROTO).guest), 'the version people have now has no button for it, so the sentence says how');
 (globalThis as unknown as { process: { exit(n: number): void } }).process.exit(bad ? 1 : 0);
