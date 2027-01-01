@@ -16,12 +16,12 @@ export class Tales {
   /** Times the normal speed of the day. */
   get clock() { const d = this.S.env.day, late = d > 0.84 || d < 0.1; if (this.k === LIGHT && this.way.length) return late ? 0.15 : 26; if (this.k > LIGHT && this.k < LIT) return late ? 0.1 : 8; return this.k === LIT && !(d > 0.262 && d < 0.8) ? 16 : 1; }
   act(p: PlayerS, a: Act): boolean {
-    if (a[0] === 'soup') { if (a[1] === 'friend') this.soup.friend = true; else if (a[1] === 'begin') { if (this.k < 0 && this.soup.k < 0) this.soup.begin(Math.floor(+a[2] || 0)); } else if (a[1] === 'stop') this.soup.end(); else this.soup.act(p, a); return true; }
+    if (a[0] === 'soup') { if (a[1] === 'friend') this.soup.friend = true; else if (a[1] === 'begin') { if (this.k < 0 && this.soup.k < 0) this.soup.begin(Math.floor(+a[2] || 0)); } else if (a[1] === 'stop') { if (this.soup.k >= 0) { this.soup.end(); this.S.ev('tale', 0, 'stop'); } } else this.soup.act(p, a); return true; }
     if (a[0] !== 'tale') return false; const S = this.S, P = talePlaces(), w = S.place(p), near = (q: { x: number; y: number; z: number }, r: number, h = 4) => !p.space && hyp(w.x - q.x, w.z - q.z) < r && Math.abs(p.y - q.y) < h;
     switch (a[1]) {
       // ['tale', 'begin', chapter]: open the book there. Out at sea a tale goes on from the storm
       case 'begin': if (this.k < 0 && this.soup.k < 0) { const k = clamp(Math.floor(+a[2] || 0), 0, KINDLE); this.way = []; this.storm = false; this.wave = 0; this.to(k > LIGHT ? LIGHT : k); } break;
-      case 'stop': if (this.k >= 0 && this.k < LIT) this.end(); break;
+      case 'stop': if (this.k >= 0 && this.k < LIT) { this.end(); this.S.ev('tale', 0, 'stop'); } break;
       case 'lit': S.env.lit = 1; break;
       case 'lens': if (this.k === LENS && near(P.lens, 5)) this.to(WICK, p.id); break;
       case 'wick': if (this.k === WICK && near(P.wick, 5)) { this.to(SPARK, p.id); S.ambush(P.wick.x, P.wick.z, 2 + Math.min(4, S.players.size), 10); } break;
