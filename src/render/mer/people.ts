@@ -27,7 +27,7 @@ export const WHO: Who[] = [
   { key: 'pim', size: 0.97, arm: 1.07, girth: 1.14, k: 1.12, eye: [3.5, 0, 6.95], blink: 0.71, brow: 2.4, mouth: -6.4, shut: 0.088, prop: 'jelly', parts: body('pim', ['mer.jelly']), mood: 0.2, shy: 0.9, tempo: 0.9, dyes: { ...all,
     skin: dye(0x77492f, 'skin', 0.86), blush: dye(0x94402e, 'skin', 0.8), hair: dye(0x2a1a14, 'hair', 0.7), hair2: dye(0x7c4a2a, 'hair', 0.6), iris: dye(0x7fb45a, 'shell', 0.85), scale: dye(0xee7026, 'scale', 0.95), belly: dye(0xf2b478, 'sheen', 0.72), dapple: dye(0xa02c34, 'scale', 0.85), fin: dye(0xf08a5a, 'fin', 0.85), rim: dye(0x5fd6c0, 'fin', 0.9), knit: dye(0xd8c8a4, 'cloth', 0.72), knit2: dye(0x3a7a7c, 'cloth', 0.7), leather2: dye(0x5b4636, 'leather', 0.72), coral: dye(0xff8f7a, 'shell', 0.85) } },
 ];
-export const recipeOf = (w: Who): Recipe => ({ parts: w.parts, dyes: w.dyes, shape: PLAIN, mood: w.mood });
+export const recipeOf = (w: Who): Recipe => ({ sets: ['mer'], parts: w.parts, dyes: w.dyes, shape: PLAIN, mood: w.mood });
 /** Joints in metres. The same back and arms as sailors, the head by the face. */
 export function merJoints(w: Who): Joints { const K = w.k / 100, Y = 1.655; return joints({ hips: [0, 0.9, 0], waist: [0, 1.03, 0.008], chest: [0, 1.223, 0.012], head: [0, 1.493, 0.012], sho: [0.195, 1.408, 0.012], elb: [0.195, 1.128, 0.012], wri: [0.195, 0.878, 0.012], knu: [0.195, 0.786, 0.012], beard: [0, Y - 9 * K, -6.5 * K], jaw: [0, Y - 1.6 * K, -0.7 * K], brow: [0, Y + w.brow * K, -8 * K], eye: [w.eye[0] * K, Y + w.eye[1] * K, -w.eye[2] * K], blink: w.blink, shut: w.shut }); }
 /** Bones of everybody. */

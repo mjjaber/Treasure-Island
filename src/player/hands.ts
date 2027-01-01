@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { AB, armsGeo, FORE, HK, PIVOT, UPPER } from '../render/arms';
+import { armsReady, ownArms } from '../render/people/ownarms';
+import { dye, newSkin, personMat } from '../render/people/skin';
 import { itemGeo } from '../render/items';
 import { look as quality, M } from '../render/materials';
 import { keys, Spring } from '../render/motion';
@@ -49,7 +51,7 @@ export class Hands {
   watch: (() => HandState) | null = null;
   /** Direct override, used by the test studio. */
   state: HandState | null = null;
-  private ho = new THREE.Group(); private item: THREE.Mesh | null = null; private extra: THREE.Mesh | null = null; private arms: THREE.Mesh | null = null; private bones = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private lookNow: Look = [0, 0, 1, 1, 0, 0]; private lookKey = ''; private builtKey = '';
+  private ho = new THREE.Group(); private skin: ReturnType<typeof newSkin> | null = null; private item: THREE.Mesh | null = null; private extra: THREE.Mesh | null = null; private arms: THREE.Mesh | null = null; private bones = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private lookNow: Look = [0, 0, 1, 1, 0, 0]; private lookKey = ''; private builtKey = '';
   private kind = ''; private want = ''; private low = 1; private o: Pose = { p: [0, 0, 0], d: [0, 0, -1], s: [0, 1, 0], k: [1, 1, 1], R: hold(), L: hold() }; private from: number[] | null = null; private fromT = 0; private shift: V[] = [[0, 0, 0], [0, 0, 0]]; private at: V[] = [[...AWAY], [-AWAY[0], AWAY[1], AWAY[2]]]; private ori = [new THREE.Quaternion(), new THREE.Quaternion()];
   private t = 0; private act = ''; private actT = 9; private nCut = 0; private sinceCut = 9; private job = ''; private jobT = 9; private eatT = 9; private shotT = 9; private phase = 0; private walk = 0; private stroke = 0; private swimK = 0; private drawT = 0; private aimK = 0; private zoomK = 0; private squeeze = 0; private run = 0; private dash = 0; private air = 0;
   private sway = new Spring(190, 20, 0.3); private dip = new Spring(170, 15, 0.4); private kick = new Spring(210, 17, 1); private dangle = new Spring(70, 5, 0.8); private fell = 0; private trail = new Swoosh([0.93, 0.98, 1], 0.2, 1.15); private cutN = 0; private cutS = 1; private fan = new THREE.Vector3(); private tipWas = new THREE.Vector3();
@@ -69,6 +71,14 @@ export class Hands {
   }
   dispose() { this.trail.dispose(); this.arms?.geometry.dispose(); this.root.removeFromParent(); }
 
+  /** Puts on the arms of the chosen look: the baked ones, or a plainer pair until their files are here. */
+  private dress() {
+    const l = this.lookNow, key = (this.lookKey || '-') + quality.hi; if (key === this.builtKey) return; const q = armsReady(l) ? ownArms(l, quality.hi) : null; if (!q && (this.baked || this.plainKey === key)) return; // still loading: go on with the pair we have
+    if (this.arms) { this.ho.remove(this.arms); this.arms.geometry.dispose(); (this.arms.material as THREE.Material).dispose(); } const tint = { value: new THREE.Color(1, 1, 1) };
+    if (q) { const s = (this.skin = newSkin()); dye(s, q.dyes); this.arms = new THREE.Mesh(q.g, personMat(this.bones, tint, s)); this.baked = true; this.builtKey = key; } else { this.arms = new THREE.Mesh(armsGeo(l, quality.hi ? 1 : 0.62), figureMat(this.bones, tint)); this.plainKey = key; }
+    this.arms.frustumCulled = false; this.ho.add(this.arms);
+  }
+  private baked = false; private plainKey = '';
   private start(a: string) { const o = this.o; this.from = [...o.p, ...o.d, ...o.s]; this.fromT = 0; this.act = a; this.actT = 0; }
   private mesh(k: string) { const g = k ? itemGeo(k, !quality.hi) : null; if (!g) return null; const m = new THREE.Mesh(g, M.base); m.frustumCulled = false; m.matrixAutoUpdate = false; this.ho.add(m); return m; }
   private tool(row: number[]) { const o = this.o; for (let i = 0; i < 3; i++) { o.p[i] = row[i]; o.d[i] = row[i + 3]; o.s[i] = row[i + 6]; } }
@@ -76,7 +86,7 @@ export class Hands {
   /** dx, dy: how far the view turned this frame. speed: on foot. */
   update(dt: number, kind: string, vis: boolean, speed: number, dx: number, dy: number, aim: boolean, playing: boolean) {
     this.root.visible = vis; if (!vis) { this.low = 1; return; } dt = Math.min(dt, 0.05); const w = this.state ?? this.watch?.() ?? {}, job = this.jobT < 0.3; this.jobT += dt; this.t += dt; this.actT += dt; this.sinceCut += dt; this.eatT += dt; this.shotT += dt; this.drawT -= dt;
-    const key = (this.lookKey || '-') + quality.hi; if (key !== this.builtKey) { this.builtKey = key; const g = armsGeo(this.lookNow, quality.hi ? 1 : 0.62); if (this.arms) { this.arms.geometry.dispose(); this.arms.geometry = g; } else { this.arms = new THREE.Mesh(g, figureMat(this.bones, { value: new THREE.Color(1, 1, 1) })); this.arms.frustumCulled = false; this.ho.add(this.arms); } }
+    this.dress();
     // ── which tool: lower the old one, raise the new one ──
     const wet = !!w.swim && this.drawT < 0 && !(kind in LOAD); this.want = kind; const next = job ? (this.job === 'bucket' ? 'bucket' : this.job === 'plank' ? 'plank' : '') : wet ? '' : kind;
     if (next !== this.kind) { this.low = Math.min(1, this.low + dt * 6.5); if (this.low >= 1 || !this.item) { this.kind = next; this.low = 1; this.from = null; if (!job) this.act = ''; for (const k of ['item', 'extra'] as const) if (this[k]) { this.ho.remove(this[k]!); this[k] = null; } this.item = this.mesh(next); if (next === 'plank' && job) this.extra = this.mesh('hammer'); this.aimK = 0; } } else this.low = Math.max(0, this.low - dt * 4.2);
@@ -163,7 +173,7 @@ export class Hands {
   private solve(i: number, h: Hold, dt: number) {
     const s = i ? 1 : -1, B = this.bones, b = i * AB.n; if (h.on > 0.5) { T.set(...h.g).multiply(A.set(...this.o.k)).applyMatrix4(I); D.set(...h.d).transformDirection(I); U.set(...h.u).transformDirection(I); } else { T.set(...h.fp); D.set(...h.fd).normalize(); U.set(...h.fu).normalize(); }
     // shoulder below the picture; the elbow hangs out to the side
-    S.set(s * 0.24, -0.34, 0.1); W.copy(S).add(T).multiplyScalar(0.5); W.x += s * 0.14; W.y -= 0.2; W.z += 0.05; W.sub(T).normalize(); U.addScaledVector(W, h.w).normalize(); D.addScaledVector(U, -D.dot(U)).normalize();
+    S.set(s * (i && (this.kind === 'lantern' || this.kind === 'bucket') ? 0.46 : 0.24), -0.34, 0.1); /* what hangs from the hand should not hang behind the sleeve */ W.copy(S).add(T).multiplyScalar(0.5); W.x += s * 0.14; W.y -= 0.2; W.z += 0.05; W.sub(T).normalize(); U.addScaledVector(W, h.w).normalize(); D.addScaledVector(U, -D.dot(U)).normalize();
     Z.copy(D).negate(); X.crossVectors(U, Z); P.copy(T).addScaledVector(U, 0.064 * HK).addScaledVector(X, s * (this.kind in LOAD ? 0.026 : 0.034) * HK);
     // hands glide to a new hold instead of jumping there; on a moving tool they stay put
     basis(K, X, U, Z, P); qu.setFromRotationMatrix(K); const at = this.at[i], sh = this.shift[i], was = this.grip[i], now = h.on > 0.5 ? 1 : 0; if (now !== was && this.low < 0.98) for (let c = 0; c < 3; c++) sh[c] = at[c] - P.getComponent(c); else if (this.low >= 0.98) set(sh, 0, 0, 0); this.grip[i] = now; const de = Math.exp(-13 * dt); for (let c = 0; c < 3; c++) { sh[c] *= de; P.setComponent(c, P.getComponent(c) + sh[c]); at[c] = P.getComponent(c); } const far = Math.hypot(...sh); if (far > 0.004) { this.ori[i].slerp(qu, 1 - Math.exp(-16 * dt)); K.compose(P, this.ori[i], ONE); } else { this.ori[i].copy(qu); K.setPosition(P); }
@@ -174,9 +184,9 @@ export class Hands {
     bone(B[b + AB.upper], S, E); B[b + AB.upper].multiply(K.makeTranslation(0, -FORE, 0)); bone(B[b + AB.fore], E, P); // the sleeve turns half way with the hand
     { U.setFromMatrixColumn(B[b + AB.hand], 2); Y.setFromMatrixColumn(B[b + AB.fore], 1); U.addScaledVector(Y, -U.dot(Y)); if (U.lengthSq() > 0.02) { U.normalize(); X.setFromMatrixColumn(B[b + AB.fore], 0); Z.setFromMatrixColumn(B[b + AB.fore], 2); const an = Math.atan2(U.dot(X), U.dot(Z)); B[b + AB.fore].multiply(K.makeRotationY(an * 0.8)); } }
     // fingers: knuckles and middle joints
-    const M4 = B[b + AB.hand], f = (id: number, par: number, rx: number, ry: number, rz: number) => { const p = PIVOT[id], q = par === AB.hand ? [0, 0, 0] : PIVOT[par]; turnZ(O, [p[0] - q[0], p[1] - q[1], p[2] - q[2]], s, rx, ry, rz); B[b + id].multiplyMatrices(par === AB.hand ? M4 : this.raw[i * 9 + par], O); this.raw[i * 9 + id].copy(B[b + id]); };
-    f(AB.fing, AB.hand, 0, 0, -s * h.c * 0.78); f(AB.tip, AB.fing, 0, 0, -s * h.c * 0.82); f(AB.index, AB.hand, 0, 0, -s * h.i * 0.78); f(AB.indexTip, AB.index, 0, 0, -s * h.i * 0.82); f(AB.thumb, AB.hand, -h.t * 0.18, 0, -s * h.t * 0.42); f(AB.thumbTip, AB.thumb, 0, 0, -s * h.t * 0.75);
-    for (const id of [AB.fing, AB.tip, AB.index, AB.indexTip, AB.thumb, AB.thumbTip]) { const p = PIVOT[id]; B[b + id].multiply(K.makeTranslation(s * p[0], -p[1], -p[2])); }
+    const M4 = B[b + AB.hand], f = (id: number, par: number, rx: number, ry: number, rz: number) => { const p = PIVOT[id], q = par === AB.hand ? [0, 0, 0] : PIVOT[par]; turnZ(O, [p[0] - q[0], p[1] - q[1], p[2] - q[2]], s, rx, ry, rz); B[b + id].multiplyMatrices(par === AB.hand ? M4 : this.raw[b + par], O); this.raw[b + id].copy(B[b + id]); };
+    f(AB.fing, AB.hand, 0, 0, -s * h.c * 0.78); f(AB.tip, AB.fing, 0, 0, -s * h.c * 0.82); f(AB.ring, AB.hand, 0, 0, -s * (h.c * 0.8 + 0.02)); f(AB.ringTip, AB.ring, 0, 0, -s * h.c * 0.84); f(AB.little, AB.hand, 0, 0, -s * (h.c * 0.82 + 0.04)); f(AB.littleTip, AB.little, 0, 0, -s * h.c * 0.86); f(AB.index, AB.hand, 0, 0, -s * h.i * 0.78); f(AB.indexTip, AB.index, 0, 0, -s * h.i * 0.82); f(AB.thumb, AB.hand, -h.t * 0.18, 0, -s * h.t * 0.42); f(AB.thumbTip, AB.thumb, 0, 0, -s * h.t * 0.75);
+    for (let id: number = AB.fing; id < AB.n; id++) { const p = PIVOT[id]; B[b + id].multiply(K.makeTranslation(s * p[0], -p[1], -p[2])); }
   }
-  private raw = Array.from({ length: 18 }, () => new THREE.Matrix4()); private grip = [1, 1];
+  private raw = Array.from({ length: AB.n * 2 }, () => new THREE.Matrix4()); private grip = [1, 1];
 }

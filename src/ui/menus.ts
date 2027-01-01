@@ -9,6 +9,8 @@ import { sound } from '../core/audio';
 import { EMBLEMS, HULLS, PROWS, SAILS } from '../render/shipModel';
 import { COATS, HAIRS, HATS, SKINS } from '../render/character';
 import { AT, BEARDS, choose, FACE_LIST, headOf, PATCHES, RINGS, SCARS, STYLES, TATTOOS } from '../render/people/looks';
+import { BUILDS, FITS } from '../render/people/outfits';
+import { OUTFITS } from '../render/sailor';
 import { FACS, Fac, level, levelAt, Voyage } from '../sim/types';
 import { offers } from '../sim/voyages';
 import { islands, islandAt, Npc } from '../world/world';
@@ -88,6 +90,7 @@ export class Menus {
     const sw = (lab: string, i: number, cols: number[]) => { const r = row(lab, '<div class="sws"></div>'); cols.forEach((c, k) => { const q = el(`<button aria-label="${lab} ${k + 1}" class="${save.look[i] === k ? 'on' : ''}" style="background:${hex(c)}"></button>`); q.addEventListener('click', () => set(i, k)); r.append(q); }); };
     const tx = (lab: string, names: string[], now: number, pick: (k: number) => void) => { const r = row(lab, '<div class="tabs" style="margin-top:5px"></div>'); names.forEach((m, k) => r.append(this.btn(m, '', () => pick(k), 's ' + (now === k ? 'on' : '')))); };
     const own = (lab: string, k: keyof typeof AT, names: string[]) => tx(lab, names, headOf(save.look)[k], (v) => { choose(save.look, k, v); done(); });
+    const outfits = () => { const r = row('Outfit', '<div class="tabs fits" style="margin-top:5px"></div>'); FITS.forEach((f, k) => { const o = OUTFITS[k], q = this.btn(f.name, '', () => set(1, k), 's ' + (save.look[1] === k ? 'on' : '')); q.prepend(el(`<i style="background:linear-gradient(90deg,${hex(COATS[k])} 0 52%,${hex(o.lining)} 52% 78%,${hex(o.pants)} 78%)"></i>`)); r.append(q); }); };
     let was = -1; const draw = () => {
       const top = was === this.ltab ? b.scrollTop : 0; was = this.ltab; g.mirrorFace = this.ltab > 0; b.innerHTML = ''; const T = el('<div class="tabs"></div>'); ['Clothes', 'Face', 'Hair'].forEach((t, i) => T.append(this.btn(t, '', () => { this.ltab = i; draw(); }, 's ' + (this.ltab === i ? 'on' : '')))); b.append(T);
       if (this.ltab === 1) { sw('Skin', 0, SKINS); own('Face', 'face', FACE_LIST.map((f) => f.name)); own('Scar', 'scar', SCARS); own('Tattoo', 'tattoo', TATTOOS); own('Eye patch', 'patch', PATCHES); own('Earrings', 'rings', RINGS); }
@@ -96,7 +99,7 @@ export class Menus {
         if (title) b.append(el('<span class="lab">Name</span>'), this.nameInput(), el('<div style="height:10px"></div>'));
         else { const has = save.own.tool.includes('scatter'); const t = el(`<article class="it" style="margin-bottom:12px"><b>Scattergun</b><p>Seven balls at once. Short range, large opinion.</p></article>`); t.append(has ? el('<span class="m">Owned. It is in your satchel.</span>') : this.btn('Buy for 500 gold', 'coin', () => this.buy(500, () => { save.own.tool.push('scatter'); g.player.setTool('scatter'); draw(); }), 's p')); b.append(t, el('<span class="lab">Fishing rods</span>'), this.fish.rack(draw)); }
         const r = row('Hat', '<div class="tabs" style="margin-top:5px"></div>'); HATS.forEach((h, k) => { const has = save.own.hat.includes(k); if (!has && title) return; r.append(this.btn(has ? h.name : `${h.name}, ${h.cost}`, '', () => this.buy(has ? 0 : h.cost, () => { if (!has) save.own.hat.push(k); set(3, k); }), 's ' + (save.look[3] === k ? 'on' : ''))); });
-        sw('Coat', 1, COATS); tx('Build', ['Steady', 'Stout', 'Slight'], save.look[5], (k) => set(5, k)); if (!title) b.append(el(`<p class="small">You have ${save.gold.toLocaleString('en')} gold. More hats are sold in every haven.</p>`));
+        outfits(); tx('Build', BUILDS.map((q) => q.name), save.look[5], (k) => set(5, k)); if (!title) b.append(el(`<p class="small">You have ${save.gold.toLocaleString('en')} gold. More hats are sold in every haven.</p>`));
       } b.scrollTop = top; }; draw();
   }
   private tavern(n: Npc) {

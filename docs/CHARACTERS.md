@@ -3,22 +3,32 @@
 Sailors are sculpted in code, far finer than a phone could draw (up to a million triangles), and then *baked*: the sculpture is measured once on your computer, and its folds, wrinkles and strands are stored as pictures on a light mesh. The game loads the result from `src/render/people/<set>.bin`. No model or picture comes from anywhere else. The people of the reef have a page of their own: [MERFOLK.md](MERFOLK.md).
 
 ```
-tools/sculpt/parts/*.ts  ->  bake  ->  tools/sculpt/.cache/*.part  ->  pack  ->  src/render/people/sailor.bin  ->  the game
-   the sculptures                       (not in git)                                (in git, about 1 MB)
+tools/sculpt/parts/*.ts  ->  bake  ->  tools/sculpt/.cache/*.part  ->  pack  ->  src/render/people/<set>.bin  ->  the game
+   the sculptures                       (not in git)                                (in git)
 ```
 
 ## Everyday commands
 ```
-node tools/sculpt/cli.mjs look head.a /tmp/a.png --color              # clay picture, seconds; no baking
+node tools/sculpt/cli.mjs look head.b /tmp/a.png --color              # clay picture, seconds; no baking
 node tools/sculpt/cli.mjs look shirt /tmp/a.png --low --wire          # the light mesh that will be made from it
       --yaw 0,-35,-90   --pitch 10   --at 0,165,-9 --tall 14 (middle and height of the view, cm)   --cell 0.1 (finer)   --size 800
-node tools/sculpt/cli.mjs bake sailor head.a,shirt                    # 2-25 s per part; same input = same bytes
-node tools/sculpt/cli.mjs pack sailor                                 # always last; writes the .bin
+node tools/sculpt/cli.mjs bake wear shirt,boot                        # 2-25 s per part; same input = same bytes
+node tools/sculpt/cli.mjs pack wear                                   # always last; writes the .bin
 node tools/sculpt/preview/preview.mjs /tmp/out face,row --sheets my.mjs   # the same pictures without a browser, 3-10 s each
 node tools/sculpt/studio/studio.mjs /tmp/out close,bust,moves         # pictures with the real light and the real moves
+node tools/sculpt/preview/preview.mjs /tmp/out n5,m5,oSword --sheets tools/sculpt/studio/clothes.mjs --sets heads,wear,coats   # the same in seconds, without a browser
 node tests/shots.mjs /tmp/out mine --scenes my.mjs --tier 2           # the real game (build first), see ART.md
 ```
-A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts), and `bake heads` (about 8 minutes; 62 parts) if you work on heads. Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
+A fresh checkout has no cache: run `bake <set>` once without part names for the set you work on (5 to 10 minutes each). Changes to `bind`, `own`, `under`, `give`, `lift`, `tris`, `morphs`, `grain`, `slots` only need `pack` (but the finest mesh, `close` or else `tris[0]`, is made by `bake`). Everything else needs `bake` of that part, then `pack`.
+
+| set | what | loaded |
+|---|---|---|
+| `heads` | faces, hair, beards, hats, trinkets, tattoos | always |
+| `wear` | hands, shirts, trousers, boots, gear | always |
+| `coats` | coat, jacket, oilskin, jersey | when somebody wears one |
+| `folk` | aprons, cowls, shawls, tools of the trades | with the first village |
+| `drifter` | the drowned | with the first drifter |
+| `mer` | the people of the reef | near the reef |
 
 ## Where things are
 | file | what |
@@ -29,9 +39,12 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 | `tools/sculpt/parts/` | the sculptures. `extras.ts` is the shortest: read it first |
 | `tools/sculpt/sets.ts` | **register parts here**: `PARTS` (by name) and `SETS` (which page each is painted on) |
 | `mesh.ts` `unwrap.ts` `bake.ts` `pack.ts` | the machine; you should not need to touch it |
+| `tools/sculpt/cloth.ts` | folds that hang, gathers, frayed hems, positions around a body |
+| `src/render/people/outfits.ts` | **`FITS`: what each outfit is made of, in the order of `OUTFITS` (colours, `sailor.ts`). `BUILDS`: the builds.** Saves keep only the number: add at the end, never move |
+| `src/render/people/ownarms.ts` | your own arms and hands: the same sleeves and skin, on the bones of `src/render/arms.ts` |
 | `src/render/people/wardrobe.ts` | **`recipe()`: from the choices of a player to parts, colours and the shape of face and body** |
 | `src/render/people/skin.ts` | the material, the `PALETTE` and what each colour is made of (`FEEL`) |
-| `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... |
+| `src/render/people/assemble.ts` | puts parts together into one mesh; `bend()` makes people stout, thin, big-nosed... It must be smooth everywhere: normals are worked out again from it, so a jump (from left leg to right leg, say) turns cloth inside out and it shines like a hole. `tests/outfits.ts` checks that |
 | `src/render/people/pages.ts` | loading, texture pages, quality levels. **Register a new set in `FILES`** |
 | `src/render/people/format.ts` | the file format, shared by tool and game |
 | `parts/faces.ts` | the ten faces: one sculpture, a list of numbers for each face |
@@ -62,6 +75,12 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 
 **Clothes over clothes.** `under: { waistcoat: sdf }` drops triangles of this part that are entirely inside that shape while it is worn, and tucks the rim in. Test against a shape a little smaller than the garment. `lift` (cm) pushes an outer garment outwards on the coarse meshes, where two layers would cut through each other (waistcoat 0.3, belt and sash 0.8). `near` = other things that throw shade. `keep` cuts away what nobody can see; the inside of cloth is drawn as a dark lining by itself, so garments need **no** inner side.
 
+`give: { jacket: 0.8 }` is how far (cm) a part sinks in under that garment, and its rim once more. Go by the **cut** of the outer garment, not by its depth: `underCoat` and `underJacket` in `clothes.ts` know where a coat is open, `vestCut` the waistcoat. A part that tucks must have no inner face (`keep`), or that face moves the other way and comes out through the coat (this happened to the sash).
+
+**Coats** are thin shells (`shell()` in `coats.ts`), solid only at the collar and at the armholes, where a lid keeps the sky out when an arm is lifted. Skirts of coats ride on the thighs in front and hang on the springy bones `tailL` and `tailR` behind; kerchiefs and laces hang on `beard`, the compass on `swing`. What hangs lower than the ground when somebody sits is hidden by the ground. Legs are shaded one by one below `apart`, or the inside of the thighs turns black.
+
+**Close mesh and own arms.** `close` = triangles of an extra mesh that is only used for your own arms (hands 2600, sleeves 900 to 2200). `own: (x, y, z) => [bone, bone, share]` binds it to the skeleton of `arms.ts`. Parts without `own` do not appear on your own arms. Which parts do is decided by `SEEN` in `ownarms.ts`.
+
 **Both sides alike**: `mirror: true`, sculpt only +X (hands, sleeves, boots).
 
 **Faces.** `morphs: [smile, worry]` move points for the two expressions. The mouth is sculpted slightly open and is shut by `shut` of the joints (`wardrobe.ts`); lids close by turning `blink`. A new head must keep the eyes at the same place (`EYE`), or needs its own joints. `headHull` has no nostrils: they are paint.
@@ -84,13 +103,14 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 ## Adding an option, step by step
 1. Write the part in `tools/sculpt/parts/`, register it in `PARTS` and on a page of a set in `SETS`.
 2. `look` until the clay is right from all sides, then `look --low --wire`, then `bake`, `pack`.
-3. In `recipe()` add its name to `parts` for the right option and give its slots a colour (`dyes`), then take the option out of the line that returns null. **Everything `recipe()` returns null for is drawn by the older model**, so the game is complete at every step: outfits 0 2 3 5 6, hats 2-6 and beards are still old.
+3. In `recipe()` (`wardrobe.ts`) add its name to `parts` for the right option and give its slots a colour (`dyes`).
+   A new outfit made of parts that exist needs only three lines: a colour in `COATS`, an entry in `OUTFITS`, an entry in `FITS`. `tests/outfits.ts` checks the parts and the number of triangles.
 4. Studio pictures, then the game at levels 0-3.
 
-Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain words for clothes (`coat`, `apron`). Variety comes cheaply from `FACES` in `wardrobe.ts` (jaw, chin, nose, hook, brow, cheek) before you need a new head.
+Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain words for clothes (`coat`, `apron`). Variety comes cheaply from the numbers of a face (`FACES` in `faces.ts`) before you need a new sculpture.
 
 ## People on land
-Every trader and neighbour is one line in `src/render/people/folk.ts`: face, hair, beard, hat, skin, clothes, colours, build, mood, what they hold and what they do all day. `folkRecipe(name)` turns the line into a recipe. In the list of clothes `a|b` means "the first of these that exists" and `a?` "only if it exists", so a person can already ask for a garment that is still to be sculpted. A name with a number (`Granny Petrel#1`) is a cousin for the next harbour: same trade and taste, other face, hair, skin and colours.
+Every trader and neighbour is one line in `src/render/people/folk.ts`: face, hair, beard, hat, skin, clothes, colours, build, mood, what they hold and what they do all day. `folkRecipe(name)` turns the line into a recipe. `wear` are names of parts, innermost first. A name with a number (`Granny Petrel#1`) is a cousin for the next harbour: same trade and taste, other face, hair, skin and colours.
 
 | to change | go to |
 |---|---|
@@ -109,14 +129,14 @@ To add a neighbour: a line in `P`, the name at the end of `NEIGHBOURS`, a place 
 - **Falling apart**: with `uWreck.x` on, every bone is a piece of its own (`PIECE`), flies, lands and crumbles into embers (`uWreck.y`). Nothing new is made for it: same mesh, same draw call.
 
 ## Pages and budgets
-- A page is 1024 x 1024 texels and costs about 7 MB of graphics memory at level 2, 2 MB at level 1. Limit for everybody together: 40 MB, so **at most 5 pages**; the sailor uses 2, both 87-89% full. `pack` fails above about 88% and lists the biggest parts. For new parts start a new set with its own page.
-- All `.bin` files together: under 4 MB. The sailor is 1 MB for 2 pages and 14 parts.
+- A page is 1024 x 1024 texels and costs about 7 MB of graphics memory at level 2, 2 MB at level 1. Limit for everybody together: 40 MB, so **at most 5 pages**; the people of the crew use 4 (heads 1, wear 2, coats 1), 78-90% full. `pack` fails above about 88% and lists the biggest parts. For new parts start a new set with its own page.
+- All `.bin` files together: under 4 MB. Now 2.2 MB: sailor 0.5, wear 1.2, coats 0.5.
 - A dressed person: 12 000 triangles up to 6 m, 4 000 up to 25 m, 1 200 beyond. Everybody is **one** draw call (plus one for the shadow, one for what they hold).
 - Level 0 draws the middle mesh up close with light per corner and only the paint page.
 - New parts for a look mean a new mesh; about 5-15 ms on a desktop, made once and shared by everyone with the same look.
 
 ## Looking at it
-`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. Be a harsh judge: name the three worst things, fix them, look again. After every change in `skin.ts` run `node tools/sculpt/studio/shaders.mjs`: it compiles the shaders of everybody at every level in a few seconds (a person whose shader fails is simply not there). `village.scenes.mjs` and `haunt.scenes.mjs` are viewpoints for `tests/shots.mjs`: the corners of the villages, and the five drifters whole and falling apart. What usually goes wrong:
+`studio.mjs` has sheets for every check (`sheets.mjs`): `close three eyes nose mood skins` (face), `noon sunset night storm dusk lamp` (light), `body busts fits legs hands`, `moves gaps swim` (cloth in motion), `mid far tier0 stand`. `clothes.mjs` has the clothes: `all1 all2 back1 back2` everybody, `t0`-`t13` turned, `n0`-`n13` close, `m0`-`m13` walking, fighting, sitting, climbing, `s0`-`s13` swimming and digging, `builds`, `hips necks feet`, `night storm sunset` and your own arms `oSword oPistol oGlass oLamp oShovel oBucket ...`. Be a harsh judge: name the three worst things, fix them, look again. After every change in `skin.ts` run `node tools/sculpt/studio/shaders.mjs`: it compiles the shaders of everybody at every level in a few seconds (a person whose shader fails is simply not there). `village.scenes.mjs` and `haunt.scenes.mjs` are viewpoints for `tests/shots.mjs`: the corners of the villages, and the five drifters whole and falling apart. What usually goes wrong:
 
 | you see | because |
 |---|---|
@@ -129,6 +149,8 @@ To add a neighbour: a line in `P`, the name at the end of `NEIGHBOURS`, a place 
 | a lock stabs through a hat | its roots are dropped by `under`, its end is not: lower `stab` of the hair (cm) |
 | dark triangles | corners in a hole: make the hull calmer, or `focus` there |
 | bluish shine in a crease | `o.gloss` too high: wet-looking holes mirror the sky |
+| black pieces at the hem of a garment under another | `keep` left inner faces where folds are deep: test the folded surface, not the calm one |
+| a spike at a knee or cuff when somebody sits | a corner high on the shin is bound to the foot: limit `bind` by height |
 | torn edges | a detail thinner than two `cell`s |
 | dark patches on a collar or cuff | its two sides have crossed on the light mesh: drop the unseen one with `keep` |
 | square holes | an early `return` in the sculpture that forgets a shape further out (`if (far from the shirt) return` cut off the collar), or distances that grow too fast |

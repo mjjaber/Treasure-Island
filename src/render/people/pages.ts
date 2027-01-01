@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { MAGIC, PartData, readBlock } from './format';
-import sailorUrl from './sailor.bin?url';
+import coatsUrl from './coats.bin?url';
 import merUrl from './mer.bin?url';
 import drifterUrl from './drifter.bin?url';
 import folkUrl from './folk.bin?url';
 import headsUrl from './heads.bin?url';
+import wearUrl from './wear.bin?url';
 
 /**
  * Loads baked people and keeps their texture pages.
@@ -12,8 +13,10 @@ import headsUrl from './heads.bin?url';
  * All sets share two texture arrays (relief and paint, one layer per page), so a head from one set, a hat from another and
  * boots from a third are still drawn in one go. Files are only fetched when somebody needs them, after the first screen.
  */
-const FILES: Record<string, string> = { sailor: sailorUrl, heads: headsUrl, drifter: drifterUrl, folk: folkUrl, mer: merUrl };
+const FILES: Record<string, string> = { heads: headsUrl, drifter: drifterUrl, folk: folkUrl, mer: merUrl, wear: wearUrl, coats: coatsUrl };
 export type SetName = keyof typeof FILES;
+/** Every file there is (for the studio). */
+export const ALL: SetName[] = Object.keys(FILES);
 interface Loaded { base: number; pages: number; parts: Map<string, PartData>; pictures: Blob[]; /** its pages are painted */ done?: boolean; }
 const sets = new Map<string, Loaded>(), asked = new Map<string, Promise<void>>(), waiting = new Set<() => void>(); let pages = 0;
 /** Shared uniforms: relief (normal x, y, hollows, gloss) and paint (shares of colours 2, 3, 4, shade). */
@@ -25,8 +28,6 @@ export function setPages(r: THREE.WebGLRenderer, tier: number) { const s = tier 
 /** Asks for a set; `then` runs once it can be drawn (at once if it is there already). */
 export function want(name: SetName, then?: () => void) { if (ready(name)) { then?.(); return; } if (then) waiting.add(then); if (!asked.has(name)) asked.set(name, load(name).catch((e) => { console.warn('people:', name, e); setTimeout(() => { asked.delete(name); if (waiting.size) want(name); }, 15000); /* no network: everybody stays a stand-in, and we ask again later */ })); }
 export const ready = (name: SetName) => !!sets.get(name)?.done;
-/** Is there such a file at all? */
-export const known = (name: string) => name in FILES;
 /** Forget a wish from `want`. */
 export const unwant = (then: () => void) => waiting.delete(then);
 /** A part and the page it is painted on. */

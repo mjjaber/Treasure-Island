@@ -15,10 +15,11 @@ export interface Chart { uv: (x: number, y: number, z: number) => [number, numbe
 /** A mesh made by hand instead of from a sculpt (hair, see locks.ts). `T` is the way the strands run; UV are places (0..1) on a strip of the same page; `root`: whose movement of the face a corner follows. */
 export interface Hand { P: number[]; N: number[]; T: number[]; UV: number[]; /** which of `strips` */ on: number[]; ao: number[]; bind: number[]; root: number[]; I: [number[], number[], number[]]; strips: string[]; }
 export interface Part {
-  name: string; layers: Layer[]; lo: V3; hi: V3; /** size of the sculpting cells, cm */ cell: number; /** triangles near, mid, far */ tris: [number, number, number];
+  name: string; layers: Layer[]; lo: V3; hi: V3; /** size of the sculpting cells, cm */ cell: number; /** triangles near, mid, far */ tris: [number, number, number]; /** an extra fine mesh for your own arms, seen from 40 cm */ close?: number;
   /** texels per cm */ texel: number; charts: Chart[]; /** colours: names of the palette in src/render/people/skin.ts */ slots: string[];
   /** where triangles matter more (1 = normal) */ focus?: Sdf; /** cut openings: false = no skin here */ keep?: (x: number, y: number, z: number) => boolean; /** loose pieces smaller than this share of the whole are thrown away (0.004 if not given; lower it for buttons) */ loose?: number;
   /** bones: [a, b, share of b] */ bind: (x: number, y: number, z: number) => [number, number, number];
+  /** the same for your own arms, where every finger bends: bones of AB in src/render/arms.ts, right side */ own?: (x: number, y: number, z: number) => [number, number, number];
   /** sculpted once for +X, used for both sides with the same texture */ mirror?: boolean;
   /** with `mirror`: the right half of something in the middle of the body. The cut at x = 0 is closed exactly */ half?: boolean;
   /** how strongly hollows are darkened (1), everywhere alike or by place */ sky?: number | Sdf;
@@ -28,8 +29,9 @@ export interface Part {
   /** which way strands run, for hair: light then lies across them as a band */ grain?: (x: number, y: number, z: number) => V3;
   /** other things that throw shade on this part */ near?: Sdf[];
   /** worn on top of other clothes: how far (cm) it is pushed outwards on the middle mesh (a third of it near, twice as much far away), because coarse triangles of two layers would cut through each other */ lift?: number;
-  /** parts that hide this one when worn together: triangles deep inside them are dropped */ under?: Record<string, Sdf>;
+  /** parts that hide this one when worn together: triangles that lie wholly where it is negative are dropped */ under?: Record<string, Sdf>; /** how far (cm) what is left of it sinks in under each of those, so that two coarse meshes do not cut through each other */ give?: Record<string, number>;
   /** hair: a triangle also goes when one corner is this deep (cm) inside, or long locks would stab through the hat */ stab?: number;
+  /** legs: below this height each side is shaded as if the other were not there, because they move apart */ apart?: number;
   /** What the light mesh is made from, if not the sculpt itself: calmer (no strands, buttons, small folds), and for clothes a shell with an inside, while the sculpt is solid. The sculpt is baked onto it. */ hull?: Sdf; /** longest way from the low mesh to the sculpt, cm */ depth?: number; /** samples per texel along each side */ fine?: number; /** own texture coordinates 0..1 instead of a place on a page (texel: 0) */ uv?: (x: number, y: number, z: number) => [number, number]; /** special surface for the shader: 1 = eyeball; the Reefborn have more, see src/render/mer/surface.ts */ kind?: number;
   /** made of sheets instead of a distance field, see grid.ts */ grid?: Grid;
 }

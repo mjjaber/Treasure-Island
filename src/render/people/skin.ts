@@ -8,13 +8,13 @@ import { PAGES } from './pages';
  * each corner names four colours of the wearer's palette, and the paint page says how much of each is at a pixel.
  * Every palette colour also carries what it is made of (see FEEL).
  */
-export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow', 'mole', 'hat', 'hat2',
+export const PALETTE = ['skin', 'blush', 'hair', 'white', 'iris', 'dark', 'shirt', 'main', 'lining', 'trim', 'metal', 'leather', 'leather2', 'pants', 'boots', 'sash', 'thread', 'extra1', 'extra2', 'glow', 'mole', 'hat', 'hat2', 'vest', 'vest2', 'rope', 'stocking', 'ink',
   // the Reefborn (src/render/mer)
   'scale', 'belly', 'dapple', 'fin', 'rim', 'hair2', 'pearl', 'coral', 'kelp', 'kelp2', 'cord', 'nacre', 'gold', 'silk', 'net', 'knit', 'knit2', 'shell'] as const;
 export type Tint = (typeof PALETTE)[number];
 export const SLOT: Record<string, number> = Object.fromEntries(PALETTE.map((n, i) => [n, i]));
 /** What a colour is made of: shine, metal, fuzz of cloth, and flesh (1 = skin that light bleeds through, -1 = hair). */
-export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], metal: [0.62, 1, 0, 0], /** small metal things: a plain mirror would only show them black and white */ brass: [0.46, 0.4, 0, 0], shell: [0.6, 0, 0, 0.3], straw: [0.22, 0, 0.35, 0], dull: [0.1, 0, 0, 0],
+export const FEEL = { skin: [0.34, 0, 0, 1], hair: [0.3, 0, 0, -1], cloth: [0.06, 0, 1, 0], silk: [0.4, 0, 0.5, 0], leather: [0.42, 0, 0.05, 0], waxed: [0.3, 0, 0.25, 0], metal: [0.62, 1, 0, 0], /** small metal things: a plain mirror would only show them black and white */ brass: [0.46, 0.4, 0, 0], shell: [0.6, 0, 0, 0.3], straw: [0.22, 0, 0.35, 0], dull: [0.1, 0, 0, 0],
   /* shimmering: the third number below 0 says how strongly (only understood by src/render/mer/surface.ts) */ scale: [0.5, 0, -1, 0], nacre: [0.46, 0, -0.8, 0], fin: [0.4, 0, -0.6, 0], sheen: [0.45, 0, -0.35, 0] } as const;
 export type Feel = keyof typeof FEEL;
 export interface Dye { c: THREE.Color; feel: Feel; /** light it gives off */ glow?: number; }
@@ -54,7 +54,7 @@ vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
   // shine: two lobes on skin, one elsewhere; along the strands on hair
   vec3 f0=mix(vec3(.045),alb,metal),sp=vec3(0.); float e=exp2(1.5+gl*gl*8.5); vec3 H=normalize(V+uSunDir); float nh=max(dot(n,H),0.),fh=pow(1.-max(dot(V,H),0.),5.); vec3 F=f0+(1.-f0)*fh;
   float s=pow(nh,e)*(e+4.)*.055; if(flesh>.3) s=s*.55+pow(nh,9.)*.32; sp+=sun*F*s*smoothstep(-.02,.12,ng)*(1.-hair);
-  vec3 R=reflect(-V,n); vec3 env=mix(uAmbGnd*.8,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(-.25,.2,R.y)); env=mix(env,vec3(dot(env,vec3(.4,.4,.2))),.65*metal); /* brass under a blue sky must not turn green */ sp+=env*(f0+(max(vec3(gl),f0)-f0)*fr*fr)*mix(.25,1.,gl)*ao*mix(1.,1.3,metal)*(1.-hair);
+  vec3 R=reflect(-V,n); vec3 env=mix(uAmbGnd*.8,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(-.25,.2,R.y)); env=mix(env,vec3(dot(env,vec3(.35,.5,.15))),.35+.35*metal); /* or brass is green and leather blue under a clear sky */ sp+=env*(f0+(max(vec3(gl),f0)-f0)*fr*fr)*mix(.25,1.,gl)*ao*mix(1.,1.3,metal)*(1.-hair);
   if(hair>.01){ vec3 S=normalize(strand-n*dot(strand,n)*.6); float t1=dot(normalize(S+n*.14),H),t2=dot(normalize(S-n*.12),H); float a=pow(max(1.-t1*t1,0.),48.),b2=pow(max(1.-t2*t2,0.),11.); sp+=hair*glint*sun*(a*.035+(b2*.85+a*.9)*alb)*smoothstep(-.2,.3,ng)*ao; vec3 Hs=normalize(V+vec3(0.,1.,0.)); float t3=dot(S,Hs); sp+=hair*glint*uAmbSky*(alb*.8+.006)*pow(max(1.-t3*t3,0.),14.)*ao; l*=mix(1.,.9+.25*pow(1.-abs(dot(S,V)),2.),hair); }
   for(int i=0;i<NL;i++){ vec3 d=uLp[i].xyz-wp; float q=dot(d,d),r=uLp[i].w,at=clamp(1.-q/(r*r),0.,1.); if(at>0.){ at*=at; vec3 L=d/sqrt(q+.01); float k=dot(n,L); vec3 kk=clamp((vec3(k)+wr*1.4+.16)/(1.16+wr*1.4),0.,1.); l+=uLc[i]*at*kk*1.05*mix(aoc,vec3(1.),.35); float h=max(dot(n,normalize(V+L)),0.); sp+=uLc[i]*at*(f0+.02)*(pow(h,e*.6)*(e+4.)*.03+metal*(pow(h,5.)*.7+.08))*(1.-hair)*step(0.,k); } }
   l+=uAmbSky*fr*fr*.4*ao; vec3 c=alb*(1.-metal)*l+sp; c+=fuzz*fr*mix(alb,vec3(dot(alb,vec3(.33)))+.08,.4)*(amb*.55+sun*(.18+.5*clamp(nl+.4,0.,1.)))*ao; return c; }
@@ -86,9 +86,9 @@ const FRAG = /* glsl */ `
     alb*=vC.rgb;
     #endif
   }
-  if(!gl_FrontFacing&&vIn.y<2.5){ n=-gn; gn=-gn; red=0.; if(feel.w<-.4) ao*=.5; else { ao*=.3; feel=vec4(.05,0.,.3,0.); } } /* the inside of a cuff, an armhole or a collar: a dark lining, so that no gap ever shows the sky */ }`;
+  if(!gl_FrontFacing&&vIn.y<2.5){ n=-gn; gn=-gn; red=0.; if(feel.w<-.4) ao*=.5; else { feel=vec4(.05,0.,.3,0.); if(sl.y==${SLOT.lining}){ alb=uPal[${SLOT.lining}].rgb*(.55+.45*ao); ao=.35+.4*vIn.z; } else ao=.2+.3*vIn.z; } } /* the inside of a coat is its lining; the inside of a cuff or an armhole is dark, so that no gap ever shows the sky */ }`;
 const FLAT = /* glsl */ `
-  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5&&vIn.y<1.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); raw=vec2(.5,pt.a*2.); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } alb*=sqrt(base)*(gl_FrontFacing?1.:.5); }`;
+  { ivec4 sl=ivec4(vSl+.5); vec3 base; if(vIn.y>.5&&vIn.y<1.5){ float r=length(vUv*2.-1.); base=r<.2?vec3(.01):r<.5?uPal[sl.y].rgb:uPal[sl.x].rgb*.8; } else { vec4 pt=texture(uPaint,vec3(vUv,vIn.x)); raw=vec2(.5,pt.a*2.); base=(uPal[sl.x].rgb*max(0.,1.-pt.r-pt.g-pt.b)+uPal[sl.y].rgb*pt.r+uPal[sl.z].rgb*pt.g+uPal[sl.w].rgb*pt.b)*pt.a*2.; } if(!gl_FrontFacing&&sl.y==${SLOT.lining}&&vIn.y<.5) base=uPal[${SLOT.lining}].rgb*.6; else if(!gl_FrontFacing&&vIn.y<2.5) base*=.25; alb*=sqrt(base); }`;
 
 /** Uniforms of one person: palette, and the face (smile -1..1, brows -1 angry .. 1 worried, lid, strain 0..1). */
 export interface Skin { uPal: { value: THREE.Vector4[] }; uMat: { value: THREE.Vector4[] }; uFace: { value: THREE.Vector4 }; /** puffed cheeks, smile to one side, brows to one side */ uFace2: { value: THREE.Vector4 }; uInkR: V4; uInkC: V4; uInkX: V4; uInkY: V4; uInkN: V4; }
