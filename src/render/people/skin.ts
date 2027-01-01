@@ -36,7 +36,8 @@ vec3 eyeball(vec2 e,vec3 v,vec3 iris,vec3 white,out float wet){
   float vein=texture2D(uNoise,e*vec2(1.1,2.6)+.2).r*smoothstep(.55,1.,abs(e.x)); vec3 w=white*mix(vec3(1.),vec3(1.,.72,.62),smoothstep(.5,1.,abs(e.x))*.5+vein*.35); wet=1.; return mix(i,w,smoothstep(.96,1.06,r)); }
 /** Light on people. Like shade() for everything else, plus soft skin, hair, cloth fuzz, polished metal and lamps that glint. */
 vec3 person(vec3 wp,vec3 n,vec3 gn,vec3 alb,float wetness,float ao,float red){
-  vec3 V=normalize(uCam-wp); float gl=clamp(feel.x+wetness,0.,1.),metal=feel.y,fuzz=feel.z,flesh=max(feel.w,0.),hair=smoothstep(-.35,-.8,feel.w); float nv=max(dot(n,V),0.),fr=1.-nv; fr*=fr;
+  vec3 V=normalize(uCam-wp); float gl=clamp(feel.x+wetness,0.,1.),metal=feel.y,fuzz=feel.z,flesh=max(feel.w,0.),hair=smoothstep(-.35,-.8,feel.w); float nv=max(dot(n,V),.06+.16*flesh),fr=1.-nv; fr*=fr; // never quite edge-on: dents would mirror the sky
+ 
   float ga=dot(gn,uSunDir),sl=mix(smoothstep(-.2,.35,ga),1.,smoothstep(.05,.35,ga))*mix(1.,sunLit(wp,gn),smoothstep(.06,.36,ga)),sh=cloudLit(wp.xz)*sl; vec3 sun=uSunCol*sh*1.32; vec3 nn=mix(gn,n,.72); vec3 amb=mix(uAmbGnd,uAmbSky,nn.y*.5+.5)*.86;
   if(wp.y<0.){ float d=min(-wp.y,30.); vec3 wa=exp(-d*vec3(.115,.036,.027)); float cf=exp(-d*.07)*smoothstep(0.,1.2,d)*max(gn.y*.75+.35,0.); sun*=wa*(.72+cf*caustic(wp)*3.4); amb=amb*mix(wa,vec3(1.),.12)*vec3(.8,1.05,1.1); }
   float nl=dot(n,uSunDir),ng=dot(gn,uSunDir); vec3 wr=vec3(.135,.06,.04)*flesh+.04*fuzz; vec3 soft=mix(vec3(nl),vec3(mix(nl,ng,.65),mix(nl,ng,.35),mix(nl,ng,.2)),flesh); vec3 dif=clamp((soft+wr)/(1.+wr),0.,1.);
@@ -65,7 +66,7 @@ const FRAG = /* glsl */ `
     vec4 c0=uPal[sl.x],c1=uPal[sl.y],c2=uPal[sl.z],c3=uPal[sl.w]; vec3 base=c0.rgb*mixW.x+c1.rgb*mixW.y+c2.rgb*mixW.z+c3.rgb*mixW.w; float gw=dot(vec4(c0.a,c1.a,c2.a,c3.a),mixW); feel=uMat[sl.x]*mixW.x+uMat[sl.y]*mixW.y+uMat[sl.z]*mixW.z+uMat[sl.w]*mixW.w; red=mixW.y*step(.5,uMat[sl.y].w);
     vec2 g=(rl.rg*2.-1.)*(feel.w<-.4?.8:1.); feel.x=clamp(feel.x*(.55+1.1*rl.a)+.25*(rl.a-.4)*(feel.x>.2?1.:.4),0.02,1.);
     #ifdef SOFT
-    if(feel.z>.4){ vec2 q=vUv*34.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.3*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.17:.3); sd*=.97+.06*w.g; }
+    if(feel.z>.4){ vec2 q=vUv*34.; vec4 w=textureGrad(uSurf,vec3(q,11.),dFdx(q),dFdy(q)); g+=(w.ba-.5)*.22*feel.z; sd*=1.+(w.g-.5)*.16*feel.z; } else if(feel.w>.4||feel.x>.25&&feel.y<.5){ vec2 q=vUv*(feel.w>.4?17.:9.); vec4 w=texture2D(uNoise,q); g+=(w.ba-.5)*(feel.w>.4?.17:.3); sd*=.97+.06*w.g; }
     #endif
     n=normalize(T*g.x+B*g.y+gn*sqrt(max(.04,1.-dot(g,g)))); ao=rl.b*vIn.z; alb=base*mix(sd,1.,.0); strand=T; em=base*gw*(1.1+2.6*uNight);
     #ifdef TINT
