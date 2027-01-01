@@ -63,7 +63,7 @@ export class Character {
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
-  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; /** the face, gliding after what it should show */ private mien = { smile: 0, worry: 0, strain: 0, puff: 0, crook: 0, brows: 0, squint: 0, wow: 0 }; private wowT = 0; private gazeT = 1; private gaze = [0, 0]; private readonly arrive = () => { const n = NEED.find((s) => !ready(s)); if (n) want(n, this.arrive); else this.dress(); };
+  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; /** the face, gliding after what it should show */ private mien = { smile: 0, worry: 0, strain: 0, puff: 0, crook: 0, brows: 0, squint: 0, wow: 0 }; private wowT = 0; private gazeT = 1; private gaze = [0, 0]; private readonly arrive = () => { const n = NEED.filter((s) => !ready(s)); if (n.length) for (const s of n) want(s, this.arrive); /* all at once: each is a second of waiting */ else this.dress(); };
 
   constructor(look: Look | number, scale = 1, role: Role = '') {
     this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.rec = typeof look === 'number' ? null : recipe(look, role); this.fig = typeof look === 'number' ? drifter(look) : this.rec ? standIn(this.rec, personJoints(this.rec.shape.fat)) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
