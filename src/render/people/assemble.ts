@@ -16,7 +16,7 @@ const OTHER = (() => { const m = Array.from({ length: 40 }, (_, i) => i); for (c
 const ARMS = new Set<number>([B.uarmL, B.farmL, B.handL, B.fingL, B.uarmR, B.farmR, B.handR, B.fingR, B.twistL, B.twistR]), LEGS = new Set<number>([B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR]), FACE = new Set<number>([B.head, B.jaw, B.brow, B.lid, B.beard, B.plume]);
 const bell = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
 /** Arms hang this much further out on a broad body. */
-export const WIDER = (s: Partial<Shape>) => (s.fat ?? 0) * 0.012 + (s.strong ?? 0) * 0.016;
+export const WIDER = (s: Partial<Shape>) => (s.fat ?? 0) * (s.fat! > 0 ? 0.02 : 0.012) + (s.strong ?? 0) * 0.024;
 /** How much higher (metres) a place at height y is on a tall body. Arms grow too, so their hands stay near the hips. */
 export const RISE = (tall: number, y: number, arm = false) => tall * (arm ? 0.0592 - 0.045 * Math.min(0.53, Math.max(0, 1.408 - y)) : y < 0.9 ? 0.055 * Math.max(0, y - 0.1) : 0.044 + 0.03 * Math.min(0.593, y - 0.9));
 /** Where the middle of an arm hangs in the sculpt. */
@@ -24,11 +24,11 @@ const ARM_X = 0.195;
 const o: [number, number, number] = [0, 0, 0];
 /** Move a point of the body (metres, modelling pose) for somebody of shape `s`; `b` is the bone it hangs on. */
 function bend(s: Shape, b: number, x: number, y: number, z: number) {
-  const f = s.fat, m = s.strong ?? 0; o[0] = o[1] = o[2] = 0; if (s.tall) o[1] = RISE(s.tall, y, ARMS.has(b)); if (ARMS.has(b)) { const sd = x < 0 ? -1 : 1, k = f * (b === B.handL || b === B.handR || b === B.fingL || b === B.fingR ? 0.04 : f > 0 ? 0.1 : 0.15) + m * (y < 0.88 ? 0.05 : 0.12); o[0] = (x - sd * ARM_X) * k + sd * WIDER(s); o[2] = (z - 0.012) * k; return; }
-  if (LEGS.has(b)) { const sd = x < 0 ? -1 : 1, k = (f * (f > 0 ? 0.09 : 0.1) + m * 0.05) * smooth(0.02, 0.3, y); o[0] = (x - sd * 0.092) * k + sd * f * 0.006 * smooth(0.4, 0.85, y); o[2] = z * k; return; }
+  const f = s.fat, m = s.strong ?? 0; o[0] = o[1] = o[2] = 0; if (s.tall) o[1] = RISE(s.tall, y, ARMS.has(b)); if (ARMS.has(b)) { const sd = x < 0 ? -1 : 1, k = f * (b === B.handL || b === B.handR || b === B.fingL || b === B.fingR ? 0.04 : f > 0 ? 0.15 : 0.15) + m * (y < 0.88 ? 0.06 : 0.17); o[0] = (x - sd * ARM_X) * k + sd * WIDER(s); o[2] = (z - 0.012) * k; return; }
+  if (LEGS.has(b)) { const sd = x < 0 ? -1 : 1, k = (f * (f > 0 ? 0.13 : 0.12) + m * 0.08) * smooth(0.02, 0.3, y); o[0] = (x - sd * 0.092) * k + sd * f * 0.006 * smooth(0.4, 0.85, y); o[2] = z * k; return; }
   if (FACE.has(b)) { const Y = y - 1.655, F = -z, ax = Math.abs(x), low = smooth(-0.03, -0.1, Y) * smooth(-0.2, -0.12, Y); o[0] = x * (s.jaw * 0.13 * low + f * 0.05 * smooth(0.02, -0.07, Y) * smooth(-0.2, -0.12, Y) + s.cheek * 0.07 * bell(Y + 0.04, 0.035) + m * 0.1 * smooth(1.57, 1.51, y)); o[1] -= s.chin * 0.014 * smooth(-0.085, -0.13, Y) * smooth(0.02, 0.07, F) * smooth(-0.18, -0.14, Y);
     const nz = bell(ax, 0.026) * bell(Y + 0.033, 0.036) * smooth(0.095, 0.115, F); o[2] = -nz * (s.nose * 0.011) - s.brow * 0.005 * bell(Y - 0.026, 0.016) * smooth(0.06, 0.09, F) - f * 0.004 * low * smooth(0.02, 0.08, F); o[0] += x * nz * s.nose * 0.28; o[1] -= nz * s.hook * 0.007 * smooth(0.11, 0.135, F); return; }
-  const belly = Math.max(0, f) * bell(y - 1.03, 0.15), k = f * (f > 0 ? 0.05 : 0.11) * smooth(1.47, 1.36, y) + m * 0.082 * smooth(1.08, 1.34, y) * smooth(1.53, 1.44, y); o[0] = x * (k + belly * 0.14); o[2] = z * k + (z < 0 ? -1 : 0.35) * belly * 0.045 * Math.min(1, Math.abs(z) / 0.06);
+  const belly = Math.max(0, f) * bell(y - 1.06, 0.17), k = f * (f > 0 ? 0.08 : 0.11) * smooth(1.47, 1.36, y) + m * (0.12 * smooth(1.08, 1.32, y) * smooth(1.53, 1.44, y) - 0.03 * bell(y - 1.03, 0.08)); o[0] = x * (k + belly * 0.15); o[2] = z * k + (z < 0 ? -1 : 0.35) * belly * 0.075 * Math.min(1, Math.abs(z) / 0.06);
 }
 
 /** The mesh a part has for a level. */
@@ -45,7 +45,7 @@ export function assemble(r: Recipe, want: 0 | 1 | 2 | 3): THREE.BufferGeometry |
     for (const m of d.mirror ? [1, -1] : [1]) {
       for (let i = 0; i < n; i++) { const v = at + i; let x = d.pos[i * 3] * m, y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2], a = d.nor[i * 3] * m, b = d.nor[i * 3 + 1], c = d.nor[i * 3 + 2], tx = d.tan[i * 4] * m, ty = d.tan[i * 4 + 1], tz = d.tan[i * 4 + 2];
         if (!plain) { const e = 0.002, bx = b * tz - c * ty, by = c * tx - a * tz, bz = a * ty - b * tx; moved(d, i, x + tx * e, y + ty * e, z + tz * e, m); const ax = q[0], ay = q[1], az = q[2]; moved(d, i, x + bx * e, y + by * e, z + bz * e, m); const cx = q[0], cy = q[1], cz = q[2]; moved(d, i, x, y, z, m); x = q[0]; y = q[1]; z = q[2]; tx = ax - x; ty = ay - y; tz = az - z; let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l; const ux = cx - x, uy = cy - y, uz = cz - z; a = ty * uz - tz * uy; b = tz * ux - tx * uz; c = tx * uy - ty * ux; l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l; }
-        if (push || tuck?.[i]) { const e = (tuck?.[i] ? -0.01 * (1 + (lod % 3)) : 0) + push; x += a * e; y += b * e; z += c * e; }
+        if (push || tuck?.[i]) { const e = (tuck?.[i] ? -0.01 * (1 + (lod % 3)) - give : 0) + push; x += a * e; y += b * e; z += c * e; }
         pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 4] = a * 127; nor[v * 4 + 1] = b * 127; nor[v * 4 + 2] = c * 127; tan[v * 4] = tx * 127; tan[v * 4 + 1] = ty * 127; tan[v * 4 + 2] = tz * 127; tan[v * 4 + 3] = d.tan[i * 4 + 3] * m * 127; uv[v * 2] = d.uv[i * 2] * 65535; uv[v * 2 + 1] = d.uv[i * 2 + 1] * 65535;
         for (let k = 0; k < 4; k++) slot[v * 4 + k] = S[k] ?? 0; info[v * 4] = page; info[v * 4 + 1] = d.kind ?? 0; info[v * 4 + 2] = d.ao[i] * 255; const A = d.bind[i * 3], C = d.bind[i * 3 + 1]; skin[v * 4] = m < 0 ? OTHER[A] : A; skin[v * 4 + 1] = m < 0 ? OTHER[C] : C; skin[v * 4 + 2] = d.bind[i * 3 + 2];
         if (d.shape) for (let k = 0; k < 3; k++) { const g = k === 0 ? m : 1; sa[v * 4 + k] = d.shape[i * 6 + k] * g * 4000; sb[v * 4 + k] = d.shape[i * 6 + 3 + k] * g * 4000; } }

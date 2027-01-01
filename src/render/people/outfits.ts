@@ -27,7 +27,7 @@ if (FITS.length !== OUTFITS.length || FITS.length !== COATS.length) throw new Er
 
 /** Builds, in the order of the menu. The first three are as old as the saves. */
 export const BUILDS: { name: string; shape: Partial<Shape> }[] = [
-  { name: 'Steady', shape: {} }, { name: 'Stout', shape: { fat: 1 } }, { name: 'Lean', shape: { fat: -0.6 } }, { name: 'Strong', shape: { fat: 0.1, strong: 1 } }, { name: 'Tall', shape: { fat: -0.2, tall: 1 } },
+  { name: 'Steady', shape: {} }, { name: 'Stout', shape: { fat: 1 } }, { name: 'Lean', shape: { fat: -1 } }, { name: 'Strong', shape: { strong: 1 } }, { name: 'Tall', shape: { fat: -0.35, tall: 1 } },
 ];
 const pick = <T>(a: T[], v: number) => a[((v % a.length) + a.length) % a.length] ?? a[0];
 export const fitOf = (l: Look) => pick(FITS, l[1]), coloursOf = (l: Look) => pick(OUTFITS, l[1]), buildOf = (l: Look) => pick(BUILDS, l[5]).shape;
