@@ -71,3 +71,4 @@ input.t{width:100%;min-height:48px;border-radius:13px;border:2px solid var(--lin
 @media(max-height:340px){#title h1{font-size:50px}#title .tag{font-size:14px;line-height:1.25}}
 @media (max-height:480px) and (orientation:landscape){.touch.gunner #tip{left:calc(12px + var(--sl));right:auto;bottom:calc(70px + var(--sb));transform:none;width:max-content;max-width:min(232px,30vw);text-align:left}}/* out of the way of the aim */
 #ui:has(.veil.side)~* #tip,body:has(.veil.side) #tip{opacity:0}
+#stop{position:fixed;inset:0;z-index:70;background:var(--ink);display:grid;place-content:center;justify-items:center;gap:18px;padding:20px;text-align:center}#stop p{max-width:24em}

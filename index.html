@@ -15,6 +15,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
+<!-- an old page can ask for a script that is gone from the server: fetch the page once more, past every cache. The mark in the address keeps it at once. -->
+<script>addEventListener('error', function (e) { var q = location.search; if (e.target && e.target.tagName === 'SCRIPT' && q.indexOf('again=') < 0) location.replace(location.pathname + (q ? q + '&' : '?') + 'again=' + Date.now() + location.hash); }, true);</script>
 </head>
 <body>
 <canvas id="c"></canvas>
