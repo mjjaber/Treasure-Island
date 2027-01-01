@@ -66,7 +66,7 @@ function face(x: number, y: number, z: number) {
 /** Small bends that make the two halves of a face differ. */
 const lean = (x: number, y: number, f: number) => x + 0.22 * bell(y + 2.4, 2.2) * smooth(7.5, 10, f) - 0.1 * bell(y + 7.4, 2.5) * smooth(5, 8, f);
 const skinF: Sdf = (x, y, z) => { const q = lean(x, y, -z); return face(q < 0 ? -q : q, y - 0.055 * q * bell(y + 6.4, 1.6) * smooth(5, 8, -z), z); };
-const teeth: Sdf = (x, y, z) => { const a = Math.atan2(Math.abs(x), -z - 4.6), r = Math.hypot(x * 0.92, -z - 4.6), g = Math.abs(((a * 4.1 + 0.5) % 1) - 0.5) * 2; return smax(smax(Math.abs(r - 4.15) - 0.22, Math.abs(y + 6.15 + 0.04 * x * x * 0.3) - 0.62 + 0.1 * g ** 3, 0.18), a - 1.0, 0.1) + 0.07 * smooth(0.8, 1, g); };
+const teeth: Sdf = (x, y, z) => { const a = Math.atan2(Math.abs(x), -z - 4.6), r = Math.hypot(x * 0.92, -z - 4.6), g = Math.abs(((a * 4.1 + 0.5) % 1) - 0.5) * 2; return smax(smax(Math.abs(r - 4.15) - 0.22, Math.abs(y + 6.1 - 0.035 * x * x) - 0.62 + 0.1 * g ** 3, 0.18), a - 1.0, 0.1) + 0.07 * smooth(0.8, 1, g); };
 /** Lower teeth and tongue: they go down with the jaw. */
 const lowTeeth: Sdf = (x, y, z) => smin(egg(p(0, -8.1, 6.6), [1.9, 0.5, 2.0])(x, y, z), smax(teeth(x, y + 1.7, z - 0.25), y + 7.45, 0.1), 0.1);
 
@@ -123,13 +123,13 @@ function bindHead(X: number, Y: number, Z: number): [number, number, number] {
 /** Radians the upper lid turns until it meets the lower one (`blink` of the joints in wardrobe.ts). */
 export const BLINK = 0.62;
 /** A smile lifts the corners of the mouth, the cheeks and the lower lids. */
-const smile = (X: number, Y: number, Z: number): V3 => { const s = X < 0 ? -1 : 1, x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; if (f < 3 || y < -11) return [0, 0, 0]; const c = bell(Math.hypot(x - 3.1, (y + 5.9) * 0.9, (f - 8.3) * 0.7), 1.9), k = bell(Math.hypot(x - 3.9, (y + 3.0) * 1.1, (f - 8) * 0.6), 1.9), m = bell(y + 6.6, 1.3) * smooth(2.6, 0, x) * smooth(7, 8.5, f); return [s * (0.62 * c + 0.1 * k), 0.72 * c + 0.42 * k - 0.1 * m, 0.34 * c - 0.3 * k + 0.1 * m]; };
+const smile = (X: number, Y: number, Z: number): V3 => { const s = X < 0 ? -1 : 1, x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; if (f < 3 || y < -11) return [0, 0, 0]; const c = bell(Math.hypot(x - 3.1, (y + 5.9) * 0.9, (f - 8.3) * 0.7), 1.9), k = bell(Math.hypot(x - 3.9, (y + 3.0) * 1.1, (f - 8) * 0.6), 1.9), m = bell(y + 6.6, 1.3) * smooth(2.6, 0, x) * smooth(7, 8.5, f), u = smooth(-0.1, 0.15, y - mouthY(x)) * bell(y - mouthY(x) - 0.4, 1.5) * smooth(3.0, 0.4, x) * smooth(7, 8.5, f); /* the upper lip lifts off the teeth, or they show as two fangs beside it */ return [s * (0.62 * c + 0.1 * k), 0.72 * c + 0.42 * k - 0.1 * m + 0.42 * u, 0.34 * c - 0.3 * k + 0.1 * m]; };
 /** Worry lifts the inner ends of the brows and draws them together; anger is the same, backwards. */
 const worry = (X: number, Y: number, Z: number): V3 => { const s = X < 0 ? -1 : 1, x = Math.abs(X / HEAD_K), y = (Y - EYE_Y) / HEAD_K, f = -Z / HEAD_K; if (f < 4 || y < 0.9) return [0, 0, 0]; const a = bell(Math.hypot(x - 1.5, (y - 2.3) * 0.8), 1.5) * smooth(0.9, 2.0, y), o = bell(Math.hypot(x - 4.6, y - 2.6), 1.5) * smooth(1.2, 2.2, y); return [-s * 0.16 * a, 0.62 * a - 0.3 * o, 0]; };
 
 /** What shows when the mouth opens. */
 export function teethA(): Part { return { name: 'teeth.a', lo: [-5, 154, -11], hi: [5, 161, -3], cell: 0.1, tris: [240, 70, 16], texel: 5, slots: ['white', 'blush', 'dark', 'dark'], charts: [flat([0, 0, -1], [0, 1, 0]), flat([0, 1, 0], [0, 0, -1]), flat([0, -1, 0], [0, 0, 1])], near: [headSkin], keep: (_x, _y, z) => z < -5.2 * HEAD_K, bind: (_x, y) => [B.head, B.jaw, y < EYE_Y - 7.2 * HEAD_K ? 1 : 0],
-  layers: [{ f: scale(teeth), paint: (o) => { o.shade = 0.86; o.gloss = 0.5; } }, { f: scale(lowTeeth), paint: (o, X, Y, Z) => { const t = teeth(X / HEAD_K, (Y - EYE_Y) / HEAD_K + 1.7, Z / HEAD_K - 0.25) < 0.1; o.b = t ? 0 : 1; o.shade = t ? 0.75 : 0.8; o.gloss = 0.5; } }] }; }
+  layers: [{ f: scale(teeth), paint: (o, X) => { o.shade = 0.8 * (1 - 0.5 * smooth(1.8, 3.8, Math.abs(X))); /* dark towards the corners of the mouth */ o.gloss = 0.4; } }, { f: scale(lowTeeth), paint: (o, X, Y, Z) => { const t = teeth(X / HEAD_K, (Y - EYE_Y) / HEAD_K + 1.7, Z / HEAD_K - 0.25) < 0.1; o.b = t ? 0 : 1; o.shade = t ? 0.75 : 0.8; o.gloss = 0.5; } }] }; }
 
 /** Eyeballs. The iris is drawn by the shader, which needs no texture: uv is the place on the ball as seen from the front. */
 export function eyeA(): Part {

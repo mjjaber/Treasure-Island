@@ -17,7 +17,7 @@ node tools/sculpt/cli.mjs pack sailor                                 # always l
 node tools/sculpt/studio/studio.mjs /tmp/out close,bust,moves         # pictures with the real light and the real moves
 node tests/shots.mjs /tmp/out mine --scenes my.mjs --tier 2           # the real game (build first), see ART.md
 ```
-A fresh checkout has no cache: run `bake sailor` once without part names (about 3 minutes). Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
+A fresh checkout has no cache: run `bake sailor` once without part names (about 5 minutes; 14 parts). Changes to `bind`, `under`, `lift`, `morphs`, `grain`, `slots` only need `pack`. Everything else needs `bake` of that part, then `pack`.
 
 ## Where things are
 | file | what |
@@ -70,7 +70,7 @@ A fresh checkout has no cache: run `bake sailor` once without part names (about 
 Names: `kind.variant` in lower case (`head.b`, `hair.long`, `beard.full`), plain words for clothes (`coat`, `apron`). Variety comes cheaply from `FACES` in `wardrobe.ts` (jaw, chin, nose, hook, brow, cheek) before you need a new head.
 
 ## Pages and budgets
-- A page is 1024 x 1024 texels and costs about 7 MB of graphics memory at level 2, 2 MB at level 1. Limit for everybody together: 40 MB, so **at most 5 pages**; the sailor uses 2, both about 87% full. `pack` fails above about 88% and lists the biggest parts. For new parts start a new set with its own page.
+- A page is 1024 x 1024 texels and costs about 7 MB of graphics memory at level 2, 2 MB at level 1. Limit for everybody together: 40 MB, so **at most 5 pages**; the sailor uses 2, both 87-89% full. `pack` fails above about 88% and lists the biggest parts. For new parts start a new set with its own page.
 - All `.bin` files together: under 4 MB. The sailor is 1 MB for 2 pages and 14 parts.
 - A dressed person: 12 000 triangles up to 6 m, 4 000 up to 25 m, 1 200 beyond. Everybody is **one** draw call (plus one for the shadow, one for what they hold).
 - Level 0 draws the middle mesh up close with light per corner and only the paint page.
