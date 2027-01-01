@@ -7,8 +7,8 @@ import { sat, smooth, TAU } from '../core/math';
 export const SKINS = [0xf2c8a0, 0xd9a070, 0xb07848, 0x80502f, 0x5a3824, 0xe8b08c];
 export const COATS = [0x2f7f86, 0xc0503c, 0x6a4a8c, 0xd99a36, 0x3f6a48, 0x34406c, 0xa8456c, 0x7a5a40];
 export const HAIRS = [0x3a2a24, 0x7a4a2c, 0xc8803c, 0xe8d8b0, 0x8a8a90, 0xb0402c];
-/** [skin, coat, hair, hat, beard, build] */
-export type Look = [number, number, number, number, number, number];
+/** [skin, coat, hair colour, hat, beard, build], then the choices of people/looks.ts (missing in old saves) */
+export type Look = [number, number, number, number, number, number, ...number[]];
 /** What the traders wear on top of their look. */
 export type Role = '' | 'mapwright' | 'lamplighter' | 'tidekeeper' | 'shipwright' | 'outfitter' | 'keeper' | 'harbour';
 
@@ -46,7 +46,7 @@ function model(l: Look, role: Role, q: number, fat: number, sx: number) {
   const g = new Sculpt(q), n = (v: number, m: number) => ((v % m) + m) % m, near = q > 0.7;
   const o: Outfit = { ...OUTFITS[n(l[1], 8)] }, skin = SKINS[n(l[0], 6)], hair = HAIRS[n(l[2], 6)];
   if (role === 'shipwright' || role === 'keeper') { o.cut = 'vest'; o.scarf ||= 0; }
-  const A: Ctx = { g, near, o, skin, hair, hat: n(l[3], 7), beard: n(l[4], 4), style: [0, 1, 2, 1, 0, 2][n(l[2], 6)], face: n(l[0] * 2 + l[2] + l[5], 3), fat, sx, role };
+  const A: Ctx = { g, near, o, skin, hair, hat: n(l[3], 7), beard: [0, 1, 2, 3, 3, 1, 1][n(l[4], 7)], style: [0, 1, 2, 1, 0, 2][n(l[2], 6)], face: n(l[0] * 2 + l[2] + l[5], 3), fat, sx, role };
   // painted shade: under the chin, between the legs, under the arms and the coat
   g.ao = (p, nn) => { let k = 1; if (p[1] < 1.42 && p[1] > 1.3 && Math.hypot(p[0], p[2]) < 0.1) k *= 0.72 + 0.28 * sat((1.42 - p[1]) / -0.1 + 1); if (p[1] < 0.95 && Math.abs(p[0]) < 0.06 && p[1] > 0.4) k *= 0.72; if (Math.abs(p[0]) > 0.12 && Math.abs(p[0]) < sx - 0.02 && p[1] > 0.95 && p[1] < 1.28 && Math.abs(nn[0]) > 0.6) k *= 0.78; if (p[1] < 0.06) k *= 0.8 + p[1] * 3; return k * (0.95 + 0.05 * nn[1]); };
   head(A); hairdo(A); beard(A); headwear(A); torso(A); for (const s of [-1, 1] as Side[]) { limb(A, s); legs(A, s); } if (role) extras(A); return g;

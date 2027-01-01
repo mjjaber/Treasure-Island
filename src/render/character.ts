@@ -9,8 +9,8 @@ import * as H from './haunt';
 import { gripOf, itemGeo } from './items';
 import { Swoosh } from './swoosh';
 import { assemble, Recipe } from './people/assemble';
-import { unwant, want } from './people/pages';
-import { dye, newSkin, personMat } from './people/skin';
+import { part as baked, ready, unwant, want } from './people/pages';
+import { dye, ink, newSkin, personMat } from './people/skin';
 import { personJoints, recipe } from './people/wardrobe';
 import { standIn } from './people/standin';
 import { clamp, damp, hyp, lerp, sat, smooth, wrapPi } from '../core/math';
@@ -43,6 +43,10 @@ export const buildAtOnce = (on: boolean) => { workshop.eager = on; };
 /** Baked people, by level of detail. */
 const PEOPLE = [0, 1, 2].map(() => new Map<string, THREE.BufferGeometry>());
 const EMPTY = bound(new THREE.BufferGeometry());
+/** The sets of baked parts a sailor is put together from. */
+const NEED = ['sailor', 'heads'];
+/** Where on the pages a picture for the skin lies. */
+const sheet = (n: string) => { const p = baked(n); if (!p) return null; const U = p.d.uv; let a = 1, b = 1, c = 0, d = 0; for (let i = 0; i < U.length; i += 2) { a = Math.min(a, U[i]); c = Math.max(c, U[i]); b = Math.min(b, U[i + 1]); d = Math.max(d, U[i + 1]); } return { page: p.page, uv: [a, b, c, d] }; };
 let born = 0;
 const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), MX = new THREE.Matrix4(), MY = new THREE.Matrix4();
 
@@ -59,7 +63,7 @@ export class Character {
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
-  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => this.dress();
+  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; private readonly arrive = () => { const n = NEED.find((s) => !ready(s)); if (n) want(n, this.arrive); else this.dress(); };
 
   constructor(look: Look | number, scale = 1, role: Role = '') {
     this.ghoul = typeof look === 'number'; this.boss = this.ghoul && isCaptain(look as number); this.trader = !!role; this.rec = typeof look === 'number' ? null : recipe(look, role); this.fig = typeof look === 'number' ? drifter(look) : this.rec ? standIn(this.rec, personJoints(this.rec.shape.fat)) : sailor(look, role); this.key = typeof look === 'number' ? 'd' + (look % 5) : look.join() + role; this.k = new Solver(this.fig.j); this.bones = this.k.skin;
@@ -68,7 +72,7 @@ export class Character {
   }
   /** The baked parts have arrived: put them on. */
   private asked = false;
-  private dress() { if (this.baked || !this.rec) return; this.baked = true; this.lod = -1; (this.mesh.material as THREE.Material).dispose(); this.mesh.material = personMat(this.bones, this.uTint, this.face3); this.mesh.geometry = EMPTY; this.detail(); }
+  private dress() { if (this.baked || !this.rec) return; this.baked = true; this.lod = -1; (this.mesh.material as THREE.Material).dispose(); this.mesh.material = personMat(this.bones, this.uTint, this.face3); ink(this.face3, this.rec.ink ?? [], sheet); this.mesh.geometry = EMPTY; this.detail(); }
   /** Move the mouth for a while, as if talking. */
   say(seconds: number) { this.sayT = Math.max(this.sayT, seconds); }
   /** Fix the personal quirks (way of standing, rhythm of blinking). */
@@ -112,7 +116,7 @@ export class Character {
   /** Near or far model. The far one is also all that the lowest quality level draws. The near one is made in good time, well before it is needed. */
   private detail() {
     const c = G.uCam.value, r = this.root.position, d = Math.hypot(c.x - r.x, c.y - r.y - 1, c.z - r.z) / this.size, u = this.mesh.userData; if (this.trader) this.root.scale.setScalar(this.size * Math.max(0.001, smooth(74, 66, d))); // traders grow in at the edge of sight
-    if (this.rec && !this.asked) { this.asked = true; want('sailor', this.arrive); }
+    if (this.rec && !this.asked) { this.asked = true; this.arrive(); }
     if (this.baked) { // three baked models: close up, across a deck, and far away
       const q = quality.hi ? [6, 25] : [0, 5], want = d < q[0] * (this.lod === 0 ? 1.1 : 1) ? 0 : d < q[1] * (this.lod === 1 ? 1.08 : 1) ? 1 : 2; if (want === this.lod) return; const g = body(PEOPLE[want], this.key, () => assemble(this.rec!, want as 0 | 1 | 2, this.fig.j.sho[0]) ?? EMPTY); if (!g) return; this.lod = want; u.near = want === 0; this.mesh.geometry = g; if (this.held) this.held.geometry = itemGeo(this.heldK, want > 0)!; return; }
     const ready = quality.hi && d < 45 && u.far ? body(near, this.key, this.fig.near) : null, n = !!ready && d < (u.near ? 21 : 18); if (u.far && n === u.near) return;
