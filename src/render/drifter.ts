@@ -23,7 +23,7 @@ const KINDS = [
 ];
 export function driftRecipe(v: number): Recipe { const k = kind(v), o = KINDS[k], cap = k === 4; return {
   sets: ['drifter'], parts: ['drift.trunk', 'drift.heart', 'drift.arm', 'drift.leg', ...o.parts], shape: { ...PLAIN, fat: o.fat }, mood: 0,
-  dyes: { main: dye(o.wood, 'dull', 0.82), lining: dye(o.wet, 'leather', 0.75), trim: dye(o.moss, 'dull', 0.7), shirt: dye(o.cloth, 'cloth', 0.75), metal: dye(o.metal, 'metal'), leather: dye(o.rust, 'dull', 0.85), thread: dye(0xb89c6a, 'cloth', 0.8), white: dye(0xcfc4a8, 'shell', 0.8), glow: dye(glowOf(v), 'dull', 0.9, 2.1),
+  dyes: { main: dye(o.wood, 'dull', 0.82), lining: dye(o.wet, 'leather', 0.75), trim: dye(o.moss, 'dull', 0.7), shirt: dye(o.cloth, 'cloth', 0.75), metal: dye(o.metal, 'brass'), leather: dye(o.rust, 'dull', 0.85), thread: dye(0xb89c6a, 'cloth', 0.8), white: dye(0xcfc4a8, 'shell', 0.8), glow: dye(glowOf(v), 'dull', 0.9, 2.1),
     extra1: dye(k === 1 ? o.rust : 0xd9744e, 'dull', k === 1 ? 0.9 : 0.95), extra2: dye(0xc2a05c, 'cloth', 0.7), leather2: dye(cap ? 0x3c3533 : 0x3f3229, 'leather'), sash: dye(0x7d2f33, 'cloth', 0.85) } }; }
 
 const J = (fat: number) => { const sx = 0.215 + WIDER(fat); return joints({ hips: [0, 0.88, 0], waist: [0, 0.98, 0.02], chest: [0, 1.14, 0.05], head: [0, 1.4, 0.03], sho: [sx, 1.335, 0.02], elb: [sx, 1.05, 0.02], wri: [sx, 0.785, 0.02], knu: [sx, 0.7, 0.02], tail: [0.07, 0.94, 0.09], plume: [0, 1.72, 0.06], beard: [0, 1.47, -0.13], swing: [0, 1.36, 0.03], jaw: [0, 1.53, -0.01], eye: [0.056, 1.6, -0.115] }); };
