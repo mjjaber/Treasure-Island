@@ -5,7 +5,8 @@ import { sound } from '../../../core/audio';
 import { G, LIGHT_GLSL, rawMat, SHADE_GLSL } from '../../materials';
 import { lightBeam } from '../../town/beam';
 import { mixHex, Sculpt, tone, V3 } from '../../sculpt';
-import { Skin, Stuff, vary } from '../stuff';
+import { brick as stone, hexa as block, lash as tie, plank, post, Skin, Stuff, vary } from '../stuff';
+import type { Kind, Pieces } from '../../../world/isles/stuff';
 import { join, tag } from '../stuff/mesh';
 import { rigOf } from '../stuff/move';
 import type { Kit } from '../kit';
@@ -24,7 +25,58 @@ export const slack = (a: V3, b: V3, sag: number, u: number): V3 => [lerp(a[0], b
 export function link(g: Sculpt, c: V3, t: V3, side: V3, s: number, seg = 12, round = 7) { const P: V3[] = [], w = s * 0.31, r = s * 0.115; for (let i = 0; i <= seg; i++) { const a = (i / seg) * TAU, x = Math.cos(a), y = Math.sin(a), q = Math.sign(x) * Math.pow(Math.abs(x), 0.8) * (s / 2 - r), e = Math.sign(y) * Math.pow(Math.abs(y), 0.8) * (w - r * 0.3); P.push([c[0] + t[0] * q + side[0] * e, c[1] + t[1] * q + side[1] * e, c[2] + t[2] * q + side[2] * e]); } P[seg] = [...P[0]]; g.tube(P, [r], round, { loop: true, up: unit(cross(t, side)) }); }
 /** A chain from a to b with links `s` metres long. */
 export function chain(g: Sculpt, R: Rng, a: V3, b: V3, s: number, o: { sag?: number; seg?: number; round?: number; rust?: number } = {}) {
-  const sag = o.sag ?? 0, L = Math.hypot(...sub(b, a)) * (1 + (2.67 * sag * sag) / Math.max(1, Math.hypot(...sub(b, a)) ** 2)), n = Math.max(1, Math.round(L / (s * 0.74))); g.mat('metal', 0.7); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, c = slack(a, b, sag, u), t = unit(sub(slack(a, b, sag, Math.min(1, u + 0.01)), slack(a, b, sag, Math.max(0, u - 0.01)))), h = unit(cross(t, Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(h, t), k = (i % 2) * (Math.PI / 2) + 0.6 + R.range(-0.1, 0.1), sd = [0, 1, 2].map((q) => h[q] * Math.cos(k) + v[q] * Math.sin(k)) as V3; g.color(rusty(R, o.rust ?? 0.3)); link(g, c, t, sd, s, o.seg, o.round); }
+  if (poor) s *= 1.5; const sag = o.sag ?? 0, L = Math.hypot(...sub(b, a)) * (1 + (2.67 * sag * sag) / Math.max(1, Math.hypot(...sub(b, a)) ** 2)), n = Math.max(1, Math.round(L / (s * 0.74))); g.mat('metal', 0.7); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, c = slack(a, b, sag, u), t = unit(sub(slack(a, b, sag, Math.min(1, u + 0.01)), slack(a, b, sag, Math.max(0, u - 0.01)))), h = unit(cross(t, Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(h, t), k = (i % 2) * (Math.PI / 2) + 0.6 + R.range(-0.1, 0.1), sd = [0, 1, 2].map((q) => h[q] * Math.cos(k) + v[q] * Math.sin(k)) as V3; g.color(rusty(R, o.rust ?? 0.3)); link(g, c, t, sd, s, poor ? 5 : o.seg, poor ? 3 : o.round); }
+}
+
+/** True while things are made for the lowest level. All islands are drawn on the same level, so one switch is enough. */
+let poor = false;
+/** Stones of the kit, without bevels on the lowest level. */
+export const brick: typeof stone = (s, rnd, x, y, z, sx, sy, sz, yaw, hex, o = {}) => stone(s, rnd, x, y, z, sx, sy, sz, yaw, hex, poor ? { ...o, b: 0 } : o);
+export const hexa: typeof block = (s, c, b, hex, o) => block(s, c, poor ? 0 : b, hex, o);
+/** Turns of rope around a post; on the lowest level nobody sees them. */
+export const lash = (...a: Parameters<typeof tie>) => { if (!poor) tie(...a); };
+/** The modelling kit, thrifty on the lowest level: no bevels, no studs, every second bend of a pipe. */
+export class Carve extends Sculpt {
+  override box(x: number, y: number, z: number, sx: number, sy: number, sz: number, bev = 0.006, tx = 1, tz = tx) { return super.box(x, y, z, sx, sy, sz, this.q < 0.5 ? 0 : bev, tx, tz); }
+  override stud(p: V3, n: V3, r: number, h?: number, seg?: number) { return this.q < 0.5 ? this : super.stud(p, n, r, h, seg); }
+  override tube(path: V3[], r: (number | [number, number])[], seg: number, o: Parameters<Sculpt['tube']>[3] = {}) {
+    if (this.q >= 0.5) return super.tube(path, r, seg, o); const L = path.length - 1, at = path.map((_, i) => i).filter((i) => i % 2 === 0 || i === L), few = o.loop ? L >= 8 : L >= 2, K = few ? at : path.map((_, i) => i), R = K.map((i) => r[Math.min(r.length - 1, i)]), { col, glow } = o;
+    return super.tube(K.map((i) => path[i]), R, o.e ? 11 : Math.min(seg, 12), { ...o, col: col && ((i, j) => col(K[i], j)), glow: glow && ((i) => glow(K[i])) });
+  }
+}
+/**
+ * Stuff for the forts and the havens. On the lowest level a phone gets coarser rocks, round things with few corners, plain boats and boards,
+ * and none of the small things that only tell something from close by.
+ */
+export class Bits extends Stuff {
+  constructor(k: Kit) { super(k); poor = !k.tier; if (poor) (this as { q: number }).q = 0.36; }
+  override *rock(p: Pieces['rock']): Generator<unknown, void> { yield* super.rock(this.tier ? p : { ...p, cell: (p.cell ?? 0.45) * 2.1 }); }
+  override draw<K extends Kind>(k: K, p: Pieces[K]): void | Generator<unknown, void> {
+    const q = p as { k?: string; x: number; y?: number; z: number; yaw?: number; s?: number; col?: number }, y = q.y ?? this.ground(q.x, q.z), yaw = q.yaw ?? 0, S = q.s ?? 1;
+    if (k === 'plaque' && q.k === 'wood') return this.notice(q.x, y, q.z, yaw, S); if (k === 'junk' && q.k === 'boat') return this.boat(q.x, y, q.z, yaw, S, q.col ?? 0x4a7a80); if (k === 'junk' && q.k === 'crates') return this.crates(q.x, y, q.z, yaw, S, (p as { n?: number }).n ?? 3); if (this.tier) return super.draw(k, p);
+    if (k === 'junk') { if (['bones', 'tankards', 'bedroll', 'chair', 'net', 'books', 'tools'].includes(q.k!)) return; }
+    if (k === 'wall') { const w = p as Pieces['wall'], g = new Skin(), c = Math.cos(yaw), n = Math.sin(yaw), R = new Rng(Math.round(q.x * 3 + q.z)), m = Math.max(2, Math.round(w.len / 1.6)); for (let i = 0; i < m; i++) { const u = ((i + 0.5) / m - 0.5) * w.len, h = w.h * (1 - R.range(0, 0.75) * (w.worn ?? 0.3)); brick(g, () => 0.5, q.x + u * c, y + h / 2 - 0.3, q.z - u * n, w.len / m, h + 0.6, w.t ?? 0.5, yaw, vary(this.stone, R.next(), R.next()), { skip: 'b' }); } this.stones(g, 0.5); return; }
+    if (k === 'plaque') { const g = new Skin(), r = () => 0.5; brick(g, r, q.x, y + 0.02, q.z, 1.2 * S, 0.4 * S, 0.7 * S, yaw, this.stone, { b: 0, skip: 'b' }); brick(g, r, q.x, y + 0.75 * S, q.z, S, 1.3 * S, 0.26 * S, yaw, tone(this.stone, 1.08), { b: 0, skip: 'b', taper: 0.8 }); this.stones(g, 0.5); return; }
+    return super.draw(k, p);
+  }
+  /** A rowing boat that somebody pulled ashore: it leans on one side, its oars lie in it. */
+  private boat(x: number, y: number, z: number, yaw: number, S: number, col: number) {
+    const R = new Rng(Math.round(x + z)), g = new Carve(this.q), B = (t: number) => 0.62 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t * 1.02 + 0.06), 2.6)), 0.62) + 0.012, H = (u: number, v: number, o: number): V3 => { const t = v * 2 - 1, a = (u - 0.5) * 2.84, sheer = 0.44 + 0.17 * t * t + (t < 0 ? 0.1 * t * t : 0), keel = 0.02 + 0.22 * Math.abs(t) ** 5; return [Math.sin(a) * Math.max(0.005, B(t) - o), lerp(keel, sheer, 1 - Math.cos(a)) + o * 0.5, t * (1.62 - o)]; };
+    g.push(x, y - 0.03, z, yaw, 0.02, 0.16, S).mat('wood', 1).color(col).patch((u, v) => H(u, v, 0), 12, 12, { col: (u) => { const k = Math.abs(u - 0.5) * 2; return k > 0.84 ? 0xe4d6b0 : tone(col, (k * 5) % 1 < 0.28 ? 0.66 : 1); } }).color(0x8a6f50).patch((u, v) => H(u, v, 0.045), 10, 10, { flip: true, col: (u) => tone(0x9a7c58, Math.floor(u * 10) % 2 ? 0.86 : 1) });
+    for (const e of [0, 1]) g.color(0x6e4f34).tube(Array.from({ length: 11 }, (_, i) => H(e, i / 10, 0.01)), [[0.032, 0.022]], 4, { e: 4, up: [0, 1, 0] }); for (const q of [-0.72, 0.05, 0.85]) plank(g, R, 0, 0.35, q, 0, B(q / 1.62) * 1.8, 0.2, 0.035, 0xa08258); for (const e of [-1, 1]) g.color(0xb0905f).tube([[e * 0.18, 0.43, 1.05], [e * 0.28, 0.5, -0.98]], [0.02], 5).box(e * 0.3, 0.51, -1.18, 0.12, 0.02, 0.42, 0); g.pop(); this.put(g);
+  }
+  /** Crates, one on top of the others: boards, a frame, a lid that does not quite close. */
+  private crates(x: number, y: number, z: number, yaw: number, S: number, n: number) {
+    const R = new Rng(Math.round(x * 5 + z * 11)), g = new Carve(this.q); g.push(x, y, z, yaw, 0, 0, S).mat('wood', 1); for (const [a, h, b, w, t, d, q] of [[0, 0, 0, 0.72, 0.58, 0.62, 0.05], [0.05, 0.6, 0.02, 0.5, 0.42, 0.48, 0.5], [0.76, 0, -0.16, 0.55, 0.46, 0.5, -0.4], [-0.66, 0, 0.3, 0.42, 0.36, 0.4, 0.7]].slice(0, n)) {
+      const c = tone(mixHex(0x8f6c48, 0x9a938a, R.range(0, 0.5)), R.range(0.85, 1.1)), e = 0.055; g.push(a, h - 0.02, b, q + R.range(-0.08, 0.08)).color(tone(c, 0.72)).box(0, t / 2, 0, w - 0.03, t - 0.02, d - 0.03, 0); for (let i = 0; i < 3; i++) g.color(tone(c, R.range(0.92, 1.14))).box(0, t + 0.004, (i - 1) * (d / 3), w, 0.03, d / 3 - 0.012, 0.005);
+      for (const u of [-1, 1]) for (const v of [-1, 1]) g.color(tone(c, 1.06)).box(u * (w / 2 - e / 2), t / 2, v * (d / 2 - e / 2), e, t - 0.01, e, 0.004); for (const v of [-1, 1]) for (const k of [0.06, t - 0.05]) g.box(0, k, v * (d / 2 - 0.012), w - e * 2, 0.07, 0.03, 0).box(v * (w / 2 - 0.012), k, 0, 0.03, 0.07, d - e * 2, 0); for (const v of [-1, 1]) g.color(tone(c, 0.95)).push(0, t / 2, v * (d / 2 - 0.014), 0, 0, Math.atan2(t - 0.14, w - 0.12) * v).box(0, 0, 0, Math.hypot(t, w) - 0.2, 0.06, 0.02, 0).pop(); g.pop();
+    } g.pop(); this.put(g);
+  }
+  /** A wooden board on two posts with five lines of somebody's handwriting. */
+  private notice(x: number, y: number, z: number, yaw: number, S: number) {
+    const R = new Rng(Math.round(x * 7 + z * 3)), g = new Carve(this.q), f = new Skin(), c = Math.cos(yaw), n = Math.sin(yaw); for (const e of [-0.5, 0.5]) post(g, R, x + e * S * c, y - 0.6, y + 1.5 * S, z - e * S * n, 0.06 * S); for (let i = 0; i < 3; i++) plank(g, R, x - 0.07 * S * n, y + (0.84 + i * 0.22) * S, z - 0.07 * S * c, yaw + Math.PI, 1.2 * S, 0.03, 0.21 * S, 0x9a8260); this.put(g);
+    const b = board(x - 0.1 * S * n, y + 1.06 * S, z - 0.1 * S * c, yaw); for (let j = 0; j < 5; j++) { let u = -0.48; while (u < (j === 4 ? 0.1 : 0.42)) { const w = R.range(0.05, 0.16); strokes(f, b, [[[u * S, (0.22 - j * 0.11) * S], [Math.min(0.5, u + w) * S, (0.22 - j * 0.11 + R.range(-0.008, 0.008)) * S]]], 0.03 * S, 0x33241c, 0, 0.004); u += w + 0.045; } } this.stones(f, 0);
+  }
 }
 
 /** Figures as single strokes in a box 1 wide and 1.5 high. */
@@ -85,7 +137,7 @@ export function pier(g: Skin, R: Rng, p: { x: number; y: number; z: number; yaw:
 export function bars(g: Sculpt, R: Rng, P: (u: number, y: number) => V3, w: number, h: number, n: number, r = 0.022, round = 6) { g.mat('metal', 1); for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * w, j = R.range(-0.012, 0.012); g.color(rusty(R, 0.45)).tube([P(u, 0), P(u + j, h * 0.5), P(u, h)], [r], round); } for (const v of [0.06, 0.5, 0.94]) g.color(rusty(R, 0.3)).tube([P(-w / 2, v * h), P(w / 2, v * h)], [[r * 0.7, r * 1.7]], 4, { e: 5, up: [0, 1, 0] }); }
 /** A cage of bent bars: round, with a domed top and a ring. Origin = its ring; `h` tall, radius r. */
 export function cage(g: Sculpt, R: Rng, r: number, h: number, n = 12, door = true) {
-  const col = () => rusty(R, 0.4), D = h * 0.26, ring = (rr: number, y: number, t: [number, number]) => { const P: V3[] = [], m = g.seg(20, 8); for (let i = 0; i <= m; i++) { const a = (i / m) * TAU; P.push([Math.sin(a) * rr, y, Math.cos(a) * rr]); } P[m] = [...P[0]]; g.color(col()).tube(P, [t], 5, { loop: true, e: 4, up: [0, 1, 0] }); }; g.mat('metal', 1); for (let i = 0; i < n; i++) { if (door && i < 2) continue; const a = ((i + 0.5) / n) * TAU, s = Math.sin(a), c = Math.cos(a), b = R.range(-0.015, 0.03); g.color(col()).tube([[s * 0.06, -0.12, c * 0.06], [s * r * 0.55, -D * 0.42, c * r * 0.55], [s * r, -D, c * r], [s * (r + b), -h * 0.62, c * (r + b)], [s * r, -h, c * r]], [0.018, 0.022, 0.024, 0.024, 0.024], 5); }
+  const col = () => rusty(R, 0.4), D = h * 0.26, ring = (rr: number, y: number, t: [number, number]) => { const P: V3[] = [], m = g.seg(15, 8); for (let i = 0; i <= m; i++) { const a = (i / m) * TAU; P.push([Math.sin(a) * rr, y, Math.cos(a) * rr]); } P[m] = [...P[0]]; g.color(col()).tube(P, [t], 4, { loop: true, e: 4, up: [0, 1, 0] }); }; g.mat('metal', 1); for (let i = 0; i < n; i++) { if (door && i < 2) continue; const a = ((i + 0.5) / n) * TAU, s = Math.sin(a), c = Math.cos(a), b = R.range(-0.015, 0.03); g.color(col()).tube([[s * 0.06, -0.12, c * 0.06], [s * r * 0.55, -D * 0.42, c * r * 0.55], [s * r, -D, c * r], [s * (r + b), -h * 0.62, c * (r + b)], [s * r, -h, c * r]], [0.018, 0.022, 0.024, 0.024, 0.024], 4); }
   ring(r * 1.01, -D, [0.016, 0.045]); ring(r * 1.01, -h * 0.64, [0.014, 0.035]); ring(r * 1.02, -h, [0.02, 0.06]); g.mat('wood', 1).color(0x54402f); const m = Math.max(4, Math.round(r * 9)); for (let i = 0; i < m; i++) { const x = ((i + 0.5) / m - 0.5) * 2 * r, l = 2 * Math.sqrt(Math.max(0.01, r * r - x * x)); g.box(x, -h + 0.02, 0, (2 * r) / m - 0.012, 0.04, l * 0.97, 0.008); } g.mat('metal', 1).color(col()); link(g, [0, 0.02, 0], [0, 1, 0], [1, 0, 0], 0.3, 10, 6);
   if (door) { g.push(Math.sin(0.02) * r, 0, Math.cos(0.02) * r, 1.15); const w = r * 0.96; for (const x of [0, 0.5, 1]) g.color(col()).tube([[x * w, -D - 0.05, 0], [x * w, -h + 0.08, 0]], [0.022], 5); for (const y of [-D - 0.05, -h * 0.66, -h + 0.08]) g.color(col()).tube([[0, y, 0], [w, y, 0]], [[0.014, 0.03]], 4, { e: 4 }); g.pop(); }
 }
@@ -136,7 +188,7 @@ export class SkyLanterns {
 
 /** One stick of wax, big or small: melted rim, runs of wax down its sides, a wick. Returns where the flame sits. */
 export function taper(g: Sculpt, R: Rng, x: number, y: number, z: number, h: number, r: number, o: { col?: number; seg?: number; runs?: number; lean?: number; foot?: number; lit?: number } = {}): V3 {
-  const c = o.col ?? mixHex(WAX, 0xcfae78, R.next() * 0.5), a = R.range(0, TAU), L = (o.lean ?? 0) * h, lx = Math.cos(a) * L, lz = Math.sin(a) * L, sg = o.seg ?? 16, w = [0, 1, 2].map(() => R.range(0, TAU)), lit = o.lit ?? 0.25; g.mat('plain', 1).color(c); const bul = (q: number, v: number) => 1 + 0.05 * Math.sin(q * 3 + w[0] + v * 2) + 0.035 * Math.sin(q * 7 + w[1] - v * 3); g.push(x, y, z).loft([{ y: -r * 0.3, x: r * (o.foot ?? 1.6), col: tone(c, 0.62) }, { y: r * 0.12, x: r * lerp(1, o.foot ?? 1.6, 0.55), col: tone(c, 0.76) }, { y: h * 0.25, x: r * 1.05, cx: lx * 0.1, cz: lz * 0.1, col: tone(c, 0.88) }, { y: h * 0.62, x: r, cx: lx * 0.5, cz: lz * 0.5 }, { y: h * 0.93, x: r * 1.02, cx: lx * 0.95, cz: lz * 0.95, glow: lit * 0.5 }, { y: h, x: r * 0.94, cx: lx, cz: lz, glow: lit, hard: true }, { y: h - r * 0.12, x: r * 0.72, cx: lx, cz: lz, glow: lit * 1.6, col: mixHex(c, 0xffb060, 0.4) }, { y: h - r * 0.34, x: 0, cx: lx, cz: lz, glow: lit * 2, col: mixHex(c, 0xffa040, 0.6) }], sg, { shape: (q, i) => (i > 5 ? 1 : bul(q, i)) });
+  const c = o.col ?? mixHex(WAX, 0xcfae78, R.next() * 0.5), a = R.range(0, TAU), L = (o.lean ?? 0) * h, lx = Math.cos(a) * L, lz = Math.sin(a) * L, sg = o.seg ?? 16, w = [0, 1, 2].map(() => R.range(0, TAU)), lit = o.lit ?? 0.25; g.mat('plain', 1).color(c); if (poor && h < 3) { g.push(x, y, z).loft([{ y: -r * 0.3, x: r * (o.foot ?? 1.6), col: tone(c, 0.7) }, { y: h * 0.3, x: r * 1.03, cx: lx * 0.1, cz: lz * 0.1, col: tone(c, 0.9) }, { y: h, x: r * 0.94, cx: lx, cz: lz, glow: lit, hard: true }, { y: h - r * 0.34, x: 0, cx: lx, cz: lz, glow: lit * 2, col: mixHex(c, 0xffa040, 0.6) }], r > 0.25 ? 18 : 11).pop(); return [x + lx, y + h + r * 0.1, z + lz]; } const bul = (q: number, v: number) => 1 + 0.05 * Math.sin(q * 3 + w[0] + v * 2) + 0.035 * Math.sin(q * 7 + w[1] - v * 3); g.push(x, y, z).loft([{ y: -r * 0.3, x: r * (o.foot ?? 1.6), col: tone(c, 0.62) }, { y: r * 0.12, x: r * lerp(1, o.foot ?? 1.6, 0.55), col: tone(c, 0.76) }, { y: h * 0.25, x: r * 1.05, cx: lx * 0.1, cz: lz * 0.1, col: tone(c, 0.88) }, { y: h * 0.62, x: r, cx: lx * 0.5, cz: lz * 0.5 }, { y: h * 0.93, x: r * 1.02, cx: lx * 0.95, cz: lz * 0.95, glow: lit * 0.5 }, { y: h, x: r * 0.94, cx: lx, cz: lz, glow: lit, hard: true }, { y: h - r * 0.12, x: r * 0.72, cx: lx, cz: lz, glow: lit * 1.6, col: mixHex(c, 0xffb060, 0.4) }, { y: h - r * 0.34, x: 0, cx: lx, cz: lz, glow: lit * 2, col: mixHex(c, 0xffa040, 0.6) }], sg, { shape: (q, i) => (i > 5 ? 1 : bul(q, i)) });
   const n = o.runs ?? 6; for (let i = 0; i < n; i++) { const q = (i / n) * TAU + R.range(-0.3, 0.3), l = h * R.range(0.12, 0.62), b = r * R.range(0.1, 0.2), at = (d: number, v: number): V3 => { const t = v / h, rr = r * d * bul(q, 4) + 0.0; return [lx * t * t + Math.sin(q) * rr, v, lz * t * t - Math.cos(q) * rr]; }; g.color(tone(c, R.range(0.98, 1.12))).tube([at(0.9, h * 1.0), at(1.03, h * 0.985), at(1.06, h - l * 0.5), at(1.05, h - l * 0.86), at(1.04, h - l)], [b * 0.7, b, b * 0.72, b * 0.95, b * 1.25], 6, { glow: (k) => (k < 2 ? lit : 0) }); }
   g.color(0x2a2018).tube([[lx, h - r * 0.34, lz], [lx + r * 0.05, h + r * 0.16, lz], [lx + r * 0.12, h + r * 0.3, lz + r * 0.05]], [r * 0.06, r * 0.05, r * 0.035], 5); g.pop(); return [x + lx + r * 0.1, y + h + r * 0.1, z + lz];
 }
