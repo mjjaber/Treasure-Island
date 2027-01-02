@@ -16,6 +16,6 @@ async function page(url) {
   return Promise.race([net.then((r) => (r.ok ? r : kept), () => kept), new Promise((r) => setTimeout(r, 4000, kept))]);
 }
 self.addEventListener('fetch', (e) => {
-  const q = e.request; if (q.method !== 'GET' || new URL(q.url).origin !== location.origin) return;
+  const q = e.request; if (q.method !== 'GET' || new URL(q.url).origin !== location.origin || q.url.includes('/music/')) return; // songs are streamed in parts, straight from the network
   e.respondWith(q.mode === 'navigate' ? page(q.url) : caches.match(q).catch(() => null).then((h) => h || fetch(q)));
 });

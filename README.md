@@ -2,7 +2,7 @@
 
 Home of **Saltlight**, a co-op pirate adventure that runs in a browser, on phones first.
 
-Crew a ship with up to three friends, sail between islands, ride out storms with waves as tall as houses, dig up treasure, dive on wrecks and coral gardens, hold on to a dolphin's fin, fight sharks, raiders and the kraken, go fishing, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names, art and music are original; nothing is a bought or downloaded asset: the sea, islands, ships, textures and sounds are made by the code when the game starts, and the people are sculpted by code in `tools/sculpt` and baked beforehand. The game starts after about 1.3 MB; the people follow while you play, about 6.5 MB in all, and after the first visit everything is kept on the device.
+Crew a ship with up to three friends, sail between islands, ride out storms with waves as tall as houses, dig up treasure, dive on wrecks and coral gardens, hold on to a dolphin's fin, fight sharks, raiders and the kraken, go fishing, and sell the haul in a haven. There is no server, no account and nothing to install. The world, names and art are original: the sea, islands, ships, textures and sounds are made by the code when the game starts, and the people are sculpted by code in `tools/sculpt` and baked beforehand. The game starts after about 1.3 MB; the people follow while you play, about 6.5 MB in all, and after the first visit everything but the recorded songs is kept on the device.
 
 ## Put it online
 
@@ -56,7 +56,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 - Birds that ride on your shoulder, from a parrot to a phoenix
 - Ten cloaks that move like cloth, some of them glowing, and twelve dyes for every outfit
 - A sky that changes: northern lights, comets, odd moons, and fireworks over the harbours on feast nights and whenever you win something
-- Music by a small orchestra, with a piece for every moment
+- Nineteen pirate songs by other musicians, free to use and streamed when wanted ([credits](public/music/CREDITS.txt)), and a small orchestra in the code with a piece for every moment, which also plays without a network
 - Wrecks and sunken ruins to dive, sharks, the kraken, a giant shark, skeleton crews, raider ships, storms, fog and night
 - Cutlass, pistol, scattergun, shovel, spyglass, squeezebox, fishing rod and powder kegs
 - Looks for your pirate and your ship, reputation with each company, all saved in the browser

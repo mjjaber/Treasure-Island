@@ -1,7 +1,10 @@
 import { Mood, N, PIECES } from '../src/core/music';
 import { SCORES } from '../src/core/scores';
+import { SONGS } from '../src/core/songs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 /** Nobody can listen in here, but a tune that stumbles over its own bars or sits beside its chords can be counted. */
 export function musicTests({ ok, test }: any) {
+  test('every song is there, credited, and free to use', () => { const C = readFileSync('public/music/CREDITS.txt', 'utf8'); for (const s of SONGS) { ok(existsSync(`public/music/${s.file}.mp3`), s.file); ok(C.includes(`"${s.name}" by ${s.by}\n  ${s.file}.mp3, ${s.lic === 'CC0' ? 'CC0 1.0' : s.lic}`), `${s.name} is in the credits`); } ok(readdirSync('public/music').length === SONGS.length + 1, 'and nothing else is'); const names = [...SONGS, ...PIECES, ...SCORES].map((p) => p.name); ok(new Set(names).size === names.length, 'names of their own'); });
   const MOODS: Mood[] = ['title', 'day', 'isle', 'night', 'haven', 'below', 'fight', 'sail', 'dawn', 'dusk', 'north', 'storm', 'boss', 'whale', 'ghost', 'tale', 'finale', 'tavern'];
   test('there is music for every moment', () => { for (const m of MOODS) ok([...PIECES, ...SCORES].some((p) => p.moods.includes(m)), m); const names = [...PIECES, ...SCORES].map((p) => p.name); ok(new Set(names).size === names.length, 'every piece has its own name'); });
   test('the tunes fill their bars and lean on their chords', () => {

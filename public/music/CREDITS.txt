@@ -1,0 +1,78 @@
+Music used in Saltlight. Each licence was read on the page of the song on 2 January 2027.
+Changes: loudness evened out, converted to smaller MP3 files; the quiet openings of "Mutiny" and "Five Armies" left out.
+
+"Pirate's Orchestra" by Dizzy Crow
+  pirates-orchestra.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/pirates-orchestra-208
+
+"Fiddles McGinty" by Kevin MacLeod (incompetech.com)
+  fiddles-mcginty.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://incompetech.com
+
+"Pirates!" by Eric Matyas (soundimage.org)
+  pirates.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://opengameart.org/content/pirates-looping
+
+"Trials of the Sea" by Crocdent
+  trials-of-the-sea.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/trials-of-the-sea
+
+"Blackmoor Tides" by Matthew Pablo (matthewpablo.com)
+  blackmoor-tides.mp3, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+  https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme
+
+"Mutiny" by migfus20
+  mutiny.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://opengameart.org/content/pirate-music
+
+"Five Armies" by Kevin MacLeod (incompetech.com)
+  five-armies.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://incompetech.com
+
+"Achaidh Cheide" by Kevin MacLeod (incompetech.com)
+  achaidh-cheide.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://incompetech.com
+
+"Chest of Adventure" by Eldritch Grim
+  chest-of-adventure.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/chest-of-adventure
+
+"The Rowdy Tavern" by Snabisch
+  rowdy-tavern.mp3, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+  https://opengameart.org/content/the-rowdy-tavern
+
+"The Old Tower Inn" by RandomMind
+  old-tower-inn.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/medieval-the-old-tower-inn
+
+"Pirate tavern loop" by Emma Andersson (Emma_MA)
+  pirate-tavern.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://opengameart.org/content/pirate-tavern-loop
+
+"Merchants and Sea Salt" by NBJDLukasAbsolute
+  merchants-and-sea-salt.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/merchants-and-sea-salt
+
+"Seaside Village" by KarateStudios
+  seaside-village.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/seaside-village
+
+"Island Cove" by Bobjt
+  island-cove.mp3, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+  https://opengameart.org/content/island-cove
+
+"Exploration" by RandomMind
+  exploration.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/medieval-exploration
+
+"Skye Cuillin" by Kevin MacLeod (incompetech.com)
+  skye-cuillin.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://incompetech.com
+
+"Midnight Tale" by Kevin MacLeod (incompetech.com)
+  midnight-tale.mp3, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://incompetech.com
+
+"Underwater World" by Indieteur
+  underwater-world.mp3, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  https://opengameart.org/content/underwater-world

@@ -34,7 +34,7 @@ async function boot() {
   if (/[?&]again=\d/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]again=\d+/, '') + location.hash); // see index.html
   let was = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - was; was = now; if (ms <= 0) return; game!.frame(ms); }; requestAnimationFrame((n) => { was = n - 16; loop(n); }); prog(1, 'Ready'); ready = true; setTimeout(() => { $('boot').style.opacity = '0'; setTimeout(() => $('boot').remove(), 650); }, 120);
   let back: string | null = null; try { back = sessionStorage.getItem('saltlight.back'); sessionStorage.removeItem('saltlight.back'); } catch { /* blocked */ } if (back && !last.rest && game.log.resume(back === 'crew') && last.say) hud.tip(last.say, 9);
-  (window as unknown as { saltlight: unknown }).saltlight = game;
+  (window as unknown as { saltlight: unknown }).saltlight = Object.assign(game, { sound });
   if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {})); if (document.readyState === 'complete' && 'serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 void boot();
