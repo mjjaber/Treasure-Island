@@ -35,5 +35,7 @@ export const FACS: Record<Fac, { name: string; short: string; col: string; blurb
 /** Reputation needed for each level. */
 export const level = (rep: number) => Math.min(20, Math.floor(Math.sqrt(rep / 90)) + 1);
 export const levelAt = (l: number) => 90 * (l - 1) * (l - 1);
+/** What is left of a ship, 1 .. 0: every open hole costs a little at once, and the water does the rest. She goes down at 0. */
+export const hull = (s: { kind: ShipKind; holes: number; water: number }) => { let n = 0; for (let h = s.holes; h; h &= h - 1) n++; return Math.max(0, (1 - Math.min(1, s.water)) * (1 - 0.55 * (n / spec(s).holes.length))); };
 export const SAYS = ['Aye!', 'Raise the anchor!', 'Drop anchor!', 'More sail!', 'Man the guns!', 'Patch the holes!', 'Bail! Bail!', 'Treasure here!', 'Enemy ship!', 'To me!', 'Well done, crew!', 'Sorry about that.'];
 export const EMOTES: [string, string][] = [['wave', 'Wave'], ['dance', 'Jig'], ['cheer', 'Cheer'], ['sit', 'Sit']];
