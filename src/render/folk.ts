@@ -4,6 +4,7 @@ import type { Ctx, Scenery } from './ctx';
 import { itemGeo } from './items';
 import { M } from './materials';
 import { NEIGHBOURS, personOf } from './people/folk';
+import type { Post } from '../sim/solid';
 import type { Role } from './sailor';
 import { damp, hyp, TAU, wrapPi } from '../core/math';
 import { houseAngle } from '../world/village';
@@ -76,6 +77,9 @@ export class Townsfolk implements Scenery {
     }
   }
   private make(s: Soul) { const p = personOf(s.who), c = new Character([0, 0, 0, 0, 0, 0], p?.size ?? 1, s.role, s.who); c.seed(s.id); c.root.position.set(s.x, s.y, s.z); c.root.rotation.y = s.yaw; c.hold(s.tool); this.group.add(c.root); return c; }
+
+  /** Everybody near a place, for whoever would walk into them. */
+  posts(x: number, z: number, r: number, out: Post[]) { for (const { h, all } of this.havens) { if (hyp(x - h.plaza.x, z - h.plaza.z) > 190) continue; for (const s of all) if (s.c?.root.visible && hyp(s.x - x, s.z - z) < r) out.push({ x: s.x, y: s.y, z: s.z, r: 0.32, h: 1.7, soft: s.round ? 'n' + s.id : undefined }); } }
 
   /** One person, one frame. */
   private live(s: Soul, dt: number, x: Ctx) {

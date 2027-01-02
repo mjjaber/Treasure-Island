@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { offHulls } from '../sim/solid';
 import type { Ctx } from './ctx';
 import { Rng } from '../core/rng';
 import { clamp, damp, dampAngle, fx, fz, hyp, sat, smooth, TAU, wrapPi, yawTo } from '../core/math';
@@ -8,6 +9,7 @@ import { waveHeight } from '../world/waves';
 import { beastGeo, MODELS } from './beasts';
 import { Herd } from './critter';
 import { Jellies } from './jelly';
+const OFF = { x: 0, y: 0, z: 0 };
 
 /**
  * The large and gentle ones. Under water they come out of the haze one visit at a time, pass the diver at a polite
@@ -114,6 +116,7 @@ export class Roamers {
       b.v = damp(b.v, v, 1.1, dt); const y0 = b.yaw; b.yaw += wrapPi(want - b.yaw) * (1 - Math.exp(-1.6 * dt)); b.x += fx(b.yaw) * b.v * dt; b.z += fz(b.yaw) * b.v * dt; b.cyc += b.rate * dt; b.ph += dt * (5 + b.v * 0.35);
       const big = 0.5 + 0.5 * Math.sin(Math.floor(b.cyc / TAU) * 2.4 + b.seed), want2 = go ? 0 : 1.35 + 1.15 * big; b.lift = damp(b.lift, want2, 0.9, dt); b.s = clamp(b.s + (go ? -dt * 0.35 : dt * 0.6), 0, 1); const w = waveHeight(b.x, b.z, t), sn = Math.sin(b.cyc), A = b.lift, base = -0.9 - (1 - b.s) * 3, y = w * (0.4 + 0.6 * sat(1 - Math.abs(sn))) + base + A * sn * (sn > 0 ? 1 : 0.55), vy = A * b.rate * Math.cos(b.cyc) * (sn > 0 ? 1 : 0.55), pitch = Math.atan2(vy, Math.max(3, b.v)) * 1.1; b.y = y;
       const out = y > w - 0.1, sx = b.x + fx(b.yaw) * b.size * 0.3, sz = b.z + fz(b.yaw) * b.size * 0.3; if (out !== b.was && b.s > 0.4) { spray(c, sx, w, sz, fx(b.yaw) * b.v, fz(b.yaw) * b.v, out ? 0.7 : 1.15); if (!out) sound.play('splash', b.x, w, b.z, 0.35); } b.was = out; if (out && Math.random() < dt * 30) c.parts.add(b.x - fx(b.yaw) * b.size * 0.3, y - 0.1, b.z - fz(b.yaw) * b.size * 0.3, fx(b.yaw) * b.v * 0.5, 0.2, fz(b.yaw) * b.v * 0.5, 0.07 + Math.random() * 0.07, 0.7, 0.9, 0.98, 1, 0.8, 0, 9);
+      OFF.x = b.x; OFF.y = y; OFF.z = b.z; if (offHulls(c.ships, OFF, 0, 0.75)) { b.x = OFF.x; b.z = OFF.z; }
       h.put(b.x, y, b.z, b.yaw, pitch, Math.sin(b.cyc * 0.5 + b.seed) * 0.16, b.size * smooth(0, 1, b.s), b.ph, 0.055, clamp(((y0 - b.yaw) / Math.max(dt, 0.004)) * 0.5, -0.4, 0.4), -0.3 * sn * sat(A));
     }
     if (go && this.pod.every((b) => b.s <= 0)) this.pod = [];
@@ -129,7 +132,7 @@ export class Roamers {
   spouter(c: Ctx, d = 0): boolean { const r = this.r; for (let i = 0; i < 6; i++) { const a = c.yaw + r.range(-0.6, 0.6), q = d || r.range(60, 105), x = c.cam.x + fx(a) * q, z = c.cam.z + fz(a) * q, yaw = a + (r.chance(0.5) ? 1 : -1) * r.range(1.1, 1.9); if (-c.ground(x, z) < 15 || -c.ground(x + fx(yaw) * 45, z + fz(yaw) * 45) < 15) continue; this.blow = { x, z, yaw, t: 0, size: 16, spout: 0 }; return true; } return false; }
   private whale(c: Ctx) {
     const { dt, t, cam } = c; if (!this.blow) { if (!c.under && !this.alarm && -c.ground(cam.x, cam.z) > 9 && (this.blowT -= dt) < 0) this.blowT = this.spouter(c) ? this.r.range(70, 140) : 6; return; }
-    const b = this.blow, L = b.size; b.t += dt; const v = 2.3, T = b.t; b.x += fx(b.yaw) * v * dt; b.z += fz(b.yaw) * v * dt; const w = waveHeight(b.x, b.z, t) * 0.7; if (T > 13) b.yaw = dampAngle(b.yaw, yawTo(b.x - cam.x, b.z - cam.z), 0.4, dt); let near = 1e9; for (const s of c.ships) near = Math.min(near, hyp(s.x - b.x, s.z - b.z)); if ((near < 34 || this.alarm) && T < 19) b.t += dt * 3; // in a hurry to be gone
+    const b = this.blow, L = b.size; b.t += dt; const v = 2.3, T = b.t; b.x += fx(b.yaw) * v * dt; b.z += fz(b.yaw) * v * dt; if (T < 24) for (const k of [0.36, 0.1, -0.15, -0.4]) { const ox = fx(b.yaw) * L * k, oz = fz(b.yaw) * L * k; OFF.x = b.x + ox; OFF.y = -1; OFF.z = b.z + oz; if (offHulls(c.ships, OFF, 0, L * 0.11)) { b.x = OFF.x - ox; b.z = OFF.z - oz; } } const w = waveHeight(b.x, b.z, t) * 0.7; if (T > 13) b.yaw = dampAngle(b.yaw, yawTo(b.x - cam.x, b.z - cam.z), 0.4, dt); let near = 1e9; for (const s of c.ships) near = Math.min(near, hyp(s.x - b.x, s.z - b.z)); if ((near < 34 || this.alarm) && T < 19) b.t += dt * 3; // in a hurry to be gone
     // it turns away before the last dive, so that the whole tail is seen. The timeline: y of the middle and the tilt, each a sum of smooth steps
     const roll = (a: number) => Math.exp(-Math.pow((T - a) / 2.1, 2)), up = smooth(0, 4, T), dive = smooth(19, 23.5, T), deep = smooth(23.6, 30, T); const y = w - 9 + up * 8.3 + 0.45 * (roll(4) + roll(10) + roll(16)) - dive * 1.2 - deep * 13, pitch = 0.2 * (1 - smooth(2, 5, T)) + 0.05 * Math.sin(T * 1.05) - dive * 1.12 + deep * 0.1, arch = 0.14 * smooth(20.5, 24, T) - 0.07 * smooth(17, 19.5, T) * (1 - smooth(20.5, 23, T)) - 0.04;
     for (let i = 0; i < 3; i++) { const a = 3.6 + i * 6; if (T > a && T < a + 1.3) { const q = 1 - (T - a) / 1.3; if (b.spout <= i) { b.spout = i + 1; sound.play('splash', b.x, 0, b.z, 1.1); } for (let k = 0; k < 2; k++) if (Math.random() < 0.35 + 50 * dt) c.parts.add(b.x + fx(b.yaw) * L * 0.33, w + 0.4, b.z + fz(b.yaw) * L * 0.33, (Math.random() - 0.5) * 1.3 - fx(b.yaw) * 0.4, (6 + Math.random() * 4.5) * (0.4 + 0.6 * q), (Math.random() - 0.5) * 1.3 - fz(b.yaw) * 0.4, 0.28, 2.1, 0.9, 0.96, 1, 0.5, 1.05, 4.2); } }

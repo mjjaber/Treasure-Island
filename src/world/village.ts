@@ -60,6 +60,6 @@ export function planFort(i: Island, M: Make, gate: number, W: number, y: number)
   for (let k = 0; k < 11; k++) slab(W - 1.8, -9 + k * 0.85, 0.8, 0.43, -1, (k + 1) * 0.455); slab(0, -W, 4.2, 1, 4.3, 5);
   for (const [lx, lz, hw, hd] of [[-W - 0.85, 0, 0.14, W - 2.6], [W + 0.85, 0, 0.14, W - 2.6], [0, W + 0.85, W - 2.6, 0.14], [0, -W - 0.85, W - 2.6, 0.14]]) slab(lx, lz, hw, hd, 5, 6);
   for (const [lx, lz] of [[-5.6, -16], [5.6, -16], [-8.6, 3], [8.6, 3]]) { const p = put('brazier', lx, lz, 0, 0, 0.42, 1.2); i.lanterns.push({ x: p.x, y: y + 1.6, z: p.z, p: 0.6 }); }
-  put('fcrates', 15.5, -16.2, 0.3, 0, 1, 1.1); put('fcrates', -16.5, 3, 1.4, 1, 1, 1.1); put('cannon', -12.5, -8, 2.6, 0, 0.7, 0.9); put('cannon', 12, 9.5, -1.9, 1, 0.7, 0.9); put('balls', -11, -6.6, 0, 0, 0.45, 0.5); put('fwell', 12.5, -6.5, 0.4, 0, 1.15, 1); put('rubble', -18, 17.5, 0, 0); put('rack', -9.2, 12, Math.PI / 2, 0); put('sleeper', 14, 2, 0.8, 0);
+  put('fcrates', 15.5, -16.2, 0.3, 0, 1, 1.1); put('fcrates', -16.5, 3, 1.4, 1, 1, 1.1); put('cannon', -12.5, -8, 2.6, 0, 0.7, 0.9); put('cannon', 12, 9.5, -1.9, 1, 0.7, 0.9); put('balls', -11, -6.6, 0, 0, 0.45, 0.5); put('fwell', 12.5, -6.5, 0.4, 0, 1.15, 1); put('rubble', -18, 17.5, 0, 0, 0.9, 0.5); put('rack', -9.2, 12, Math.PI / 2, 0, 0.45, 1.7); put('sleeper', 14, 2, 0.8, 0);
   i.decor = out;
 }

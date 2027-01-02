@@ -11,6 +11,7 @@ import { heave, openAt, setStorm, stormAt, waveHeight } from '../world/waves';
 import { floatShip } from './buoy';
 import { DIVES, INKWELL, MAWS, WORLD_R } from '../world/layout';
 import { halfW, inner, railTop, ShipKind } from '../world/shipspec';
+import { offCoil, offHulls, shoulder } from './solid';
 import { BALL_G, BALL_V, bezier, lob, muzzle, tentacle, toLocal, toWorld } from './shipmath';
 import { Body, restHeight, stepBody } from '../player/physics';
 import { offers, riddle } from './voyages';
@@ -164,10 +165,18 @@ export class Sim {
   // ───────────────────────── stepping ─────────────────────────
   step(dt: number) {
     const e = this.env; e.t += dt; e.day = (e.day + (dt / 960) * (this.tales.clock !== 1 ? this.tales.clock : this.saga.clock)) % 1; this.weather(dt); this.stepBalls(dt);
-    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt); this.tales.step(dt); this.saga.step(dt); this.jobs.step(dt); this.trials.step(dt); this.hunt.step(dt); this.foes.step(dt); this.mate.step(dt);
+    for (const s of [...this.ships]) this.stepShip(s, dt); if (this.quiet) return; this.shipPairs(dt); for (const m of [...this.mobs]) this.stepMob(m, dt); this.krakenStep(dt); this.director(dt); this.deeps.step(dt); this.folk.step(dt); this.tales.step(dt); this.saga.step(dt); this.jobs.step(dt); this.trials.step(dt); this.hunt.step(dt); this.foes.step(dt); this.apart(dt); this.mate.step(dt);
     for (const i of this.items) if (i.space && !i.holder) this.slide(i, dt);
     for (const i of [...this.items]) { if (i.fl) { const k = dt * 0.25; i.x += Math.sin(i.id + e.t * 0.1) * k; i.z += Math.cos(i.id + e.t * 0.13) * k; if (ground(i.x, i.z) > -0.3) { i.fl = i.bag = false; i.y = ground(i.x, i.z) + 0.28; } } if (i.fuse > 0) { i.fuse -= dt; if (i.fuse <= 0) { this.items.splice(this.items.indexOf(i), 1); const h = i.holder ? this.players.get(i.holder) : null; if (h) { h.carry = 0; this.ev('give', h.id, 0, ''); this.wpos(h, V); } else this.wpos(i, V); this.blast(V.x, V.y + (i.fl ? waveHeight(V.x, V.z, e.t) : 0), V.z, 8, 95, 0, true); } } }
     if (this.voyage?.done && (this.voyT -= dt) < 0) this.endVoyage();
+  }
+  /** Creatures of the sea and ships do not go through each other. */
+  private apart(dt: number) {
+    for (const m of this.mobs) {
+      if (m.type === 'd' || m.type === 'c' || (m.type === 'v' && m.v !== 6)) continue; const b = shoulder(m, this.ships, dt); m.hull = b?.s.id; if (m.type === 'v') offCoil(this.foes.coil, this.ships, m.st === 'bite' ? 5 : 1);
+      if (!b || m.type === 't' || m.type === 'f') continue; if (b.v > 2.5 && (m.bumpT ?? 0) < this.env.t) { m.bumpT = this.env.t + 1.6; const big = m.type !== 's'; this.ev('bump', b.s.id, +b.x.toFixed(1), +b.y.toFixed(1), +b.z.toFixed(1), +(big ? Math.min(9, b.v) : 1).toFixed(1)); if (big) { toLocal(b.s, b.x, b.y, b.z, V); b.s.roll += (V.x > 0 ? 1 : -1) * Math.min(0.1, b.v * 0.012); } }
+    }
+    for (const i of this.items) if (i.fl && !i.holder) { W.set(i.x, waveHeight(i.x, i.z, this.env.t), i.z); if (offHulls(this.ships, W, 0, 0.45)) { i.x = W.x; i.z = W.z; } }
   }
   private weather(dt: number) {
     const e = this.env, r = this.r; e.wind += (Math.sin(e.t * 0.011) * 0.5 + Math.sin(e.t * 0.037) * 0.5) * 0.012 * dt * 1.5; e.windF = 0.75 + Math.sin(e.t * 0.02) * 0.2; if (this.saga.sky) { e.storm = Math.max(0, e.storm - dt * 0.12); this.stormT = 20; } else if (this.tales.storm) { e.storm = Math.min(1, e.storm + dt * 0.05); this.stormT = 5; } else this.stormT -= dt; if (this.stormT < 0) { if (e.storm > 0) { e.storm = Math.max(0, e.storm - dt * 0.08); if (!e.storm) this.stormT = r.range(200, 380); } else { this.brew(); e.storm = 0.001; this.stormT = r.range(260, 420); } } else if (e.storm > 0) { e.storm = Math.min(1, e.storm + dt * 0.045); e.sx += (fx(e.wind) * 2.2 - e.sx * 0.0016) * dt; e.sz += (fz(e.wind) * 2.2 - e.sz * 0.0016) * dt; }
@@ -240,6 +249,7 @@ export class Sim {
     else if (m.home) { const d = Math.hypot(m.home.x - m.x, m.home.z - m.z), a = Math.sin(m.id * 7 + Math.floor((m.t + m.id) / 5)) * 9; if (d > m.home.r) want = yawTo(m.home.x - m.x, m.home.z - m.z); else want = a; sp = Math.sin(m.t * 0.6 + m.id) > 0.2 ? 1.1 : 0; if (m.st !== 'go') { m.st = 'go'; m.t = 0; } }
     if ((m.stuck ?? 0) > 0) { m.stuck! -= dt; want += (m.side ?? 1) * 1.3; } m.yaw = dampAngle(m.yaw, want, 7, dt); const w = sp < 0 ? want : m.yaw; B.vx = fx(w) * sp; B.vz = fz(w) * sp; if (!m.space && sp > 0) { const g = ground(m.x + B.vx * 0.35, m.z + B.vz * 0.35); if (g < -0.9) { B.vx = B.vz = 0; } } // a fighting crowd spreads out around its foe and never stands inside itself
     for (const q of this.mobs) { if (q === m || q.type !== 'd' || q.space !== m.space || q.hp <= 0) continue; const R = (boss || q.v === 4 ? 1.35 : 1) + 0.05, dx = m.x - q.x, dz = m.z - q.z, d = Math.hypot(dx, dz); if (d >= R || Math.abs(m.y - q.y) > 1.6) continue; const k = ((R - d) / R) * 4, a = m.id * 2.4; B.vx += (d > 0.02 ? dx / d : Math.sin(a)) * k; B.vz += (d > 0.02 ? dz / d : Math.cos(a)) * k; }
+    for (const p of this.alive()) { if (p.space !== m.space) continue; const R = boss ? 0.95 : 0.7, dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d >= R || d < 0.02 || Math.abs(m.y - p.y) > 1.6) continue; const k = ((R - d) / R) * 5; B.vx += (dx / d) * k; B.vz += (dz / d) * k; } // nor inside somebody
     const ox = m.x, oz = m.z; stepBody(B, Math.min(dt, 0.05), ship ? spec(ship) : null, 0.32, boss ? 2 : 1.7); m.x = B.x; m.y = B.y; m.z = B.z; m.vy = B.vy; const moved = Math.hypot(m.x - ox, m.z - oz) / dt; if (Math.abs(sp) > 1.5 && moved < Math.abs(sp) * 0.35 && (m.stuck ?? 0) <= 0) { m.stuck = 0.9; m.side = this.r.chance(0.5) ? 1 : -1; } m.sp = moved; if (!m.space && m.y < -2) m.hp = 0, this.mobs.splice(this.mobs.indexOf(m), 1);
   }
   private swimmers() { return this.alive().filter((p) => !p.space && p.y < waveHeight(p.x, p.z, this.env.t) - 0.9 && ground(p.x, p.z) < -2); }
@@ -254,7 +264,7 @@ export class Sim {
     const s = this.mine; m.life = (m.life ?? 0) + dt; if (!s || s.sink || !isNear(s, m, 260) || ground(m.x, m.z) > -5) { if (m.life > 20) { this.mobs.splice(this.mobs.indexOf(m), 1); this.ev('toast', 0, 'The great shape sinks back into the dark.'); return; } } else m.life = 0; if (!s) return; const d = Math.hypot(s.x - m.x, s.z - m.z); let wx = s.x, wz = s.z, wy = -2, v = 9;
     // a ship that is half gone and does not fight back is no sport
     if (m.st !== 'bye' && hull(s) < 0.5 && this.env.t - this.megaHit > 15) { m.st = 'bye'; m.t = 0; this.megaDone = 1500; this.ev('banner', 'Gallowmaw swims away', 'You are no fun any more. Patch the ship and bail her out.'); } if (m.st === 'bye') { if (m.t > 9) { this.mobs.splice(this.mobs.indexOf(m), 1); return; } this.swim(m, m.x * 2 - s.x, -14, m.z * 2 - s.z, 13, 1.6, dt, 2.5); return; }
-    if (m.st === 'go') { m.a = (m.a ?? 0) + dt * 0.22; wx = s.x + Math.cos(m.a) * 36; wz = s.z + Math.sin(m.a) * 36; wy = -1.1; v = 11 + s.v * 0.5; if (m.t > 17) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'roar', m.x, 0, m.z); this.ev('toast', 0, 'Gallowmaw is charging! Hold on!'); } } else if (m.st === 'rush') { wy = -1.6; v = 15; if (d < 9) { toLocal(s, m.x, 0, m.z, V); this.shipHit(s, V, 1); this.ev('crash', s.id, 9); s.roll += (V.x > 0 ? 1 : -1) * 0.25; m.st = 'stun'; m.t = 0; } else if (m.t > 9) { m.st = 'go'; m.t = 0; } } else { v = 1.2; wy = 1.4; if (m.t > 7) { m.st = 'go'; m.t = 0; } } this.swim(m, wx, wy, wz, v, m.st === 'rush' ? 1.9 : 1.1, dt, 2.5); if (m.st === 'stun') m.y = damp(m.y, waveHeight(m.x, m.z, this.env.t) + 0.4, 2, dt);
+    if (m.st === 'go') { m.a = (m.a ?? 0) + dt * 0.22; wx = s.x + Math.cos(m.a) * 36; wz = s.z + Math.sin(m.a) * 36; wy = -1.1; v = 11 + s.v * 0.5; if (m.t > 17) { m.st = 'rush'; m.t = 0; this.ev('sfx', 'roar', m.x, 0, m.z); this.ev('toast', 0, 'Gallowmaw is charging! Hold on!'); } } else if (m.st === 'rush') { wy = -1.6; v = 15; if (m.hull === s.id) { m.sp = -7; /* it bounces off */ toLocal(s, m.x, 0, m.z, V); this.shipHit(s, V, 1); this.ev('crash', s.id, 9); s.roll += (V.x > 0 ? 1 : -1) * 0.25; m.st = 'stun'; m.t = 0; } else if (m.t > 9) { m.st = 'go'; m.t = 0; } } else { v = 0; wy = 1.4; if (m.t > 7) { m.st = 'go'; m.t = 0; } } this.swim(m, wx, wy, wz, v, m.st === 'rush' ? 1.9 : 1.1, dt, 2.5); if (m.st === 'stun') m.y = damp(m.y, waveHeight(m.x, m.z, this.env.t) + 0.4, 2, dt);
     for (const p of this.swimmers()) if (Math.hypot(p.x - m.x, p.z - m.z) < 4.5 && Math.abs(p.y + 0.9 - m.y) < 4 && (this.bite.get(p.id) ?? 0) < this.env.t) { this.bite.set(p.id, this.env.t + 2.2); this.ev('dmg', p.id, 25, (p.x - m.x) * 3, (p.z - m.z) * 3, 'shark'); }
   }
   /** A kraken is here, and in a good mood. */

@@ -1,3 +1,4 @@
+import { solidTests } from './solid';
 import { mateTests } from './mate';
 import { cloakTests } from './cloaks';
 import { jobTests } from './jobs';
@@ -100,6 +101,6 @@ test('an old save keeps its face, whatever else is changed', () => {
   for (const bad of [[], [1, 2], [NaN, -4, 99, 1, 2, 3, 1e9, -7, null, 'x', undefined, 3.7]]) { const h = headOf(bad as unknown as Look); ok(h.face in FACE_LIST && Number.isInteger(h.hair) && h.hair < STYLES.length && Object.values(h).every((v) => Number.isInteger(v) && v >= 0), 'nonsense still has a face'); } for (let i = 0; i < 50; i++) ok(JSON.stringify(headOf(anybody())).indexOf('null') < 0, 'anybody');
 });
 test('loot all has a name', () => { for (const k in LOOT) ok(LOOT[k].name, k); });
-drawTests({ ok, test, mk, run }); fencingTests({ ok, test, mk, run }); legendTests({ ok, test, mk, run }); huntTests({ ok, test, mk, run }); petTests({ ok, test, mk, run }); foeTests({ ok, test, mk, run }); musicTests({ ok, test }); sagaTests({ ok, test, mk }); jobTests({ ok, test, mk, run }); mateTests({ ok, test, mk, run, onDeck }); cloakTests({ ok, test });
+drawTests({ ok, test, mk, run }); fencingTests({ ok, test, mk, run }); legendTests({ ok, test, mk, run }); huntTests({ ok, test, mk, run }); petTests({ ok, test, mk, run }); foeTests({ ok, test, mk, run }); musicTests({ ok, test }); sagaTests({ ok, test, mk }); jobTests({ ok, test, mk, run }); mateTests({ ok, test, mk, run, onDeck }); solidTests({ ok, test, mk, run, onDeck }); cloakTests({ ok, test });
 void waveHeight; void fx; void fz; void nearestIsland; void yawTo;
 console.log(`\n${pass} checks passed, ${fail} failed`); if (fail) process.exit(1);

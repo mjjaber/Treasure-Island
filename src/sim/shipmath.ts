@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ShipS, Mob } from './types';
 import { spec } from './types';
 import { clamp, lerp, sat, smooth, TAU } from '../core/math';
+import { halfW, railTop } from '../world/shipspec';
 import { heave } from '../world/waves';
 const e = new THREE.Euler(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 export const shipMat = (s: ShipS, out: THREE.Matrix4) => out.compose(p.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.pitch, s.yaw, s.roll, 'YXZ')), one);
@@ -23,7 +24,13 @@ export function tentacle(mob: Mob, ship: ShipS | undefined, t: number, o: THREE.
   // down to the deck, a pause, and up again with something in its grip
   if (mob.st === 'sip' && ship) { toWorld(ship, mob.tx, spec(ship).deckY + 1, mob.tz, A); const k = smooth(0.3, 2.6, s) * (1 - smooth(3.2, 5.2, s)); o[1].lerp(C.copy(A).lerp(o[0], 0.75).setY(w + 7), k); o[2].lerp(C.copy(A).lerp(o[0], 0.3).setY(A.y + 7.5), k); o[3].lerp(A, k); }
   if (mob.st === 'wrap' && ship) { const k = smooth(0, 1.6, s), sp = spec(ship), sd = mob.tx > 0 ? 1 : -1; toWorld(ship, -sd * 1.5, sp.deckY + 3.4, mob.tz, A); o[3].lerp(toWorld(ship, -sd * 3, sp.deckY + 0.5 + sw(2, 0.4), mob.tz, B), k); o[2].lerp(A.setY(A.y + 3), k); o[1].lerp(toWorld(ship, sd * 6.5, sp.deckY + 3.5, mob.tz, C), k); }
-  if (rise < 1) for (const v of o) v.y -= (1 - rise) * 21; return o;
+  if (ship && (mob.st === 'slam' || mob.st === 'sip' || mob.st === 'wrap')) overRail(o, ship);
+  if (rise < 1) { const k = sat((1 - rise) * 1.6); for (const i of [2, 3]) { o[i].x = lerp(o[i].x, bx - fx * i * 0.7, k); o[i].z = lerp(o[i].z, bz - fz * i * 0.7, k); } /* straight up beside the ship, not through her */ for (const v of o) v.y -= (1 - rise) * 21; } return o;
+}
+const Q = new THREE.Vector3();
+/** Bends an arm so that it lies over the rail and on the decks, and does not cut through them. */
+function overRail(o: THREE.Vector3[], ship: ShipS) {
+  const sp = spec(ship); for (let n = 0; n < 4; n++) { let up1 = 0, up2 = 0; shipMat(ship, m); mi.copy(m).invert(); for (let k = 2; k < 17; k++) { const u = k / 18, w = 1 - u; bezier(o, u, Q).applyMatrix4(mi); if (Math.abs(Q.z) > sp.L / 2 || Q.y < -3) continue; const hw = halfW(sp, Q.z), ax = Math.abs(Q.x); if (ax > hw + 0.3) continue; const floor = ax > hw - 0.5 || Math.abs(Q.z) > sp.L / 2 - 0.5 ? railTop(sp, Q.z) : Q.z > sp.zq ? sp.qdY : sp.deckY, r = (0.12 + Math.pow(w, 0.8) * 0.88) * 0.8, need = floor + r - Q.y; if (need <= 0.03) continue; const a = 3 * w * w * u, b = 3 * w * u * u, f = Math.min(need, 5) / (a * a + b * b); up1 = Math.max(up1, f * a); up2 = Math.max(up2, f * b); } if (!up1 && !up2) return; o[1].y += Math.min(up1, 7); o[2].y += Math.min(up2, 7); }
 }
 export const bezier = (P: THREE.Vector3[], t: number, o: THREE.Vector3) => { const i = 1 - t; return o.set(0, 0, 0).addScaledVector(P[0], i * i * i).addScaledVector(P[1], 3 * i * i * t).addScaledVector(P[2], 3 * i * t * t).addScaledVector(P[3], t * t * t); };
 /** Pitch needed to drop a ball at a horizontal distance. */

@@ -3,7 +3,8 @@ import { sound, voices } from '../core/audio';
 import { clamp, damp, hyp, sat, TAU } from '../core/math';
 import { Rng } from '../core/rng';
 import { CAIRN, COILER, follow, JOINTS, LADY, LINK, PINCER, RAG, SHOTS, SNAP, WISP } from '../sim/foes';
-import type { Ev, Mob } from '../sim/types';
+import { offCoil } from '../sim/solid';
+import type { Ev, Mob, ShipS } from '../sim/types';
 import { ground } from '../world/world';
 import { waveHeight } from '../world/waves';
 import type { Particles } from './fx';
@@ -118,6 +119,7 @@ const coilTail = (g: Sculpt) => { g.mat('cloth', 0.8); for (const a of [-1, 0, 1
 type Bits = Record<string, THREE.Mesh | THREE.Group>;
 const X = new THREE.Vector3(), Yv = new THREE.Vector3(), D = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
 export class Foe {
+  /** the ships its coils lie around */ static ships: readonly ShipS[] = [];
   o = new THREE.Group(); private b: Bits = {}; private legs: THREE.Object3D[] = []; private t = Math.random() * 9; private was = ''; private step = 0; private hurtT = 0; private open = 0; private C: number[] = []; private seg?: THREE.InstancedMesh; private show = 1; private px = NaN; private pz = 0; private sp = 0; private puff = 0;
   constructor(readonly v: number, id: number) {
     const o = this.o, b = this.b; o.rotation.order = 'YXZ'; const add = (k: string, m: THREE.Mesh | THREE.Group, to: THREE.Object3D = o) => { b[k] = m; to.add(m); return m; }, grp = (x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.order = 'YXZ'; return g; };
@@ -154,7 +156,7 @@ export class Foe {
     }
   }
   private coil(m: Mob, dt: number, time: number, P: Particles, d: number, fresh: boolean) {
-    const C = this.C, b = this.b, t = this.t, n = JOINTS, st = m.st, k = m.t; follow(C, m.x, m.y, m.z); const gape = st === 'rear' && m.tx === 1 && k > 1.7 ? 0.35 + 0.4 * Math.max(0, Math.sin((k - 2.0) * 6.6)) : st === 'bite' ? (k < 1.3 ? 0.95 : 0.15 + 0.1 * Math.abs(Math.sin(t * 9))) : 0.12 + 0.06 * Math.sin(t * 1.2); this.open = damp(this.open, gape, 12, dt); b.jaw.rotation.x = -this.open; b.head.rotation.x = this.open * 0.35 + (m.tz || 0) + (this.hurtT > 0 ? Math.sin(t * 60) * 0.05 : 0); b.head.rotation.z = Math.sin(t * 0.9) * 0.07; if (fresh && (st === 'rear' || st === 'bite')) sound.play('coilroar', m.x, m.y, m.z, 1.2); const S = this.seg!, off = 1.2; let ux = 0, uy = 1, uz = 0;
+    const C = this.C, b = this.b, t = this.t, n = JOINTS, st = m.st, k = m.t; follow(C, m.x, m.y, m.z); offCoil(C, Foe.ships, st === 'bite' ? 5 : 1); const gape = st === 'rear' && m.tx === 1 && k > 1.7 ? 0.35 + 0.4 * Math.max(0, Math.sin((k - 2.0) * 6.6)) : st === 'bite' ? (k < 1.3 ? 0.95 : 0.15 + 0.1 * Math.abs(Math.sin(t * 9))) : 0.12 + 0.06 * Math.sin(t * 1.2); this.open = damp(this.open, gape, 12, dt); b.jaw.rotation.x = -this.open; b.head.rotation.x = this.open * 0.35 + (m.tz || 0) + (this.hurtT > 0 ? Math.sin(t * 60) * 0.05 : 0); b.head.rotation.z = Math.sin(t * 0.9) * 0.07; if (fresh && (st === 'rear' || st === 'bite')) sound.play('coilroar', m.x, m.y, m.z, 1.2); const S = this.seg!, off = 1.2; let ux = 0, uy = 1, uz = 0;
     for (let i = 1; i < n; i++) { const a = i * 3, p = a - 3, q = Math.min(a + 3, (n - 1) * 3); X.set(C[p] - C[q], C[p + 1] - C[q + 1], C[p + 2] - C[q + 2]).normalize(); const u = i / n, r = 1.18 * (1 - 0.72 * ss(0.35, 1, u)) * (0.9 + 0.1 * Math.sin(t * 2 - i * 0.6)); D.position.set(C[a], C[a + 1], C[a + 2]); Yv.set(ux, uy, uz).addScaledVector(X, -(ux * X.x + uy * X.y + uz * X.z)).normalize(); Yv.lerp(up, Math.abs(X.y) < 0.92 ? 0.25 : 0).addScaledVector(X, -Yv.dot(X)).normalize(); ux = Yv.x; uy = Yv.y; uz = Yv.z; D.up.copy(Yv); D.lookAt(D.position.x + X.x * -1 * -1, D.position.y + X.y, D.position.z + X.z); D.rotateY(Math.PI); D.scale.set(r, r, 1); D.updateMatrix(); S.setMatrixAt(i - 1, D.matrix); if (i === n - 1) { b.tail.position.copy(D.position); b.tail.quaternion.copy(D.quaternion); b.tail.scale.setScalar(0.8); } } S.instanceMatrix.needsUpdate = true; void off;
     // water breaks where it goes in and comes out, and runs off it
     this.puff -= dt; if (this.puff < 0 && d < 200) { this.puff = 0.07; for (let i = 0; i < n - 1; i++) { const a = i * 3, h = waveHeight(C[a], C[a + 2], time); if ((C[a + 1] - h) * (C[a + 4] - h) < 0) P.splash(C[a], h, C[a + 2], st === 'rear' ? 0.9 : 1.5); } const i = Math.floor(Math.random() * 12) * 3; if (C[i + 1] > waveHeight(C[i], C[i + 2], time) + 1) P.add(C[i] + (Math.random() - 0.5) * 2, C[i + 1] - 0.9, C[i + 2] + (Math.random() - 0.5) * 2, 0, -1, 0, 0.12, 1.2, 0.8, 0.95, 1, 0.5, 0, 9); if (st === 'rear' && m.tx === 1) P.add(C[0] - Math.sin(m.yaw) * 2.6 + (Math.random() - 0.5), C[1] - 0.3, C[2] - Math.cos(m.yaw) * 2.6 + (Math.random() - 0.5), 0, 0.2, 0, 0.1, 0.7, 0.5, 0.95, 1, -1); }
