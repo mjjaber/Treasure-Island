@@ -173,7 +173,7 @@ export class Sim {
   /** Creatures of the sea and ships do not go through each other. */
   private apart(dt: number) {
     for (const m of this.mobs) {
-      if (m.type === 'd' || m.type === 'c' || (m.type === 'v' && m.v !== 6)) continue; const b = shoulder(m, this.ships, dt); m.hull = b?.s.id; if (m.type === 'v') offCoil(this.foes.coil, this.ships, m.st === 'bite' ? 5 : 1);
+      if (m.type === 'd' || m.type === 'c' || (m.type === 'v' && m.v !== 6)) continue; const b = shoulder(m, this.ships, dt); m.hull = b?.s.id; if (m.type === 'v') offCoil(this.foes.coil, this.ships, m.st === 'bite' ? 5 : 1, m.st === 'hug' ? 3 : 0);
       if (!b || m.type === 't' || m.type === 'f') continue; if (b.v > 2.5 && (m.bumpT ?? 0) < this.env.t) { m.bumpT = this.env.t + 1.6; const big = m.type !== 's'; this.ev('bump', b.s.id, +b.x.toFixed(1), +b.y.toFixed(1), +b.z.toFixed(1), +(big ? Math.min(9, b.v) : 1).toFixed(1)); if (big) { toLocal(b.s, b.x, b.y, b.z, V); b.s.roll += (V.x > 0 ? 1 : -1) * Math.min(0.1, b.v * 0.012); } }
     }
     for (const i of this.items) if (i.fl && !i.holder) { W.set(i.x, waveHeight(i.x, i.z, this.env.t), i.z); if (offHulls(this.ships, W, 0, 0.45)) { i.x = W.x; i.z = W.z; } }
