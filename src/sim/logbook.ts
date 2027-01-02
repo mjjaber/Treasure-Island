@@ -5,7 +5,7 @@
  * air, news not yet told, creels (every pirate carries their own), and the dice.
  */
 import { Sim } from './sim';
-const SKIP = new Set(['S', 'sim', 'r', 'players', 'balls', 'events', 'creels', 'last', 'quiet']);
+const SKIP = new Set(['S', 'sim', 'r', 'players', 'balls', 'events', 'creels', 'last', 'quiet', 'kits']);
 type Bag = Record<string, unknown>;
 const plain = (v: object) => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 const down = (v: unknown): unknown => {

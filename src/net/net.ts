@@ -5,7 +5,7 @@ import type { DataConnection, MediaConnection, Peer as PeerT } from 'peerjs';
  * 2. If a network blocks that (some mobile carriers do), an encrypted relay over a public MQTT broker.
  * Either way the join code is the key.
  */
-export const PROTO = 7; const APP = 'saltlight3'; const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; export const MAX_CREW = 4;
+export const PROTO = 8; const APP = 'saltlight3'; const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; export const MAX_CREW = 4;
 export const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map((v) => AB[v % AB.length]).join(''); };
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];

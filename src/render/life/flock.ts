@@ -32,6 +32,8 @@ interface Bird {
   st: St; /** time left in this state */ tm: number; /** hard climb after leaving the ground */ up: number; spot: Spot | null; /** circle it follows in the air */ a: number; R: number; h: number; ox: number; oz: number; dir: number;
   /** what it does while it sits */ look: number; nod: number; act: number; go: number; to: number; size: number; dye: [number, number, number]; burst: number; fx: number; fy: number; fz: number; fv: number; /** how far the body is above the feet */ lift: number;
 }
+/** Is there a ship, or one about to be? */
+const aboard = (c: Ctx, x: number, z: number, more: number) => c.ships.some((s) => hyp(s.x - x, s.z - z) < (s.kind === 'brig' ? 13.5 : 9.5) + more);
 /** Gulls: they circle on the wind, come down to sit on piles, planks, sand and water, and leave when somebody comes too close. */
 export class Gulls {
   herd = gulls(24); private B: Bird[] = []; private r = new Rng(77); private spots: Spot[] = []; private isl: Island | null = null; private cx = 0; private cz = 0; private fresh = true; private lx = 0; private lz = 0;
@@ -40,7 +42,7 @@ export class Gulls {
   }
   private find(c: Ctx, near: number, far: number): Spot | null {
     const r = this.r, i = c.isl; if (this.spots.length && r.chance(0.72)) for (let k = 0; k < 8; k++) { const s = this.spots[Math.floor(r.next() * this.spots.length)], d = hyp(s.x - c.cam.x, s.z - c.cam.z); if (!s.taken && d > near && d < far + 20) return s; }
-    for (let k = 0; k < 10; k++) { const a = r.next() * TAU, d = near + r.next() * (far - near), x = c.cam.x + Math.cos(a) * d, z = c.cam.z + Math.sin(a) * d, g = c.ground(x, z); if (g > 0.5 && g < 1.5 && free(i, x, z, 0.4)) return { x, y: g, z, kind: 'ground', taken: false }; if (g < -1.4 && c.storm < 0.3 && k > 4) return { x, y: 0, z, kind: 'water', taken: false }; } return null;
+    for (let k = 0; k < 10; k++) { const a = r.next() * TAU, d = near + r.next() * (far - near), x = c.cam.x + Math.cos(a) * d, z = c.cam.z + Math.sin(a) * d, g = c.ground(x, z); if (g > 0.5 && g < 1.5 && free(i, x, z, 0.4)) return { x, y: g, z, kind: 'ground', taken: false }; if (g < -1.4 && c.storm < 0.3 && k > 4 && !aboard(c, x, z, 14)) return { x, y: 0, z, kind: 'water', taken: false }; } return null;
   }
   private leave(b: Bird, c: Ctx, scared: boolean) {
     if (b.st === St.Sit) { b.up = 1.5; b.vy = 1.2; b.sp = 1.4; if (scared && Math.random() < 0.6) sound.play('gull', b.x, b.y, b.z, 1.2); if (scared) b.to = Math.atan2(c.cam.x - b.x, c.cam.z - b.z) + (this.r.next() - 0.5) * 1.1; else b.to = b.yaw; }
@@ -59,6 +61,7 @@ export class Gulls {
       if (this.fresh || cd > 210) { // far out of sight: start again somewhere on the edge of view
         if (b.spot) b.spot.taken = false; b.spot = null; const a = r.next() * TAU, R = this.fresh ? 20 + r.next() * 60 : 110 + r.next() * 50; b.x = cam.x + Math.cos(a) * R; b.z = cam.z + Math.sin(a) * R; b.y = Math.max(0, c.ground(b.x, b.z)) + b.h; b.st = St.Air; b.sp = 7; b.vy = 0; b.fold = b.leg = b.fv = b.lift = 0; b.up = b.go = b.look = b.nod = 0; b.yaw = r.next() * TAU; b.s = this.fresh ? 1 : 0;
         if (this.fresh && n % 9 < 5) { const s = this.find(c, 7, 50); if (s) { s.taken = true; b.spot = s; b.x = s.x; b.y = s.y; b.z = s.z; b.st = St.Sit; b.sp = 0; b.fold = b.leg = 1; b.lift = s.kind === 'water' ? 0.03 : 0.22 * b.size; b.tm = 8 + r.next() * 60; b.am = 0; } } }
+      if (b.spot?.kind === 'water' && aboard(c, b.x, b.z, 5)) this.leave(b, c, true); // a ship is coming
       b.tm -= dt; let wantYaw = b.yaw, sp = 7.6, vy = 0, am = 0, rate = 15.5, fold = 0, leg = 0, hy = 0, hp = 0, walk = 0, tail = 0, pitch = 0, roll = 0;
       if (b.st === St.Air) {
         b.a += ((b.dir * b.sp) / b.R) * dt; const X = this.cx + b.ox + Math.cos(b.a) * b.R, Z = this.cz + b.oz + Math.sin(b.a) * b.R, g = Math.max(0, c.ground(b.x - Math.sin(b.yaw) * 9, b.z - Math.cos(b.yaw) * 9)), Y = g + b.h + Math.sin(c.t * 0.21 + n) * 3; wantYaw = Math.atan2(b.x - X, b.z - Z); if (hyp(X - b.x, Z - b.z) > 30 && sea) sp = 12;

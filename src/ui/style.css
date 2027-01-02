@@ -82,3 +82,9 @@ input.t{width:100%;min-height:48px;border-radius:13px;border:2px solid var(--lin
 
 .orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.mate.co{align-self:flex-start;color:var(--gold);padding:2px 8px;border-radius:7px;background:rgba(13,33,54,.66)}#chart:has(.go) .leg{display:none}
 @media (orientation:portrait){body:has(.mate) #boss{top:calc(252px + var(--st))}body:has(.mate) #toasts{top:calc(298px + var(--st))}}
+
+#spoils{position:absolute;left:50%;top:20%;transform:translateX(-50%);display:grid;gap:5px;justify-items:start;padding:11px 20px 13px;border-radius:16px;background:rgba(13,33,54,.82);color:var(--paper);pointer-events:none;animation:spoil .3s ease-out both;max-width:min(430px,70vw)}#spoils b{font:700 30px/1.05 var(--disp);color:var(--gold)}#spoils>span{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16.5px;animation:spoil .3s ease-out both}#spoils svg{width:20px;height:20px;flex:none;color:var(--gold)}@keyframes spoil{from{opacity:0}}
+.pick #spoils{visibility:hidden}@media(orientation:portrait){#spoils{top:38%;max-width:84vw}}@media(max-height:430px){#spoils{top:17%}#spoils b{font-size:25px}#spoils>span{font-size:15px}}
+.it.hand{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin-bottom:9px}.it.hand p{margin:0}.it.hand .foot{margin:0;flex-direction:column;align-items:stretch}.it.hand.un b{opacity:.75}.pips{letter-spacing:3px;color:#d98a2c}
+.rank{display:flex;align-items:center;gap:12px;margin-bottom:6px;font:700 30px/1 var(--disp)}.rank svg{width:32px;height:32px;color:#d98a2c;flex:none}
+#hud:has(#spoils) #banner{opacity:0}.rank .ic{width:32px;height:32px}.rowx .ic{vertical-align:-.28em;margin-right:4px}

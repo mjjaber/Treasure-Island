@@ -5,11 +5,13 @@ import { type Island, islands, nearestIsland } from '../world/world';
 import { stormAt, waveHeight } from '../world/waves';
 import { halfW, type ShipSpec } from '../world/shipspec';
 import { num, place, text } from './door';
+import { type Leg, wayOn } from './deck';
 import { clear, course, open } from './nav';
 import { BALL_V, lob, toLocal, toWorld } from './shipmath';
 import type { Sim } from './sim';
 import { type Act, hull, type PlayerS, type ShipS, spec } from './types';
 import { LOOT } from '../render/items';
+import { CARP } from '../world/purse';
 
 /** What he has been told to do. 'auto': whatever is needed most, which is also what he does while a player steers. */
 export type Job = 'helm' | 'auto' | 'guns' | 'patch' | 'watch';
@@ -20,7 +22,6 @@ type Way = '' | 'go' | 'clear' | 'run' | 'hold';
 export interface MateS { on: boolean; space: number; x: number; y: number; z: number; yaw: number; anim: string; sp: number; tool: string; job: Job; /** what he is doing right now */ now: string; way: Way; goal: string; /** who asked for it */ by: number; /** goes home after the next landfall */ out: boolean; }
 export const noMate = (): MateS => ({ on: false, space: 0, x: 0, y: -99, z: 0, yaw: 0, anim: 'lean', sp: 0, tool: '', job: 'helm', now: '', way: '', goal: '', by: 0, out: false });
 interface Foe { x: number; z: number; y: number; d: number; k: string; v: number; yaw: number; /** worth turning the guns on */ big: boolean; }
-interface Leg { x: number; y: number; z: number; /** on the ship, in her own measure */ aboard: boolean; k: 'walk' | 'hop' | 'swim'; }
 const V = new THREE.Vector3(), W = new THREE.Vector3(), near = (a: number, b: number, r: number) => Math.abs(a - b) < r;
 const DOCKED = 7;
 
@@ -107,11 +108,7 @@ export class Mate {
   private leave(s: ShipS) { const d = this.d; this.isl = nearestIsland(s.x, s.z, (i) => i.type === 'haven').id; const e = this.edge(s), q = postOf(islands[this.isl]); this.route(s, e.g.x, e.g.y, e.g.z); if (e.gap > DOCKED) { toWorld(s, e.g.x * 1.9, 0, e.g.z, W); this.legs.push({ x: W.x, y: 0, z: W.z, aboard: false, k: 'hop' }, { x: e.x, y: 0, z: e.z, aboard: false, k: 'swim' }); } this.legs.push({ x: e.x, y: e.y, z: e.z, aboard: false, k: 'hop' }, { x: q.x, y: q.y, z: q.z, aboard: false, k: 'walk' }); this.hop = 0; d.now = ''; }
   /** Walks to a place on the ship: down the steps of the quarterdeck, along the free side, down the hatch. */
   private route(s: ShipS, x: number, y: number, z: number) {
-    const sp = spec(s), d = this.d, L: Leg[] = [], lv = (v: number) => (v > (sp.qdY + sp.deckY) / 2 ? 2 : v > (sp.deckY + sp.holdY) / 2 ? 1 : 0); let at = lv(d.y); const to = lv(y), a = (Math.abs(x) > 0.3 ? x : d.x) < 0 ? -1 : 1, qs = Math.ceil((sp.qdY - sp.deckY) / 0.34), add = (px: number, py: number, pz: number) => L.push({ x: px, y: py, z: pz, aboard: true, k: 'walk' });
-    const top = () => add(a * 1.9, sp.qdY, sp.zq + 0.5), foot = () => add(a * 1.9, sp.deckY, sp.zq - 0.34 * (qs - 1) - 0.3), hatch = () => add(0, sp.deckY, sp.hatch.z1 + 0.25), hold = () => add(0, sp.holdY, sp.hatch.z0 - 0.35);
-    if (at === 2 && to < 2) { top(); foot(); at = 1; } else if (at === 0 && to > 0) { add(a * 1.25, sp.holdY, sp.hatch.z0 - 0.35); hold(); hatch(); at = 1; }
-    if (at === 1 && to === 2) { add(a * 1.3, sp.deckY, sp.zq - 1.6); foot(); top(); } else if (at === 1 && to === 0) { add(a * 1.3, sp.deckY, sp.hatch.z1 + 0.25); hatch(); hold(); }
-    if (to < 2) { const px = L.length ? L[L.length - 1].z : d.z, py = to ? sp.deckY : sp.holdY; if (Math.abs(px - z) > 1.2) { add(a * 1.3, py, px); add(a * 1.3, py, z); } } add(x, y, z); this.legs = L;
+    this.legs = wayOn(spec(s), this.d, x, y, z);
   }
   private walk(dt: number, s: ShipS | undefined) {
     const d = this.d, g = this.legs[0], S = this.S; d.tool = ''; if (g.aboard && (!s || (d.space && d.space !== s.id))) { this.legs = []; return; }
@@ -128,7 +125,7 @@ export class Mate {
   private at(s: ShipS, x: number, y: number, z: number, r = 0.25) { const d = this.d; if (hyp(d.x - x, d.z - z) < r && Math.abs(d.y - y) < 0.4) return true; const e = this.legs[this.legs.length - 1]; if (!e || hyp(e.x - x, e.z - z) > 0.3 || Math.abs(e.y - y) > 0.3) this.route(s, x, y, z); return false; }
 
   // ───────────── who is out there ─────────────
-  private foe(s: ShipS, R: number, big = false): Foe | null {
+  foe(s: ShipS, R: number, big = false): Foe | null {
     const L: Foe[] = [], put = (x: number, y: number, z: number, k: string, b: boolean, v = 0, yaw = 0) => { const d = hyp(x - s.x, z - s.z); if (d < R) L.push({ x, y, z, d, k, v, yaw, big: b }); }; for (const q of this.S.ships) if (q.team && !q.sink) put(q.x, 0.6, q.z, 'ship', true, q.v, q.yaw);
     for (const m of this.S.mobs) { if (m.hp <= 0) continue; if (m.type === 'm' && m.st !== 'bye') put(m.x, 0.5, m.z, 'maw', true); else if (m.type === 'w' && !['friend', 'bye', 'dead', 'yield'].includes(m.st)) put(m.x, 1, m.z, 'whale', true); else if ((m.type === 'k' || (m.type === 't' && m.st !== 'sink')) && !this.S.tales.soup.friend) put(m.x, 2.5, m.z, 'arms', true); } const Q = big ? L.filter((f) => f.big) : L; return Q.length ? Q.reduce((a, b) => (b.d < a.d ? b : a)) : null;
   }
@@ -156,7 +153,7 @@ export class Mate {
   private helm(s: ShipS, dt: number, foe: Foe | null) {
     const S = this.S, d = this.d, sp = spec(s); d.now = 'helm';
     // a few planks, when nobody is shooting
-    if (!this.mending && this.calm > 8 && s.planks > 0 && (s.holes || s.water > 0.2) && !this.below(s) && this.berth < 0 && d.way !== 'run') { this.mending = true; this.say('mend', '', 30); } if (this.mending) { if (foe || (!s.holes && s.water < 0.04) || (s.holes && !s.planks && s.water < 0.1)) { this.mending = false; this.legs = []; if (!foe) this.say('mended', '', 20); } else { s.wheel = damp(s.wheel, 0, 2, dt); s.sailT = 0; this.mend(s, dt); d.now = 'patch'; return; } }
+    if (!this.mending && !(S.hands.level(CARP) && s.planks) && this.calm > 8 && s.planks > 0 && (s.holes || s.water > 0.2) && !this.below(s) && this.berth < 0 && d.way !== 'run') { this.mending = true; this.say('mend', '', 30); } if (this.mending) { if (foe || (!s.holes && s.water < 0.04) || (s.holes && !s.planks && s.water < 0.1)) { this.mending = false; this.legs = []; if (!foe) this.say('mended', '', 20); } else { s.wheel = damp(s.wheel, 0, 2, dt); s.sailT = 0; this.mend(s, dt); d.now = 'patch'; return; } }
     if (!this.at(s, 0, sp.qdY, sp.wheel.z + 0.85, 0.12)) { if (d.way && hyp(d.x, d.z - sp.wheel.z) > 3) s.wheel = damp(s.wheel, 0, 2, dt); if (!d.way || Math.abs(d.y - sp.qdY) > 0.4) return; } else { d.yaw = damp(d.yaw, 0, 8, dt); d.anim = 'helm'; d.sp = 0; d.tool = ''; }
     if (s.held > 0) return; const sails = [...S.players.values()].some((p) => p.space === s.id && p.st === 'sails'), sail = (v: number) => { if (!sails) s.sailT = clamp(v, 0, 1); }; if (this.berth >= 0) { this.warp(s, dt); return; }
     if (!d.way && this.held && !this.back) { d.way = this.held.way; d.goal = this.held.goal; this.held = null; this.path = []; this.say('mine', '', 5); }
@@ -198,7 +195,7 @@ export class Mate {
   // ───────────── away from the wheel ─────────────
   private below(s: ShipS) { return [...this.S.players.values()].some((p) => p.space === s.id && p.y < spec(s).deckY - 0.8); }
   private task(s: ShipS, j: Job, dt: number) {
-    const f = this.foe(s, 150, true); if (j === 'auto') { const wet = (s.holes && s.planks) || s.water > 0.12; j = this.d.now === 'patch' && wet && hull(s) < 0.85 ? 'patch' : f && s.balls > 0 && hull(s) > 0.45 ? 'guns' : wet ? 'patch' : 'watch'; }
+    const f = this.foe(s, 150, true); if (j === 'auto') { const wet = (s.holes && s.planks) || s.water > 0.12; j = this.d.now === 'patch' && wet && hull(s) < 0.85 ? 'patch' : f && s.balls > 0 && hull(s) > 0.45 && spec(s).cannons.some((_, i) => !this.S.hands.mans(i)) ? 'guns' : wet ? 'patch' : 'watch'; }
     if (this.d.now !== j) { this.d.now = j; this.workT = 0; this.gun = -1; } if (j === 'guns') this.shoot(s, f, dt); else if (j === 'patch' && (s.holes || s.water > 0.04)) this.mend(s, dt); else this.watch(s);
   }
   private watch(s: ShipS) { const sp = spec(s), d = this.d, z = -sp.L / 2 + (s.kind === 'brig' ? 3.4 : 2.9); if (!this.at(s, 0.42, sp.deckY, z)) return; const T = this.S.env.t; d.anim = Math.sin(T * 0.3) > -0.1 ? 'aim' : 'idle'; d.tool = d.anim === 'aim' ? 'spyglass' : ''; d.yaw += wrapPi(Math.sin(T * 0.17) * 0.9 - d.yaw) * 0.04; }
@@ -211,7 +208,7 @@ export class Mate {
   /** A fair shot with one eye: slower than a player who is good at it, and now and then he hits. */
   private shoot(s: ShipS, f: Foe | null, dt: number) {
     const S = this.S, sp = spec(s), d = this.d; this.gunT -= dt; if (!f) { const c = sp.stations.find((q) => q.type === 'cannon' && q.i === 0)!; if (this.at(s, c.x, c.y, c.z)) { d.anim = 'idle'; } return; } if (s.balls < 1) { this.say('balls', '', 30); d.anim = 'idle'; return; }
-    const tof = f.d / BALL_V, x = f.x + fx(f.yaw) * f.v * tof, z = f.z + fz(f.yaw) * f.v * tof, rel = (i: number) => { const c = sp.cannons[i]; toWorld(s, c.x, c.y, c.z, V); return wrapPi(yawTo(x - V.x, z - V.z) - s.yaw - (c.side > 0 ? -Math.PI / 2 : Math.PI / 2)); }, free = (i: number) => ![...S.players.values()].some((p) => p.space === s.id && p.st === 'c' + i);
+    const tof = f.d / BALL_V, x = f.x + fx(f.yaw) * f.v * tof, z = f.z + fz(f.yaw) * f.v * tof, rel = (i: number) => { const c = sp.cannons[i]; toWorld(s, c.x, c.y, c.z, V); return wrapPi(yawTo(x - V.x, z - V.z) - s.yaw - (c.side > 0 ? -Math.PI / 2 : Math.PI / 2)); }, free = (i: number) => !S.hands.mans(i) && ![...S.players.values()].some((p) => p.space === s.id && p.st === 'c' + i);
     let b = -1, bd = 0.6; for (let i = 0; i < sp.cannons.length; i++) { if (!free(i)) continue; const r = Math.abs(rel(i)) + (i === this.gun ? -0.15 : 0); if (r < bd) { bd = r; b = i; } } if (b < 0) { if (this.gun < 0) { let w = 9; for (let i = 0; i < sp.cannons.length; i++) if (free(i) && Math.abs(rel(i)) < w) { w = Math.abs(rel(i)); this.gun = i; } } this.say('turn', '', 22); } else this.gun = b; if (this.gun < 0) return;
     const c = sp.stations.find((q) => q.type === 'cannon' && q.i === this.gun)!; if (!this.at(s, c.x, c.y, c.z)) { this.gunT = Math.max(this.gunT, 0.8); return; } const r = rel(this.gun), base = sp.cannons[this.gun].side > 0 ? -Math.PI / 2 : Math.PI / 2; d.anim = 'cannon'; d.tool = ''; d.yaw = base + clamp(r, -0.5, 0.5);
     if (b < 0 || this.gunT > 0 || f.d > 135 || Math.abs(r) > 0.58 || s.cd[this.gun] > 0) return; this.gunT = S.r.range(3.2, 5); toWorld(s, c.x, sp.cannons[this.gun].y, c.z, V); S.fire(s, this.gun, r, lob(f.d, f.y - V.y) - s.roll * (sp.cannons[this.gun].side > 0 ? 1 : -1), 0.05 + f.d * 0.0011); const q = S.balls[S.balls.length - 1]; if (q?.ship === s.id) q.his = true;

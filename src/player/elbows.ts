@@ -13,6 +13,7 @@ export class Elbows {
     const g = this.g, L = this.L; L.length = 0;
     for (const m of g.mobs) if (m.space === space) { const r = girthOf(m); if (r && hyp(m.x - b.x, m.z - b.z) < r + 3) L.push({ x: m.x, y: m.y - (m.type === 'v' && m.v === 6 ? 1.5 : 0), z: m.z, r, h: r > 1 ? 3.2 : 1.7 }); }
     const d = g.mate; if (d.space === space && d.y > -50 && g.view.jonah?.root.visible && hyp(d.x - b.x, d.z - b.z) < 3) L.push({ x: d.x, y: d.y, z: d.z, r: 0.32, h: 1.7, soft: 'jonah' });
+    for (const h of g.hired) if (g.ships.some((q) => q.id === space && !q.team) && hyp(h.x - b.x, h.z - b.z) < 3) L.push({ x: h.x, y: h.y, z: h.z, r: 0.3, h: 1.7, soft: 'h' + h.n });
     for (const p of g.players.values()) if (p.id !== g.me && !p.dead && p.space === space && p.st !== 'fin' && hyp(p.x - b.x, p.z - b.z) < 3) L.push({ x: p.x, y: p.y, z: p.z, r: 0.3, h: 1.7, soft: 'p' + p.id });
     if (!space) { this.t -= dt; if (this.t < 0) { this.t = 0.1; this.folk.length = 0; g.view.folk.posts(b.x, b.z, 4, this.folk); } L.push(...this.folk); }
     for (const [k, v] of this.press) if (v < 0) this.press.set(k, Math.min(0, v + dt));
