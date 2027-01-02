@@ -197,7 +197,7 @@ export class Sim {
     s.yaw = wrapPi(s.yaw + s.yr * dt); s.x += f0 * s.v * dt; s.z += f1 * s.v * dt; const R = Math.hypot(s.x, s.z); if (R > WORLD_R) { s.x *= WORLD_R / R; s.z *= WORLD_R / R; if (s.team === 0) { s.yaw = dampAngle(s.yaw, yawTo(-s.x, -s.z), 0.4, dt); if (this.r.chance(dt * 0.2)) this.ev('toast', 0, 'The lanterns end here. Turn back.'); } }
     this.grounding(s, dt);
     // water in the hold
-    let n = 0; for (let h = s.holes; h; h &= h - 1) n++; const away = s.team === 0 && !this.alive().some((p) => p.space === s.id) ? 0.4 : 1; if (!s.sink) s.water = Math.min(1.02, s.water + away * ((n * (s.team === 0 ? 0.003 : 0.0054)) / sp.hp + (stormy > 0.4 ? 0.0012 * stormy : 0)) * dt); if (!n && stormy < 0.3 && s.water > 0 && s.team === 1) s.water = Math.max(0, s.water - dt * 0.02);
+    let n = 0; for (let h = s.holes; h; h &= h - 1) n++; const away = s.team === 0 && !this.alive().some((p) => p.space === s.id) ? 0.4 : 1; if (!s.sink) s.water = Math.min(1.02, s.water + away * ((n * (s.team === 0 ? 0.002 : 0.0054)) / sp.hp + (stormy > 0.4 ? 0.0012 * stormy : 0)) * dt); if (!n && stormy < 0.3 && s.water > 0 && s.team === 1) s.water = Math.max(0, s.water - dt * 0.02);
     if (s.water >= 1 && !s.sink) { s.sink = 0.001; this.ev('sinking', s.id, s.team, s.name); if (s.team === 1) this.spoils(s); } if (s.sink) { s.sink += dt / 8; if (s.sink >= 1) { const mine = s.team === 0, hid = nearestIsland(s.x, s.z, (i) => i.type === 'haven').id; this.removeShip(s); if (mine) { this.lost = 4; this.havenId = hid; } } }
   }
   private grounding(s: ShipS, dt: number) {
