@@ -77,11 +77,18 @@ const chat: Move = (p, m, k) => { const q = drift(m.T * 0.3, m.seed * 1.7), e = 
 /** The harbourmaster counts what comes ashore: a line in the book, a look over the ships. */
 const tally: Move = (p, m, k) => { chat(p, m, k); const t = fr(m.T / 7 + m.seed), w = pulse(t, 0.05, 0.15, 0.55, 0.65) * (1 - (m.say ?? 0)); mixArm(p, 1, w, () => hand(p, 1, 0.05 + 0.03 * Math.sin(m.T * 1.7), 0.035 + 0.006 * Math.sin(m.T * 15), -0.285, { dx: -0.3, dy: 0.85, dz: 0.35, ux: 0.7, uy: 0.1, uz: 0.8, g: 0.85 })); p.b.nx -= 0.3 * w; p.b.lid = Math.max(p.b.lid, 0.3 * w); p.b.ny += (1 - w) * 0.4 * drift(m.T * 0.35, m.seed); };
 
+/** Against a post, one boot crossed over the other, arms folded, one eye on the sea. Breaks the fold to talk. */
+const lean: Move = (p, m, k) => {
+  const b = p.b, br = Math.sin(m.T * 1.15 + m.seed), q = drift(m.T * 0.2, m.seed), e = m.say ?? 0; b.hx = 0.1; b.bx = 0.05 + br * 0.01; b.z = 0.07; b.y = -0.03; b.x = 0.02; b.hz = 0.05; b.bz = -0.03; b.by = 0.06 * q; b.br = br; plant(p, -1, -0.07, -0.13, 0.15); plant(p, 1, -0.13, -0.27, -0.1, 0.5); k.torso(p);
+  hand(p, -1, 0.115, -0.02 + br * 0.004, -0.205, { dx: 0.1, dy: 1, dz: 0.1, ux: -1, uy: -0.12, uz: 0.25, g: 0.45, qx: -0.8, qy: -0.75, qz: 0.1 }); hand(p, 1, -0.125, 0.015 + br * 0.004, -0.245, { dx: -0.1, dy: 1, dz: 0.1, ux: 1, uy: -0.16, uz: 0.25, g: 0.4, qx: 0.8, qy: -0.75, qz: 0.1 });
+  mind(p, m, 0.02, 0.35 * q); if (e > 0.01) mixArm(p, 1, e, () => hand(p, 1, 0.25, -0.08 + 0.03 * Math.sin(m.T * 5), -0.27, { dx: 0.9, dy: 0.35, dz: -0.2, ux: -0.25, uy: -0.35, uz: 1, g: -0.35 })); b.sm += 0.15;
+};
+
 const talkative = (f: Move, busy: Side | 0 = 0): Move => (p, m, k) => { f(p, m, k); gesture(p, m, busy); };
 /** Name, move, seconds to get into it. Put into the table of actions in character.ts. */
 export const HABITS: Record<string, { f: Move; in: number }> = {
   rest: { f: talkative(sitting(0.16, () => {})), in: 0.5 }, sip: { f: talkative(sitting(0.12, (p, m) => drink(p, m, -0.16)), 1), in: 0.5 }, puff: { f: talkative(sitting(0.12, puffing)), in: 0.5 }, smoke: { f: (p, m, k) => { chat(p, m, k); puffing(p, m, k); }, in: 0.4 }, knit: { f: talkative(sitting(0.16, needles)), in: 0.5 }, mend: { f: talkative(sitting(0.26, netmaking)), in: 0.5 }, angle: { f: talkative(sitting(0.14, angling), 1), in: 0.5 },
   tune: { f: sitting(0.06, borrow(play)), in: 0.5 }, hail: { f: sitting(0.02, borrow(wave)), in: 0.35 }, snooze: { f: snooze, in: 0.5 },
   write: { f: counter(writing, 0.42, 0.34), in: 0.4 }, plane: { f: counter(planing, 0.34, 0.3), in: 0.4 }, rub: { f: counter(rubbing, 0.06, 0.3), in: 0.4 }, garment: { f: counter(garment, 0.04, 0.05), in: 0.4 }, shell: { f: counter(shell, 0.05, 0.12), in: 0.4 },
-  sweep: { f: sweep, in: 0.4 }, paint: { f: paint, in: 0.4 }, chat: { f: chat, in: 0.4 }, tally: { f: tally, in: 0.4 },
+  sweep: { f: sweep, in: 0.4 }, paint: { f: paint, in: 0.4 }, chat: { f: chat, in: 0.4 }, tally: { f: tally, in: 0.4 }, lean: { f: lean, in: 0.45 },
 };

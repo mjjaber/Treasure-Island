@@ -44,6 +44,7 @@ Gamepads work too. On a phone, use *Add to Home Screen* to play full screen and 
 - Coral gardens full of fish, with whales, rays, turtles and glowing jellyfish
 - Dolphins that let you hold their fin and will take you to treasure if you ask
 - The Reefborn, four people of the sea with their own homes, who talk, trade, sing, and want things
+- Jonah Marrow, a co-captain with one eye and too many stories: ask him on the pier, and he steers her to the contract, to your marker or home while you fight. Take the wheel and he steps aside at once, to man a gun, patch the leaks or keep a lookout. Nobody has to hire him
 - Treasure on the sea floor: giant clams with pearls, buried chests, and three guarded hoards
 - Fishing with a rod, rare fish, cook's orders, and a stove on board
 - An atlas that fills up as you find each island's places and secrets

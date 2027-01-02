@@ -71,7 +71,7 @@ export class Character {
   via(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.lyaw = yaw; }
 
   /** Baked people: what they are made of, and the uniforms of their skin. Null for the older models. */
-  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; private lod = -1; private sayT = 0; /** the face, gliding after what it should show */ private mien = { smile: 0, worry: 0, strain: 0, puff: 0, crook: 0, brows: 0, squint: 0, wow: 0 }; private wowT = 0; private gazeT = 1; private gaze = [0, 0]; private readonly arrive = () => { const n = this.rec!.sets.filter((s) => !ready(s)); if (n.length) for (const s of n) want(s, this.arrive); /* all at once: each is a second of waiting */ else this.dress(); }; /** the lantern in a drifter */ ember: Ember | undefined; private glow0 = new THREE.Color();
+  private rec: Recipe | null = null; private face3 = newSkin(); private baked = false; /** wears the real clothes, not the stand-in's */ get dressed() { return this.baked; } private lod = -1; private sayT = 0; /** the face, gliding after what it should show */ private mien = { smile: 0, worry: 0, strain: 0, puff: 0, crook: 0, brows: 0, squint: 0, wow: 0 }; private wowT = 0; private gazeT = 1; private gaze = [0, 0]; private readonly arrive = () => { const n = this.rec!.sets.filter((s) => !ready(s)); if (n.length) for (const s of n) want(s, this.arrive); /* all at once: each is a second of waiting */ else this.dress(); }; /** the lantern in a drifter */ ember: Ember | undefined; private glow0 = new THREE.Color();
 
   /** `who`: somebody from people/folk.ts; `shift` turns the colours of their clothes. */
   constructor(look: Look | number, scale = 1, role: Role = '', who = '', shift?: number) {

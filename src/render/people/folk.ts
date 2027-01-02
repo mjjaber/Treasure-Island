@@ -2,7 +2,7 @@ import { PLAIN, Recipe, Shape } from './assemble';
 import { FACE_LIST } from './looks';
 import { setsFor } from './outfits';
 import { Dye, Feel, SLOT } from './skin';
-import { beardParts, dye, faded, HEAD_UP, hairParts, lin, shadowOf, skinDyes } from './wardrobe';
+import { SCAR_INK, beardParts, dye, faded, HEAD_UP, hairParts, lin, shadowOf, skinDyes } from './wardrobe';
 import { clamp } from '../../core/math';
 import * as THREE from 'three';
 
@@ -16,7 +16,7 @@ export interface Person {
   /** tone 0..5 in SKINS, colours of hair and eyes */ skin: number; locks: number; iris: number;
   /** clothes, and the colour of each dye of theirs */ wear: string; dyes: Record<string, number>;
   /** build: fat, tall, strong ... */ build?: Partial<Shape> & { tall?: number; strong?: number };
-  /** the face at rest */ mood: number; /** height, 1 = like the sailors */ size?: number;
+  /** the face at rest */ mood: number; /** height, 1 = like the sailors */ size?: number; /** an old cut: see SCARS in looks.ts */ scar?: number;
   /** work, what is held for it, and what the hands hold while they talk to you */ job: string; tool?: string; meet?: string;
 }
 const WHITE = 0xe9e4da, GREY = 0x9a948c, STEEL = 0x6f6a68, BLACK = 0x2c2220, BROWN = 0x5d3a26, RED = 0x9c4426, SAND = 0xc9a46a;
@@ -55,6 +55,9 @@ const P: Record<string, Person> = {
   'Harbourmaster Pike': { head: 'head.g', hair: 'hair.tail', beard: 'beard.goatee', top: 'folk.bicorne', skin: 1, locks: STEEL, iris: PALE, wear: `shirt waistcoat coat sleeve.coat trousers ${FEET} ${CHIEF}`, dyes: { shirt: 0xeee6d2, main: 0x2e5a50, vest: 0x8a3a30, lining: 0xc99a4a, trim: 0xd9a84a, pants: 0x3a3a42, extra1: 0xeee6d2, extra2: 0xd9a84a, sash: 0x2f6f9a, leather2: 0x1e2a28 }, build: { fat: -0.8, tall: 1 }, mood: -0.05, size: 1.04, job: 'tally', tool: 'ledger', meet: 'ledger' },
   'Harbourmaster Loomis': { head: 'head.e', beard: 'beard.short', top: 'folk.bicorne', skin: 4, locks: GREY, iris: DARK, wear: `shirt waistcoat coat sleeve.coat trousers ${FEET} ${CHIEF} folk.specs`, dyes: { shirt: 0xeee6d2, main: 0x7a2c30, vest: 0xd0b070, lining: 0x2a3a52, trim: 0xe0b458, pants: 0x33384a, extra1: 0xeee6d2, extra2: 0xe0b458, sash: 0x2f7a72, leather2: 0x2a1c1e }, build: { strong: 0.5 }, mood: 0.15, size: 1.03, job: 'tally', tool: 'ledger', meet: 'ledger' },
   'Harbourmaster Dray': { head: 'head.h', hair: 'hair.plait', top: 'folk.bicorne', skin: 2, locks: BLACK, iris: GREEN, wear: `shirt waistcoat coat sleeve.coat trousers ${FEET} ${CHIEF}`, dyes: { shirt: 0xeee6d2, main: 0x3a3f5c, vest: 0x9a6a34, lining: 0xc2883c, trim: 0xe0b458, pants: 0x5a4a3a, extra1: 0xeee6d2, extra2: 0xe0b458, sash: 0xa83a54, leather2: 0x20222c }, build: { fat: 0.2, strong: 0.6 }, mood: 0.1, job: 'tally', tool: 'ledger', meet: 'ledger' },
+
+  // ── the co-captain: a coat that has seen better ships, silver in the beard, and one eye to spare ──
+  'Jonah Marrow': { head: 'head.e', hair: 'hair.dreads', beard: 'beard.braided', top: 'hat.captain', skin: 3, locks: 0x4a4644, iris: SEA, wear: `shirt laces waistcoat coat sleeve.coat sash belt gear.belt trousers boot trinkets kerchief patch.l cord.l`, dyes: { shirt: 0xe4d9c2, main: 0x23313f, vest: 0x8a2f2a, lining: 0x7d2a26, trim: 0xc9973f, pants: 0x38332f, sash: 0x2f7f7a, extra1: 0xe4d9c2, extra2: 0xb04a2e, hat: 0x2a2a30, hat2: 0xc9973f, leather: 0x6a3c22, leather2: 0x2a1c16 }, build: { fat: -0.25, strong: 0.7, tall: 0.5 }, mood: 0.22, size: 1.03, scar: 2, job: 'lean' },
 
   // ── neighbours ──
   'Barnacle Bill Hobbs': { head: 'head.g', beard: 'beard.long', top: 'folk.cap', skin: 5, locks: WHITE, iris: BLUE, wear: `jersey sleeve.jersey ${ROLLED} belt ${FEET} folk.pipe`, dyes: { shirt: 0x3c5878, extra1: 0xe9e2cc, pants: 0x6a5a48, extra2: 0xb04a34, leather: 0x6a3c22, trim: 0xd9b36a }, build: { fat: 0.4 }, mood: 0.45, size: 0.98, job: 'puff' },
@@ -98,5 +101,5 @@ export function folkRecipe(name: string, shift = 0): Recipe | null {
   D.main ??= D.trim ?? D.shirt; D.lining ??= D.main; D.vest ??= D.main; D.vest2 ??= D.lining; D.extra1 ??= D.shirt; D.extra2 ??= D.trim ?? D.main; D.sash ??= D.extra2; D.trim ??= D.thread;
   for (const k of Object.keys(D)) if (!(k in SLOT)) delete D[k]; // the palette grows with the wardrobe
   const wear = p.wear.split(' '), head = [p.head, 'eye.b', 'teeth.b', 'bust', ...(p.hair ? hairParts(p.hair) : []), ...(p.beard ? beardParts(p.beard) : []), p.top].filter((n): n is string => !!n);
-  return { sets: ['heads', 'folk', ...setsFor(wear)], parts: [...head, 'hand', ...wear], cover: p.top && COVER[p.top] ? [COVER[p.top]] : undefined, cut: under(p), dyes: D as Recipe['dyes'], shape: { ...PLAIN, head: HEAD_UP, skew: F.skew, ...p.build }, mood: p.mood, lid: F.lid, shadow: shadowOf(p.beard) };
+  return { sets: ['heads', 'folk', ...setsFor(wear)], parts: [...head, 'hand', ...wear], cover: p.top && COVER[p.top] ? [COVER[p.top]] : undefined, cut: under(p), dyes: D as Recipe['dyes'], shape: { ...PLAIN, head: HEAD_UP, skew: F.skew, ...p.build }, mood: p.mood, lid: F.lid, shadow: shadowOf(p.beard), ink: p.scar ? [SCAR_INK[p.scar - 1]] : undefined };
 }

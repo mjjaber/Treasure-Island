@@ -1,0 +1,61 @@
+/**
+ * Jonah Marrow, the co-captain. Nobody else will sail with a Jonah, so he waits on the pier by your ship, and he comes for
+ * nothing but a place at the wheel.
+ */
+export const JONAH = 'Jonah Marrow';
+/** What he says, by occasion. {x} is filled in. */
+export const LINES: Record<string, string[]> = {
+  hail: ['Need someone at the wheel, Captain?', 'That your ship? She wants a pair of hands. I have two, and one eye.', 'Going out? I steer. You do the shouting.'],
+  again: ['Captain. I kept your side of the pier warm.', 'Back again? Good. This post is poor company.'],
+  hired: ['Aye, Captain. You will not regret it. Much.', 'Right behind you. Mind the gap.'],
+  aboard: ['She feels solid. Say where, and we sail.', 'At the wheel. Where to, Captain?'],
+  off: ['Anchor up. {x}, then.', 'Course is set: {x}.', '{x} it is. Hold on to your hat.'],
+  there: ['Here we are, Captain. {x}.', '{x}. Mind the step.', 'Anchor is down. {x}, as ordered.'],
+  berth: ['Home. I will back her in, hold on.', 'Nice and slow. I have only hit this pier twice.'],
+  here: ['We are there already, Captain.', 'If we were any closer we would be ashore.'],
+  nowhere: ['No water deep enough that way, Captain.'],
+  yours: ['She is yours, Captain.', 'Your wheel. I will make myself useful.', 'All yours. She pulls a little to port.'],
+  mine: ['I have her.', 'Got the wheel, Captain.', 'Leave her to me.'],
+  guns: ['To the guns!', 'Loading! Keep her steady.'],
+  patch: ['Going below with a hammer.', 'I will see to the leaks.'],
+  watch: ['I will keep a lookout.', 'One eye is plenty for this.'],
+  mend: ['Heaving to. She needs a few planks.', 'One moment, Captain. Somebody has put holes in us.'],
+  mended: ['Dry as a biscuit. On we go.', 'All patched.'],
+  planks: ['No planks left, Captain!'],
+  balls: ['Out of shot, Captain!'],
+  turn: ['Bring her round! I cannot see them from here!', 'Turn her side to them, Captain!'],
+  hit: ['Ha! Right in the planks!', 'That one counted!'],
+  clear: ['Bringing them to your guns!', 'Side on, Captain. Give them everything!'],
+  run: ['Hold on. We are leaving!', 'Every sail we have. Go, girl, go!'],
+  lost: ['We have lost them.', 'Nothing behind us but water.'],
+  nofoe: ['At whom, Captain? There is nobody here.', 'Clear shot at what? The gulls?'],
+  stop: ['Heaving to.', 'Anchor down, Captain.'],
+  steady: ['Holding her steady.'],
+  wait: ['We have left somebody behind. I will hold her here.', 'I do not sail without my captain.'],
+  resume: ['Everybody aboard? On we go.', 'There you are. Off we go again.'],
+  ship: ['Sail {d}, Captain!', 'Enemy ship, {d}!'],
+  maw: ['Something very big {d}. I do not like its teeth.'],
+  arms: ['Arms! Arms over the rail!'],
+  whale: ['Thar she blows! {d}!'],
+  board: ['They are on our deck, Captain!'],
+  holed: ['We are holed! Somebody get below!', 'She is taking water!'],
+  half: ['She will not take much more of this!', 'Half the ship is underwater, Captain. The wrong half.'],
+  storm: ['Dirty weather ahead. I will go round it.'],
+  loot: ['Something afloat {d}, Captain!', 'Treasure in the water, {d}!'],
+  land: ['Land right ahead. Taking in sail.'],
+  sunk: ['I liked that ship.', 'And they wonder why nobody hires a Jonah.'],
+  bye: ['Aye. You know which post to find me at.', 'Thank you for the sea air, Captain.'],
+  later: ['I will step off at the next pier, then.'],
+  down: ['They are going down! Look at that!'],
+};
+/** How he lost the eye. A different story each time he is asked, until he has known you long enough. */
+export const TALES: string[] = [
+  'The eye? A swordfish. Seven feet long, and in a hurry. I said good morning, it did not say it back.',
+  'The eye? I lost it at cards, in Port Ember. Never play with a man who collects marbles.',
+  'The eye? I lent it to the lamplighter at Gullsrest, so he could watch two ships at once. I should ask for it back.',
+  'They call me Jonah because of four ships. Four sank under me. People leave out that the first one was eleven years old and held together with soup.',
+  'The eye? A gull. I do not wish to speak about the gull.',
+  'Nobody hires a Jonah. So every morning I stand by whichever ship looks loneliest, and I wait. You were the first who ever walked up and asked.',
+  'There was a brig, the Kindly Light. I had the wheel. My sister had the lookout. Fog came down, and I saw a lamp and steered for it. It was not a harbour lamp.',
+  'Here is the truth about the eye, then. There is nothing wrong with it. I keep it covered so that it stays used to the dark. Next time there is fog, I will see the rocks. I promised her that.',
+];

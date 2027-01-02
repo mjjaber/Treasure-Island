@@ -1,3 +1,6 @@
+import { personOf } from './people/folk';
+import { JONAH } from '../world/jonah';
+import type { MateS } from '../sim/mate';
 import { Isles } from './isles';
 import { DeepsView } from './deeps';
 import { Merfolk, merStranger } from './merfolk';
@@ -56,7 +59,7 @@ import { sound } from '../core/audio';
 import { arc, DOTS } from '../sim/arc';
 import { Ahead } from './ahead';
 
-export interface Scene3 { env: Env; ships: ShipS[]; mobs: Mob[]; items: Item[]; players: Map<number, PlayerS>; meId: number; }
+export interface Scene3 { env: Env; ships: ShipS[]; mobs: Mob[]; items: Item[]; players: Map<number, PlayerS>; meId: number; /** the co-captain, if there is one */ mate?: MateS; }
 /** People on a moving deck keep themselves upright: they follow only a third of its tilt. */
 const upright = (o: THREE.Object3D, s: ShipS, yaw: number) => { E.set(s.pitch * 0.32, s.yaw, s.roll * 0.32, 'YXZ'); o.quaternion.setFromEuler(E).multiply(QY.setFromAxisAngle(UP, yaw)); };
 const E = new THREE.Euler(), QY = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -112,12 +115,18 @@ export class View {
       const th = s.env.wind - q.yaw - q.trim * 0.75, eff = Math.max(0, Math.cos(th)); v.m.pose({ wheel: q.wheel, sail: q.sail, trim: q.trim, anchor: q.anchor, holes: q.holes, patched: q.patched, water: q.water, belly: 0.25 + eff * 0.9, aim, scars: q.scars, hoard: d < 40 ? this.hoard(s, q.id) : 0 }); if (v.w.mesh.visible) v.w.update(q, t, dt);
       if (d < 130 && q.v > 4 && !this.under) { v.spray += dt * (q.v - 3) * 1.4; while (v.spray > 1) { v.spray--; for (const a of [-1, 1]) { toWorld(q, a * 0.9, 0.2, -sp.L * 0.44, V); const rx = Math.cos(q.yaw) * a, rz = -Math.sin(q.yaw) * a; this.parts.bow(V.x, Math.max(V.y, waveHeight(V.x, V.z, t)), V.z, rx, rz, fx(q.yaw), fz(q.yaw), q.v); } } }
     }
-    this.spit.update(dt, this.parts); this.hunt.items = s.items; this.syncChars(s, dt, firstPerson); this.pets.feed(s.players, s.meId, this.chars, s.ships, firstPerson); this.syncMobs(s, dt); this.syncItems(s, dt); this.syncBalls(dt, t);
+    this.spit.update(dt, this.parts); this.hunt.items = s.items; this.syncChars(s, dt, firstPerson); this.syncMate(s, dt); this.pets.feed(s.players, s.meId, this.chars, s.ships, firstPerson); this.syncMobs(s, dt); this.syncItems(s, dt); this.syncBalls(dt, t);
     for (const d of this.doors) { const open = s.env.vault === 1 && s.env.fort === d.f; d.m.position.y = damp(d.m.position.y, open ? 4.2 : 9, 1.2, dt); } for (const f of [...this.flares]) { f.t += dt; f.y += dt * (f.t < 1.6 ? 34 : -2.4); if (Math.random() < dt * 40) this.parts.add(f.x, f.y, f.z, 0, -2, 0, 0.3, 0.9, 1, 0.45, 0.3, -0.9, 0.5); if (f.t > 9) this.flares.splice(this.flares.indexOf(f), 1); }
   }
   legends!: LegendsView; pets!: PetsView; readonly spit = new Spit(); hunt!: HuntView;
   /** How rich the ship looks inside, from what lies on board. */
   private hoard(s: Scene3, id: number) { let v = 0; for (const i of s.items) if (i.space === id && !i.holder) v += LOOT[i.k]?.value ?? 0; return 1 - Math.exp(-v / 700); }
+  /** Jonah Marrow: null until somebody comes near enough to see him. */ jonah: Character | null = null;
+  /** How long he has been waiting for his clothes: without them he is not himself, so he stays out of sight for a while. */ private bare = 0;
+  private syncMate(s: Scene3, dt: number) {
+    const d = s.mate, sh = d?.space ? s.ships.find((q) => q.id === d.space) : undefined; if (!d || (d.space && !sh) || d.y < -50) { if (this.jonah) this.jonah.root.visible = false; return; } if (sh) toWorld(sh, d.x, d.y, d.z, V); else V.set(d.x, d.y, d.z); const far = V.distanceTo(this.cam.position); if (far > 140 || (far > 90 && !this.jonah)) { if (this.jonah) this.jonah.root.visible = false; return; }
+    const c = (this.jonah ??= (() => { const c = new Character([0, 0, 0, 0, 0, 0], personOf(JONAH)?.size ?? 1, '', JONAH); c.seed(3); this.scene.add(c.root); return c; })()); this.bare += dt; c.root.visible = c.dressed || this.bare > 15; c.root.position.copy(V); if (sh) upright(c.root, sh, d.yaw); else c.root.rotation.set(0, d.yaw, 0, 'YXZ'); c.hold(TOOL_ITEM[d.tool] ?? ''); c.via(d.x, d.z, d.yaw); c.regard = d.anim === 'helm' || d.anim === 'dig' || d.anim === 'cannon' ? false : null; c.update(dt, d.anim as never, d.sp, 0, sh ? sh.wheel : 0);
+  }
   private syncChars(s: Scene3, dt: number, fp: boolean) { for (const [id, c] of this.chars) if (!s.players.has(id)) { c.dispose(); this.chars.delete(id); } for (const p of s.players.values()) { let c = this.chars.get(p.id); const k = p.look.slice(0, 12).join() + '/' + (p.look[14] ?? 0); if (c && c.root.name !== k) { c.dispose(); this.chars.delete(p.id); c = undefined; } if (!c) { c = new Character(p.look); c.root.name = k; this.chars.set(p.id, c); this.scene.add(c.root); } const vis = !(fp && p.id === s.meId); c.root.visible = vis; if (!vis) continue; c.wrap(cloakOf(p.look)); const sh = p.space ? s.ships.find((q) => q.id === p.space) : undefined; if (sh) { toWorld(sh, p.x, p.y, p.z, V); c.root.position.copy(V); upright(c.root, sh, p.yaw); } else { c.root.position.set(p.x, p.y, p.z); c.root.rotation.set(0, p.yaw, 0, 'YXZ'); const q = p.st === 'fin' ? this.pals.pose(p.id) : null; if (q) { c.root.rotation.set(q.pitch, q.yaw, q.roll, 'YXZ'); V.set(0, -SEAT, 0).applyEuler(c.root.rotation); c.root.position.set(q.x + V.x, q.y + V.y, q.z + V.z); } } const it = p.carry ? s.items.find((i) => i.id === p.carry) : undefined; c.hold(p.st === 'fin' ? '' : it ? it.k : p.tool.includes('.') ? p.tool : TOOL_ITEM[p.tool] ?? ''); c.via(p.x, p.z, p.yaw); c.update(dt, p.dead ? 'dead' : (p.anim as never), p.sp, p.pitch, sh ? sh.wheel : 0); } }
   private syncMobs(s: Scene3, dt: number) {
     const t = s.env.t; for (const [id, v] of this.mobs) if (!s.mobs.some((m) => m.id === id)) { if (v.ch && v.o.visible && v.o.position.distanceTo(this.cam.position) < 70) this.wrecks.take(v.ch, this.cam.position, ground, v.on ? this.ships.get(v.on)?.m.root : undefined); else { v.ch?.dispose(); v.mf?.dispose(); v.fo?.drop(); v.t?.dispose(); v.o.removeFromParent(); } this.mobs.delete(id); } this.wrecks.update(dt);
